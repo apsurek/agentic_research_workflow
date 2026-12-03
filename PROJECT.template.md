@@ -9,7 +9,9 @@ Keep the completed copy as `PROJECT.md` in the research repository. Replace each
 | Current objective, deliverable and acceptance criterion | {{objective}} | {{objective_source}} |
 | Workflow source repository and installed commit | {{workflow_source_and_sha}} | {{revision_source}} |
 | Research repository, accepted base branch and installation base commit | {{target_and_base}} | {{base_source}} |
-| Agent push destination and PR base repository/branch | {{push_and_pr_base}} | {{remote_source}} |
+| Allowed review methods (local Git, GitHub, or both), authoritative main and default merge destination | {{review_methods}} | {{review_methods_source}} |
+| Local clone aliases and review branch convention, if applicable | {{local_review_layout}} | {{layout_source}} |
+| GitHub session-branch push destination and PR base, if applicable | {{push_and_pr_base}} | {{remote_source}} |
 | Human reviewer and merger | {{human_owner}} | {{owner_source}} |
 | Session log path and timezone | {{log_and_timezone}} | {{log_source}} |
 | Paths or actions requiring separate approval | {{approval_boundaries}} | {{boundary_source}} |

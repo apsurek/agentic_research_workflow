@@ -32,13 +32,45 @@ The agent leaves your project README in place and begins a project-specific log.
 
 ## 3. Protect the destination before giving the agent access
 
+Choose the supported review methods when installing. A project may enable **local Git**, **GitHub**, or **both**. Record the permitted methods and the authoritative main repository in `PROJECT.md`. For each session, name where the human will approve and merge. If that choice is ambiguous, ask before publishing anything.
+
+| Session choice | Agent handoff | Human action |
+|---|---|---|
+| Local Git | Keep the session branch in an independent clone and send a local pull request with a fetch command. The agent never pushes. | Fetch, inspect the named review branch, and fast-forward local main. |
+| GitHub | Push only the session branch to the approved remote and open a PR against protected main. | Review the final PR revision, approve and merge on GitHub. |
+| Local inspection followed by GitHub approval | Provide the fetch command for inspection, then publish the agreed revision to the approved GitHub destination when authorized. | Compare the PR head with the locally reviewed head, review any changes, and merge once on GitHub. |
+
+If a project switches methods between sessions, start from the latest accepted revision. When GitHub main is protected, submit locally reviewed commits through its PR process before treating them as accepted on GitHub. Record any difference between the local and hosted baselines in the handoff.
+
+### Local Git setup
+
+Keep your authoritative research checkout on `main`. Give the agent read access to that checkout and write access to a separate **independent clone**. A linked worktree shares Git references with its parent and is unsuitable for this boundary. Keep your own write credentials out of the agent environment. These restrictions take effect through filesystem permissions or the execution sandbox. A Git author name only labels commits.
+
+For example, create the agent checkout once in a directory the agent can write. Substitute actual paths:
+
+```bash
+git clone --no-local --branch main "/path/to/human-project" "/path/to/agent-clone"
+```
+
+In this layout the agent clone’s `origin` points to the human checkout. At the start of each new session the agent fetches the accepted base before editing:
+
+```bash
+git fetch origin main
+git switch -c session/example FETCH_HEAD
+git rev-parse HEAD
+```
+
+Use a unique session branch name each time and record the printed base commit. The agent commits locally and keeps the clone available until review is complete.
+
+### GitHub-managed setup
+
 The simplest setup for a **public** repository is a fork. You own the destination repository. The agent uses separate credentials with write access to its fork and **no write or administrative access to your repository**. It pushes its session branch to the fork and opens a PR targeting your repository’s `main`. This also works for a solo researcher because the agent authors the PR under a distinct identity and you review it. [Creating a pull request from a fork](https://docs.github.com/en/pull-requests/how-tos/create-pull-requests/creating-a-pull-request-from-a-fork)
 
 As the human repository administrator:
 
 1. Put a `.github/CODEOWNERS` file on the destination’s default branch. For a new repository, the line `* @YOUR-GITHUB-USERNAME` assigns every path to you. Replace the placeholder with your actual handle. In an existing file, review later matching patterns for overrides. Confirm the ownership file itself has a human owner with write access. [About code owners](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-code-owners)
 2. In **Settings → Rules → Rulesets**, create an **active branch ruleset** targeting `main`. Require a PR, at least one approving review and code-owner review. Enable dismissal of stale approvals after new commits. Block force pushes and deletion. Keep the agent off every bypass list. [Creating a ruleset](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/creating-rulesets-for-a-repository) · [Available rules](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/available-rules-for-rulesets)
-3. For private research, keep both the repository and all working copies within the approved access boundary. Use a private fork if permitted. If your host or plan lacks the required controls, keep the agent local and review its diff yourself before transferring it. You can request and review the changes locally using section 4. Record any required hosted PR as pending.
+3. For private research, keep both the repository and all working copies within the approved access boundary. Use a private fork if permitted. If your host or plan lacks the required controls, keep the agent local and review its diff yourself before transferring it. You can request and review the changes locally using section 4. Keep the hosted review pending until its access controls are available, or agree with the researcher to switch methods.
 
 ## 4. Run a five-minute trial
 
@@ -72,6 +104,7 @@ On GitHub, open the PR and check three things:
    ```bash
    git status --short --branch
    git fetch "/path/to/agent-clone" session/example:refs/heads/review/example
+   git rev-parse review/example   # Compare with the head in the request
    git diff --stat main...review/example
    git diff main...review/example
    git log --oneline main..review/example
