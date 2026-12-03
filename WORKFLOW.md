@@ -1,0 +1,145 @@
+# Research project workflow
+
+Use this guide to start a project, revise an existing analysis, or transfer work between people or chat threads. Put it beside the repository’s AGENTS.md. The guide describes how to do the work. AGENTS.md gives the agent its operating instructions. Both files are designed to travel together.
+
+## Install into a research repository
+
+1. **Identify source and target.** Accept a workflow URL or clone and an explicit research checkout. Clone the source into a separate directory if needed. Resolve the upstream workflow `main` commit and read the three install files at that exact revision. If only an offline copy is available, identify the local main commit and disclose that its currency is unverified. Verify the target root, branch, intended remote and existing edits. If the roots coincide, request the intended destination before writing.
+2. **Inspect the target read-only.** Read its README, applicable instructions, build entry points, configuration, relevant directory listings and current project decisions. Draft the profile using the source template. A build command that names a unique manuscript establishes a build input. It grants no edit permission by itself. Use an explicit standing instruction or researcher approval to establish writable scope.
+3. **Interview only about ambiguity.** Fill fields directly where a unique value follows from the evidence and cite it. For each unresolved decision, give the competing paths or interpretations, what depends on the choice, and one short question. Group related questions in a single round. For example, if two drafts build, ask which one may be edited. If the objective is already explicit, quote or summarize it without asking again. Record the answer, date and scope. Defer an optional unknown with an owner and affected task. Resolve the destination, install scope, write permissions and conflicting instructions before carrying out the affected action.
+4. **Present the installation plan.** Show source commit, target, source-to-destination mapping, inferred values and their evidence, user decisions and proposed file changes. Preserve existing instructions, profiles and local conventions. Where guidance conflicts, identify the specific rule and obtain a resolution. Ask for approval of this setup step unless the researcher has already authorized that exact scope.
+5. **Install on a fresh target branch.** Copy the approved workflow guide and integrate the agent instructions at the target root. Render `PROJECT.template.md` as `PROJECT.md`. Keep the blank template, public setup README and source repository history in the workflow repository. A target with existing documentation at a proposed path requires an explicit reconciliation in the plan. Begin or append the target session log. Commit each coherent increment. Direct the session PR to the research repository.
+6. **Verify and hand off.** Check that the installed instructions lead to WORKFLOW.md and PROJECT.md, all bracketed template tokens have been resolved, existing input paths resolve, and proposed outputs and deferred decisions are labeled. Inspect the diff for accidental overwrites or private details. Verify the PR base and human reviewer. A successful install records the workflow commit, target baseline and check results. Research implementation begins with a separately approved step.
+
+**Repeat installs and upgrades.** Compare the recorded workflow commit with the requested release. An unchanged source and matching installed content require no reinstall. For an upgrade, compare old and new upstream files with local customizations, preserve project answers, and interview only about new or conflicting fields. Submit the upgrade on a fresh research branch through the same review process. A proposal to improve the reusable workflow belongs in a separate PR to its own repository.
+
+## 1. Establish the baseline
+
+Start by recording the researcher’s objective in their words. Identify the intended audience, research question, deliverable and acceptance criterion. Record the authoritative draft, data vintage, code entry points and baseline commit or dated snapshot. Inspect outstanding local edits before creating a branch. If the repository and a review copy disagree, identify both versions and ask which governs only when that choice affects the work.
+
+For an existing project, inventory the files needed for the approved step. For each, record its path, role, origin, version and availability. Link earlier discussions to decisions by title, date and a short quotation or precise paraphrase. Distinguish a researcher request, an approved decision, an assistant proposal and a superseded decision. A suggestion in an old review is evidence of a proposal. Verify its status before treating it as an instruction.
+
+For a new project, document the intended unit of observation, source population, outcomes and comparisons as far as they are known. Mark undecided items as open. Create folders and scripts when there is work for them.
+
+## 2. One branch and one pull request per repository session
+
+1. **Open a fresh branch before the first edit.** A session runs from its opening checkpoint to its closing checkpoint. A new thread or a resumed session after closure gets a new branch, even when continuing the same task. Verify the repository, intended remote, current main revision and working-tree status. Create a uniquely named branch from the accepted main baseline, for example `session/20261201-1523-seller-audit`. If there are unrelated local changes, use a clean worktree or checkout. Record the base revision. If prior work is awaiting review, record its PR as a dependency and check the new diff for duplicated work.
+2. **Limit the diff.** Identify the approved step, its deliverable and its acceptance check. Change only the files and lines needed to complete it. Preserve user edits. Skip unrelated refactoring, reformatting, regenerated outputs and speculative improvements. Record follow-up ideas separately.
+3. **Commit each increment immediately.** Treat one independently explainable change as an increment, such as correcting a contrast label and updating its affected table. Before starting the next increment, run the relevant check, inspect the staged diff, and commit only the intended changes with a descriptive message. Preserve the individual commits for review. Include a fix discovered later in its own commit.
+4. **Review the complete session diff.** Compare the branch with its PR base. Account for each changed file and report the checks actually run, their outcomes and open issues. The researcher may accept individual findings or request a narrower PR. Prepare any requested revision on a session branch and subject the final diff to review.
+5. **Open the end-of-session PR.** Commit the closing checkpoint. Push only the session branch to the verified project remote and open one PR against `main`. The PR identifies the objective, base, commits, changed files, checks, outstanding issues and requested human decision. Use a draft PR when work is incomplete. Verify the PR URL, base and head, and return them in the handoff. If the host, credentials or network prevent publication, retain the branch and commits, provide the prepared PR description, and mark publication pending. If there is genuinely no diff, report that fact; do not manufacture an empty change to obtain a PR.
+6. **Reserve main for the human.** The agent must never push to, commit on, or merge into `main`, approve its own PR, enable auto-merge, enqueue a merge or bypass protection. A human reviews and approves the final revision and performs the merge. Step approval in chat authorizes the scoped work. Record acceptance on main only after verifying the merged PR and resulting revision.
+
+### Enforce the boundary on the repository host
+
+For GitHub, configure an active rule targeting `main` that requires a pull request and at least one approving review, dismisses stale approvals after new commits, and blocks force pushes and deletion. Require review by designated human owners for all paths, including the ownership file itself. Use a distinct agent identity with permission to publish session branches and open PRs. Reserve updates to main for the human merger where the host supports that restriction. Keep agent credentials out of bypass lists and withhold permission to change protection settings. If the agent uses the researcher’s own credentials, the host sees the same identity for both. Document the actual configuration and any unavailable controls before claiming enforcement. [GitHub ruleset options](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/available-rules-for-rulesets)
+
+## 3. Separate the empirical pipeline
+
+Use the project’s existing language and conventions. The names below are examples. Stages may be scripts, notebook sections with explicit inputs and outputs, or existing pipeline targets. A later stage must be runnable against the named outputs of its predecessors.
+
+| Stage | Responsibility | Evidence to retain |
+|---|---|---|
+| Acquire or import | Download source data or register supplied raw exports. Preserve the original bytes and acquisition details. | Source URL or supplied path, retrieval date, release, coverage, and checksum where it distinguishes versions. Document manual access steps for restricted inputs. |
+| Clean | Standardize types, identifiers, dates, labels, missing values and units within each source. | Before/after counts, parse failures, duplicate keys, exclusions and reasons. Retain original identifiers or a crosswalk. |
+| Process | Construct outcomes, exposures, treatments, geographic units or other research variables. | Formula, units, timing, eligible population, edge cases, and a worked observation for consequential transformations. |
+| Combine | Join or stack sources to produce an analysis file at a declared level. | Keys, expected join cardinality, pre/post row counts, unmatched records by source and the rule used for duplicates or ambiguous matches. |
+| Estimate or test | Define the estimand and sample, then run each regression or test. Save machine-readable results. | Specification, contrast direction, units, observations, independent assignment or sampling units, uncertainty method, and applicable weights, degrees of freedom and seed. |
+| Produce exhibits | Generate tables and visualizations from saved estimates or declared plotting data. | Script and input, labels and units, denominator, intervals, manuscript exhibit ID and output file. Check signs, scale, rounding and notes against the underlying values. |
+
+For reproduction, first run the original specification against its documented inputs when available. Preserve its output. Compare it with the proposed revision on the same sample, then isolate sample changes. If a discrepancy remains, trace it through the earliest differing stage. Record whether the check passed, failed, or could not be run, and why. A table that compiles still needs a numerical check.
+
+**Examples.** Trace a seller response through the outcome and results table, a geographic exposure through its boundary vintage and join, or an instrumental-variable estimate through its first stage and estimation sample.
+
+## 4. Review and edit manuscripts
+
+- Establish whether the task is structural review, sentence-level editing, or drafting. For review requests, identify the passage, explain the logical or evidentiary issue and ask any unresolved substantive question. Draft replacement prose when requested.
+- Use red font for generated or substantively rewritten prose in the review copy. Keep surrounding author text in its existing style. Follow explicit project exceptions. In LaTeX, use the existing revision macro or a scoped red command with xcolor. In Word, apply red font to the changed runs. For Markdown, preview the renderer’s color support and use a rendered review copy if needed.
+- Prefer short sentences with one inferential step each. Keep qualifications adjacent to the claim they qualify. Use the author’s terminology. For an empirical result, state the comparison, magnitude and units before its interpretation.
+- Check each numerical claim against an exhibit or saved result. Distinguish a registered specification from an exploratory one by linking to the dated plan. For literature claims, cite the original passage, table or page whenever available.
+- Compile or render the review copy. Inspect the changed pages, references, red markup, figure labels and table notes. Preserve the marked review copy when preparing an approved clean copy. Use steps 8–10 for author text and final verification.
+
+## 5. Build a literature database in Obsidian
+
+### Discovery and acquisition
+
+1. **Specify coverage.** Record the question, researcher-supplied topics, disciplines, dates, source types, databases and inclusion criteria. Start with an initial search across the agreed sources. Log query strings, filters, search dates, hits, included records and exclusion reasons.
+2. **Resolve records.** Give each work a stable citation key. Deduplicate by DOI where available, then title, authors and year. Link working-paper and journal versions, documenting which version supplies each claim. Keep a bibliography that can be exported as BibTeX.
+3. **Trace citations.** For each seed, inspect its references and the works citing it. Record the citing and cited keys, discovery source and tracing round. Repeat on relevant additions within the agreed scope. Report the stopping condition, such as a complete round yielding no new eligible works, or a time limit with an explicit remaining queue.
+4. **Track access.** Record full text verified, abstract only, or full text sought, together with a lawful acquisition link or outstanding action. Date the access check. Give abstract-based notes a visible status. Add verified methods, limitations and page references after obtaining the text.
+5. **Record Google Scholar metadata.** Capture the matched title, authors, publication year, venue where shown, record URL, cited-by count and date observed. Record the version grouping when visible. If Scholar cannot be accessed or a match is ambiguous, leave the count missing and flag it. Store counts from other providers in separately labeled fields.
+
+### Notes, links and counts
+
+Use one short, neutral Markdown note per work. A minimal vault can contain `Papers/`, `Authors/`, `Topics/` and a search log. Give the paper note a stable filename. Use Obsidian links such as `[[Paper key]]` for navigation and label the relationship. Count verified citation edges separately from editorial links such as “related method” or “contrasting finding.”
+
+| Paper-note field | Contents |
+|---|---|
+| Identity and status | Citation key, full reference, DOI or stable link, version, full-text status and last checked date |
+| Short summary | Question, setting or sample, design, main finding with units when relevant, and the authors’ stated limits |
+| Evidence | Page, section, exhibit or abstract supporting each substantive claim |
+| Links | Authors, topics, verified citations to other included papers, and separately labeled thematic links |
+| Metadata and review | Google Scholar fields, discovery source, close-reading reason and reviewer status |
+
+**Close-reading queue.** Generate separate rankings by dated Google Scholar citation count and by number of distinct included works citing each paper. For authors, count distinct included works and distinct corpus works citing their included work. Resolve author identities before aggregating. Document self-citation handling, version deduplication, corpus date and the cutoff used for each flag. A work can qualify on either paper ranking. Display the counts and reason so the researcher can revise a cutoff without rebuilding the vault.
+
+**Topic synthesis.** Start with any topics specified by the researcher. Add candidates using the number of distinct papers assigned to a topic, the number of abstracts mentioning a documented term or synonym, and citation links within and between topic groups. Report the abstract-coverage denominator and count a paper once per topic. Inspect the papers supporting each proposed grouping. For each retained topic, write a brief linked account of the question, evidence, points of agreement, disagreements and open questions. Use citation counts for reading priority. Assess evidentiary weight from the underlying studies.
+
+## 6. Keep a dated project record
+
+Use one append-only session log per project or the project’s established equivalent. Record local date, wall-clock time and timezone at session start, every two hours during an active session, and at session end. A session can span several messages. When pausing for review or moving threads, write a closing checkpoint. At restart, consult the most recent checkpoint and confirm the baseline. If a checkpoint was missed, log the actual time and mark any reconstructed details.
+
+Copy this block for each checkpoint. Use “none” or “pending” where appropriate.
+
+```markdown
+### YYYY-MM-DD HH:MM TZ — start / two-hour / end
+- Project, branch or working copy, baseline revision, session owner:
+- Researcher’s objective and source of instruction:
+- Approved step, acceptance criterion and scope:
+- Work completed since previous checkpoint:
+- Decisions, decision maker, rationale and source:
+- Assumptions, unresolved questions and affected results:
+- Files read or processed; versions or manifest:
+- Files created, changed, moved or deleted; reason and paths:
+- Verification command or procedure, expected result, observed result:
+- Approval status, accepted revision, deferred items:
+- Exact next action, prerequisites and handoff location:
+```
+
+For large batches, link a manifest with one row per file. Keep sensitive raw data and participant identifiers in their authorized locations. Store paths or access instructions in the log as appropriate. Keep the original decision when a later decision supersedes it, and link the replacement.
+
+## 7. Submit one step for approval
+
+Use a short review record. Specify the decision at the level where the researcher can act on it.
+
+| Item | What to record |
+|---|---|
+| Scope | Step, baseline, objective and authorized outputs |
+| Change | Files, specifications or exhibits affected, with links |
+| Verification | Expected and observed results, including discrepancies |
+| Interpretation | Which conclusions change, which remain unresolved, and why |
+| Decision | Pending, accepted, revision requested, deferred or rejected, with date and decision maker |
+| Handoff | Accepted revision or working-copy path, session branch, PR URL and review state, dependencies and next proposed step |
+
+A step is ready for review once its deliverables exist and its checks are documented. It becomes accepted when the researcher approves it. A new thread should be able to locate the inputs, reproduce the checks, identify the last approval and resume at the recorded next action.
+
+## 8. Walk through each substantive section with the researcher
+
+After drafting, list the substantive sections in manuscript order, including analytical appendices. For each section, identify the claims, exhibits and code that produce its evidence. For a section based entirely on theory or prior literature, review the argument and cited evidence and record that it has no empirical code.
+
+For each empirical section, start at the first relevant input and move through the actual code in execution order. Present **one code step per exchange**. Identify the file and function, notebook cell or line, show the relevant operation, and explain its inputs, output and effect on the section’s result. Where a choice affects the result, show a worked observation, sample count or intermediate estimate. Ask the researcher to accept the step, request a correction or defer it. Wait for their response before presenting the next step. Record the decision and exact resume point in the session log. If a correction changes downstream evidence, revisit the affected steps.
+
+For example, in an auction-results section, first show how one raw seller response becomes a valuation. Once that step is accepted, show which observations enter the game comparison. Review the estimation call and the table-generation call in subsequent exchanges. Later sections may reference an already reviewed step at the same revision and focus the walkthrough on what changes.
+
+## 9. Incorporate author-supplied section text in black
+
+For each reviewed section, invite the researcher to supply the wording they approve for the manuscript. They may provide a new passage or explicitly designate their existing passage by file, section and revision. Record which text they supplied and where it belongs. If wording is outstanding, mark the section as awaiting author text.
+
+Insert the supplied wording verbatim in black in the review copy and check the rendered section. Preserve citations, qualifications and numerical precision. Keep any agent-proposed additions or rewrites in red for separate review. If verification raises a concern, flag the passage and ask the author to supply or approve the correction. Record author approval and empirical verification separately.
+
+## 10. Verify the prose, regenerate exhibits and independently reproduce estimates
+
+1. **Trace each claim.** Work through the author’s text sentence by sentence. Map each quantitative or substantive empirical claim to a specific table cell, figure series or plotted value and its underlying result. Check the sample, comparison, sign, magnitude, scale, denominator and uncertainty. Check that the wording supports the inference drawn, including causal language and claims of equivalence. For external claims, use the cited source. Mark unsupported claims explicitly.
+2. **Rebuild the evidence.** Rerun the generating code from the recorded inputs and revision into a separate verification location. Trace each table cell to its result and each plotted series to its plotting data. Compare the rebuilt and manuscript exhibits, including row and series labels, axes, units, intervals, rounding, notes and sample counts. Inspect the rendered output for errors that would survive a numerical comparison.
+3. **Re-implement estimation in another language where feasible.** Use the specified analysis inputs and a separately written implementation, for example Python for an R estimate. Start from the model or test specification. Match observation IDs, outcome construction, weights, contrasts, clustering, degrees of freedom and inference conventions as applicable. Compare unrounded estimates, uncertainty and sample counts using documented tolerances appropriate to the method. If unavailable software, data or methods prevent replication, record the affected estimate, reason and any narrower check completed.
+4. **Flag and resolve discrepancies.** For each issue record the section and claim, exhibit location, manuscript value or wording, rebuilt result, independent result if available, and effect on interpretation. Mark each check as verified, discrepant or unverified. Give the researcher the discrepancy list before revising their prose. After any approved correction, regenerate the affected exhibits, recheck dependent claims and record the outcome. Carry unresolved items into the handoff.

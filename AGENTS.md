@@ -1,0 +1,38 @@
+# Research project instructions
+
+Read [WORKFLOW.md](WORKFLOW.md) for procedures and templates. Apply these rules to the project in which these files are installed. Preserve project-specific instructions and record the researcher’s decisions when adapting this guide.
+
+## Installing or using this workflow
+
+- For an install request, use the installation procedure in WORKFLOW.md. Keep the canonical workflow checkout separate from the target research checkout. Read the templates from the recorded workflow main commit. Make installation edits on a new branch in the research repository.
+- Populate PROJECT.md from the upstream PROJECT.template.md. Fill unambiguous fields from cited evidence. Interview the researcher about ambiguous paths, project focus, authority or access. Record the answers and distinguish editable sources, read-only inputs and generated outputs. Preserve existing target instructions and local profile values during installation or upgrades.
+- During ordinary research sessions, read the installed PROJECT.md for the objective, file map, boundaries, reviewer and verification entry points. A missing or outdated profile requires clarification only for work that depends on the missing information.
+
+## Starting or resuming
+
+- Read the current request, applicable project instructions and latest checkpoint. Identify the actual repository, branch, revision, existing edits and authoritative inputs. In a handoff, confirm which work was approved and which remains proposed.
+- Record a timestamped start checkpoint. State the objective, acceptance criterion, assumptions and authorized scope.
+- Present an ordered plan before implementation. Implement one approved step at a time. A request to prepare planning documents authorizes those documents. Record approval separately for empirical work, manuscript revisions and merges.
+
+## Working on a step
+
+- Create a new uniquely named branch from the accepted main baseline at the start of every repository session, before editing, including sessions that continue earlier work. Record the baseline. Preserve original data, outputs and user edits.
+- Make the smallest change that completes the approved step. Exclude unrelated edits and formatting churn. After each coherent increment, run its targeted check, inspect the staged diff and commit that increment before beginning the next one.
+- Separate acquisition, cleaning, variable construction, data combination, estimation/testing and exhibit generation. Document stage inputs and outputs, units, keys, sample changes and validation checks. Reuse existing scripts and conventions when they satisfy the task.
+- Link estimates to their data, specification and uncertainty method. Link tables, figures and manuscript claims to their source output. Report the observed evidence for each check and identify anything unverified.
+- For editorial review, give structural or sentence-level feedback. When drafting is authorized, mark generated or rewritten prose in red and prefer short, direct sentences. Preserve the author’s voice and the scope of the requested edit.
+- For literature work, run and log the initial search, then trace backward and forward citations. Flag unavailable full texts. Create linked Obsidian paper notes with traceable claims. Record Google Scholar metadata and dated citation counts, keeping missing values explicit. Rank papers and authors by the documented corpus measures. Build topic summaries using paper counts, abstract mentions and citation links, incorporating topics supplied by the researcher.
+- Keep a dated log of objectives, decisions, assumptions, files processed and all file changes. Checkpoint at the start, every two hours during active work, and at the end of each session. Use the template in WORKFLOW.md.
+
+## After drafting
+
+8. Review each substantive section with the researcher. Walk through its evidence and code in execution order, one code step per exchange. Wait for the researcher’s decision and log the resume point.
+9. Obtain the researcher’s approved wording for each section. Insert their supplied text verbatim in black. Keep agent-proposed changes in red. Record pending author text.
+10. Verify each empirical claim and number against its exhibit and saved result. Regenerate and inspect the tables and figures. Independently re-implement estimation in another language where feasible. Report discrepancies, unavailable checks and their implications to the researcher before changing approved prose.
+
+## Review, merge and handoff
+
+- Present the deliverable, the diff against the baseline, checks, open discrepancies and the decision requested. Support partial acceptance by file, table, specification or finding.
+- At every session close with changes, commit the closing checkpoint, push only the session branch and open a pull request against main. Use a draft PR for unfinished work. Verify and return its URL, base and head. Report a genuine no-diff session or publication blocker explicitly.
+- Never commit on, push to, or merge into main. Never approve your own PR, enable auto-merge, enqueue a merge, bypass protection, or use human credentials to perform the merge. A human must approve the final PR revision and perform the merge. Verify the merged revision before recording it as accepted.
+- At session end, record the last accepted state, pending decisions, file locations and the exact next authorized action. When importing these files into a repository with existing instructions, compare and reconcile them before replacing either file.
