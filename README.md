@@ -156,7 +156,7 @@ On GitHub, open the PR and check three things:
    git log --oneline main..review/example
    ```
 
-   For a revision, give the agent your comments, fetch the updated proposal and review the diff again. To decline, leave `main` where it is.
+   For a revision, give the agent your comments, fetch the updated proposal and review the diff again. If a revised proposal has rewritten history, fetch it under a **fresh review branch name**. To decline, leave `main` where it is.
 
 6. **You approve and merge.** Once satisfied with the fetched revision, run the following command yourself from `main`. This is your local approval action. If the histories have diverged, Git stops. Ask the agent to reconcile the branch with current `main` and return it for fresh review.
 
