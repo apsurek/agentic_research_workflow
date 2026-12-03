@@ -1,0 +1,7 @@
+{
+  "schema_version": 1,
+  "tex": {
+    "build_profile": "latexmk-pdf",
+    "targets": {}
+  }
+}

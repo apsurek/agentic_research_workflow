@@ -24,6 +24,8 @@ Read [WORKFLOW.md](WORKFLOW.md) for procedures and templates. Apply these rules 
 - For literature work, run and log the initial search, then trace backward and forward citations. Flag unavailable full texts. Create linked Obsidian paper notes with traceable claims. Record Google Scholar metadata and dated citation counts, keeping missing values explicit. Rank papers and authors by the documented corpus measures. Build topic summaries using paper counts, abstract mentions and citation links, incorporating topics supplied by the researcher.
 - Keep a private dated log in memory/checkpoint.md of objectives, decisions, assumptions, files processed and all file changes. Checkpoint at the start, every two hours during active work, and at the end of each session. Use the template in WORKFLOW.md.
 
+For TeX creation or revision, follow [Build TeX drafts](WORKFLOW.md#build-tex-drafts) and the workspace build-tex skill. Use the registered IDs and script for every publication to a checked-out draft PDF.
+
 ## After drafting
 
 8. Review each substantive section with the researcher. Walk through its evidence and code in execution order, one code step per exchange. Wait for the researcher’s decision and log the resume point.

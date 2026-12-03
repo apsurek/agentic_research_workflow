@@ -31,6 +31,12 @@ Enter the exact file or directory for each applicable role. Split rows when sour
 | External read-only sources (e.g., papers folder) | {{source_alias_or_none}} | Read only | {{source_evidence}} |
 | Literature vault (workspace-relative) and bibliography | `wiki/`; bibliography: {{literature}} | {{literature_action}} | {{literature_evidence}} |
 
+## TeX targets
+
+Register each standalone document by its PROJECT.json target ID and research role. Record “None” when the project has no TeX targets.
+
+{{tex_target_roles}}
+
 ## Outstanding decisions
 
 {{pending_items_with_owner_and_dependent_task_or_none}}

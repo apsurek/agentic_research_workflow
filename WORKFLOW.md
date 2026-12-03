@@ -5,13 +5,16 @@ Use this guide to start a project, revise an existing analysis, or transfer work
 ## Install a new workspace
 
 1. **Verify paths and sandbox permissions.** Identify the read-only workflow source, the canonical human checkout or hosted upstream, the workspace directory from which the agent runs, and its independent research clone. Verify that `research/`, `memory/` and `wiki/` have distinct Git top-level directories and that the workspace itself is outside every Git working tree. Check the effective access configuration. Keep the human checkout, workflow source and additional inputs read-only and outside writable roots. Confirm read access to each authorized source and write access to the independent research clone, sibling memory and wiki repositories, and workspace startup files. Record private paths in workspace AGENTS.md and use aliases in the shared profile. For a paper collection, distinguish the read-only PDF source from the writable wiki destination at workspace-relative `wiki/`. Explicitly load workspace AGENTS.md if the environment requires it. If the open folder is the old agent clone, follow the upgrade procedure below.
-2. **Pin the release and inspect the project.** Read AGENTS.md, WORKFLOW.md, PROJECT.template.md and research_state.py from the same workflow main commit. Record that commit. For an offline source record which revision was available. Read existing project instructions, the profile, build entry points, permissions, research branch and outstanding edits before proposing changes. Confirm the accepted main and review destination.
+2. **Pin the release and inspect the project.** Read AGENTS.md, WORKFLOW.md, PROJECT.template.md, PROJECT.template.json, the complete .agents/skills/build-tex/ directory and research_state.py from the same workflow main commit. Record that commit. For an offline source record which revision was available. Read existing project instructions, the profile, build entry points, permissions, research branch and outstanding edits before proposing changes. Confirm the accepted main and review destination.
 3. **Present the mapping and resolve ambiguities.** Show the destinations in the table below, inferred profile values and evidence, conflicts, and any existing files requiring integration. Ask about unresolved decisions only. Implement the approved setup one step at a time.
 
 | Destination relative to the workspace | Installation action |
 |---|---|
 | `AGENTS.md` | Create or integrate the local startup instructions. Name the human source, review mode, check command and the three files to read: research/AGENTS.md, research/PROJECT.md and memory/checkpoint.md. Include both accepted baseline lines. |
 | `research_state.py` | Copy the helper from the pinned release. Run it from this directory. |
+| `tex-build/` | Create this writable sibling directory outside all working trees, including for projects with no registered TeX targets. |
+| `.agents/skills/build-tex/` | Copy the complete project-local skill and bundled script from the pinned release into the workspace. Name its location in workspace AGENTS.md. |
+| `research/PROJECT.json` | Initialize from PROJECT.template.json. Register the agreed targets and record each ID and role in PROJECT.md. Preserve other project settings when integrating existing configuration. |
 | `wiki/` | Use this sibling Git repository as the Obsidian vault. Commit literature changes here. |
 | `memory/checkpoint.md` | Initialize the opening checkpoint in the private sibling repository. Include the accepted baseline lines, current objective and next action. Commit to its checkpoints branch. |
 | `research/AGENTS.md`, `research/WORKFLOW.md` | Integrate the release instructions and procedures, preserving existing project rules. |
@@ -28,6 +31,41 @@ Use this guide to start a project, revise an existing analysis, or transfer work
 If the workspace lacks `wiki/`, initialize it as shown in the README. For an existing vault elsewhere, copy its contents, including attachments and hidden settings, into the sibling vault, excluding Git metadata. Preserve existing destination files. Resolve conflicting paths before copying and verify relative paths and file contents against the source before updating PROJECT.md. Keep the original vault and history intact.
 4. **Initialize or verify the startup records.** In a migrated layout create the workspace instructions, helper and opening checkpoint using the install mapping. For an existing sibling layout, check the recorded baseline **before** updating either record or the helper. Resolve any mismatch with the human. Preserve checkpoint history and local startup instructions across helper updates.
 5. **Verify and hand off as for installation.** Check all three Git roots, compare the migrated notes, confirm pending proposals are still accessible, run the baseline check and review the research diff. If release, layout, installed content and startup records already match, report the verified state without creating a duplicate migration, commit or PR.
+
+On an authorized upgrade, create tex-build/, install the pinned workspace skill, and reconcile the JSON template with existing configuration. Confirm the source/PDF mappings before registering targets. Preserve prior draft PDFs and research inputs during installation.
+
+## Build TeX drafts
+
+The tracked PROJECT.json holds machine-readable choices. Version 1 uses one shared `latexmk-pdf` profile for all TeX targets. PROJECT.md records document IDs and research roles. For a new draft, add the authorized source and required inputs to research/, register its source and final PDF, and stage the reviewed source and published PDF through the normal session branch. Register only independently compiled documents. Empty targets are valid for projects without TeX work.
+
+Example PROJECT.json:
+
+```json
+{
+  "schema_version": 1,
+  "tex": {
+    "build_profile": "latexmk-pdf",
+    "targets": {
+      "manuscript": {"source": "drafts/main.tex", "pdf": "drafts/main.pdf"},
+      "online-appendix": {"source": "appendix/main.tex", "pdf": "appendix/main.pdf"}
+    }
+  }
+}
+```
+
+Run the installed script from the workspace root. Supply one ID, a space-separated selection, or `--all`. The implementation uses Python 3.8+ on POSIX, latexmk with pdfLaTeX, installed document packages and bibliography tools, and Poppler pdfinfo. Run it on trusted project sources. Source-relative inputs resolve from the entry point’s directory. The script serializes invocations and uses a fresh tex-build/run-*/TARGET/ directory for each selected document. Keep its logs, auxiliary files and intermediate PDFs there for review.
+
+```sh
+python3 .agents/skills/build-tex/scripts/build_tex.py manuscript online-appendix
+```
+
+| Exit | Result | Publication |
+|---|---|---|
+| 0 | Every selected target compiled and its PDF passed validation. | Replace the selected final PDFs. |
+| 1 | Compilation produced readable PDFs, with unresolved citations or references after the final pass. | Warn, print intermediate PDF paths and retain the prior final PDFs. |
+| 2 | Invalid configuration, compilation failure, unreadable PDF or publication error. | Compilation errors withhold the entire selection. Report any files already replaced if a publication operation fails. |
+
+After validating the registry, attempt every selected target. The highest severity governs the selection. Prepare all final copies before replacement; each replacement is atomic. The build command never stages or commits. During installation, verify that each ID appears in both profiles, output destinations are unique and research-relative, and the configured build tools are available before the first TeX build.
 
 ## Workspace memory and baseline check
 

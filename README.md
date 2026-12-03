@@ -58,6 +58,7 @@ The human creates the three sibling repositories. The installer adds the followi
 |---|---|
 | `AGENTS.md` and `research_state.py` | Local startup instructions and baseline checker. |
 | `research/` | Independent research clone. The installer places the shared AGENTS.md, WORKFLOW.md and PROJECT.md here. This is the source of local fetches and hosted research proposals. |
+| `tex-build/` | Required writable folder for intermediate TeX builds, outside the three repositories. |
 | `wiki/` | Open this folder as the Obsidian vault. Keep its files and Git history when replacing the research clone. |
 | `memory/checkpoint.md` | Task history in its own private Git repository. Keep this directory when replacing research/. |
 
@@ -68,7 +69,7 @@ Keep your authoritative research checkout on `main`. Give the agent read access 
 For example, create the agent checkout once in a directory the agent can write. Substitute actual paths:
 
 ```bash
-mkdir -p "/path/to/agent-workspace"
+mkdir -p "/path/to/agent-workspace/tex-build"
 git clone --no-local --branch main "/path/to/human-project" "/path/to/agent-workspace/research"
 git init -b checkpoints "/path/to/agent-workspace/memory"
 git init -b literature "/path/to/agent-workspace/wiki"
@@ -88,7 +89,7 @@ Use a unique session branch name each time and record the printed base commit. T
 
 The simplest setup for a **public** repository is a fork. You own the destination repository. The agent uses separate credentials with write access to its fork and **no write or administrative access to your repository**. It pushes its session branch to the fork and opens a PR targeting your repository’s `main`. This also works for a solo researcher because the agent authors the PR under a distinct identity and you review it. [Creating a pull request from a fork](https://docs.github.com/en/pull-requests/how-tos/create-pull-requests/creating-a-pull-request-from-a-fork)
 
-For a hosted-only setup, create the same workspace folder, clone the authorized fork into research/, add the canonical repository as its upstream remote, and initialize memory/ and wiki/ as in the local commands above. Base research branches on the accepted upstream main. For a workspace supporting both methods, keep the local origin and add separately named remotes for the authorized fork and hosted upstream. Record which main governs each session.
+For a hosted-only setup, create the same workspace folder, clone the authorized fork into research/, add the canonical repository as its upstream remote, and create tex-build/ and initialize memory/ and wiki/ as in the local commands above. Base research branches on the accepted upstream main. For a workspace supporting both methods, keep the local origin and add separately named remotes for the authorized fork and hosted upstream. Record which main governs each session.
 
 As the human repository administrator:
 
@@ -169,6 +170,8 @@ On GitHub, open the PR and check three things:
    ```bash
    git merge-base --is-ancestor review/example main && git branch -d review/example
    ```
+
+For TeX documents, register each standalone manuscript, appendix or presentation in PROJECT.md and PROJECT.json. Follow [Build TeX drafts](WORKFLOW.md#build-tex-drafts) to compile a selection and review its PDFs.
 
 ## 5. Start the first research task
 

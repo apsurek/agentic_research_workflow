@@ -1,0 +1,14 @@
+---
+name: build-tex
+description: Compile registered TeX manuscripts, appendices, or slides in a research workspace and update their draft PDFs after validation.
+---
+
+Run from the workspace containing research/ and tex-build/. Look up document roles in research/PROJECT.md and target IDs in research/PROJECT.json. For a new standalone document, register its ID and role in the Markdown profile and its source and final PDF paths in the JSON before building. Track the source, required project inputs, and successfully published PDF in the research session branch.
+
+Invoke the bundled script with one ID, several IDs, or --all. Example:
+
+```sh
+python3 .agents/skills/build-tex/scripts/build_tex.py manuscript online-appendix
+```
+
+Report the exit status and the printed paths. On status 1, give the researcher the intermediate PDF and warning for each affected target. On status 2, identify failed targets, logs and any published paths. Review subsequent fixes through another build. The script handles publication and leaves staging and committing to the research workflow.
