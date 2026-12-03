@@ -1,6 +1,14 @@
 # A research workflow with human review
 
-Use this workflow to delegate one research task at a time and inspect exactly what changed. You choose the objective and approve the plan. The agent works on a fresh branch, commits each small change, and opens a pull request (PR) at session end. You review the final changes and decide whether to merge them into `main`.
+You delegate one research task and approve its scope. The agent starts from the accepted `main`, creates a session branch in its own local clone, commits its changes, and runs the agreed checks. You review the resulting diff and decide whether to merge. **Local Git and GitHub use this same workflow. What you choose for the session is how the branch reaches you and where you approve it.**
+
+| | Local Git | GitHub |
+|---|---|---|
+| How the branch reaches you | The agent keeps the branch in its clone and sends you a fetch command. | The agent pushes the branch to its GitHub fork and sends you a pull request (PR) URL. |
+| How you review | Fetch into a named review branch in your checkout. While on `main`, inspect the commits and diff. | Open the PR. Inspect **Commits** and **Files changed**, then approve or request revisions. |
+| Who can merge | The agent has write access only to its clone. You accept the reviewed branch with `git merge --ff-only` in your checkout. | The agent has write access to its fork. GitHub enforces the upstream review rules, and you merge the approved PR. |
+
+A **clone** is the agent’s local working copy in either case. A GitHub **fork** is the hosted copy where the agent publishes its branch for you to review. One project can use both methods. For example, you can inspect a branch locally and then approve that same revision on GitHub. Merge once, at the agreed destination.
 
 Start with a one-line documentation change in a disposable repository. Once you have seen the full review cycle work, repeat the setup in your research project.
 
@@ -20,7 +28,7 @@ The **workflow repository** holds the reusable release on its own `main`. Your *
 
 Give the agent the workflow repository URL or local clone and the exact research checkout you want to use. Complete the access setup in section 3 before granting write access. Then use this prompt, replacing the two bracketed locations:
 
-> Install the workflow from [workflow URL or local clone] into [research checkout]. Inspect both first. Use the workflow repository’s main and record its commit. Read its installation procedure in WORKFLOW.md. Fill the project profile wherever the evidence gives one answer. Interview me about the remaining choices. Show the proposed paths, permissions and any conflicts with existing instructions. After I approve the setup step, install on a new branch and open a PR in my research repository.
+> Install the workflow from [workflow URL or local clone] into [research checkout]. Inspect both first. Use the workflow repository’s main and record its commit. Read its installation procedure in WORKFLOW.md. Fill the project profile wherever the evidence gives one answer. Interview me about the remaining choices. Show the proposed paths, permissions and any conflicts with existing instructions. After I approve the setup step, install on a new branch and send me the fetch command or GitHub PR URL we agreed on.
 
 | Source file | Installed in the research checkout |
 |---|---|
@@ -33,12 +41,6 @@ The agent leaves your project README in place and begins a project-specific log.
 ## 3. Protect the destination before giving the agent access
 
 Choose the supported review methods when installing. A project may enable **local Git**, **GitHub**, or **both**. Record the permitted methods and the authoritative main repository in `PROJECT.md`. For each session, name where the human will approve and merge. If that choice is ambiguous, ask before publishing anything.
-
-| Session choice | Agent handoff | Human action |
-|---|---|---|
-| Local Git | Keep the session branch in an independent clone and send a local pull request with a fetch command. The agent never pushes. | Fetch, inspect the named review branch, and fast-forward local main. |
-| GitHub | Push only the session branch to the approved remote and open a PR against protected main. | Review the final PR revision, approve and merge on GitHub. |
-| Local inspection followed by GitHub approval | Provide the fetch command for inspection, then publish the agreed revision to the approved GitHub destination when authorized. | Compare the PR head with the locally reviewed head, review any changes, and merge once on GitHub. |
 
 If a project switches methods between sessions, start from the latest accepted revision. When GitHub main is protected, submit locally reviewed commits through its PR process before treating them as accepted on GitHub. Record any difference between the local and hosted baselines in the handoff.
 
