@@ -6,7 +6,7 @@ You delegate one research task and approve its scope. The agent starts from the 
 |---|---|---|
 | How the branch reaches you | The agent keeps the branch in its clone and sends you a fetch command. | The agent pushes the branch to its GitHub fork and sends you a pull request (PR) URL. |
 | How you review | Fetch into a named review branch in your checkout. While on `main`, inspect the commits and diff. | Open the PR. Inspect **Commits** and **Files changed**, then approve or request revisions. |
-| Who can merge | The agent has write access only to its clone. You accept the reviewed branch with `git merge --ff-only` in your checkout. | The agent has write access to its fork. GitHub enforces the upstream review rules, and you merge the approved PR. |
+| Who can merge | The agent has project write access only to its workspace. You accept the reviewed branch with `git merge --ff-only` in your checkout. | The agent has write access to its fork. GitHub enforces the upstream review rules, and you merge the approved PR. |
 
 A **clone** is the agent’s local working copy in either case. A GitHub **fork** is the hosted copy where the agent publishes its branch for you to review. One project can use both methods. For example, you can inspect a branch locally and then approve that same revision on GitHub. Merge once, at the agreed destination.
 
@@ -28,7 +28,7 @@ git clone https://github.com/apsurek/agentic_research_workflow.git
 
 ## 1. Choose what to share
 
-For the first run, use a repository containing a README and synthetic or public material. You need Git and an agent that can read project instructions and use Git. For hosted reviews, use a GitHub repository you administer. For local reviews, use the two-checkout procedure in section 4. Obsidian is optional for the first run.
+For the first run, use a repository containing a README and synthetic or public material. You need Git, Python 3 and an agent that can read project instructions and use Git. For hosted reviews, use a GitHub repository you administer. For local reviews, prepare the workspace in section 2 and review it as described in section 4. Obsidian is optional for the first run.
 
 **Publishing this workflow is a separate decision from sharing your research.** To distribute the workflow, start a clean repository and copy the reviewed documentation into it. Review the files for private paths, project names and unpublished material. Keep your real session logs, participant records, data under access agreements and credentials in their authorized locations. Use the blank checkpoint template in the guide for examples. Before release, choose and include a license that grants the reuse permissions you intend. [GitHub’s licensing guide](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/licensing-a-repository)
 
@@ -40,9 +40,17 @@ Choose the supported review methods when installing. A project may enable **loca
 
 If a project switches methods between sessions, start from the latest accepted revision. When GitHub main is protected, submit locally reviewed commits through its PR process before treating them as accepted on GitHub. Record any difference between the local and hosted baselines in the handoff.
 
+Open **agent-workspace/** as the primary folder in each new chat. Choose a location outside all Git checkouts. The human creates the two sibling repositories; the installer adds the files shown below.
+
+| Workspace path | Purpose |
+|---|---|
+| `AGENTS.md` and `research_state.py` | Local startup instructions and baseline checker. |
+| `research/` | Independent research clone. The installer places the shared AGENTS.md, WORKFLOW.md and PROJECT.md here. This is the source of local fetches and hosted research proposals. |
+| `memory/checkpoint.md` | Task history in its own private Git repository. Keep this directory when replacing research/. |
+
 ### Local Git setup
 
-Keep your authoritative research checkout on `main`. Give the agent read access to that checkout and write access to a separate **independent clone**. A linked worktree shares Git references with its parent and is unsuitable for this boundary. Keep your own write credentials out of the agent environment. These restrictions take effect through filesystem permissions or the execution sandbox. A Git author name only labels commits.
+Keep your authoritative research checkout on `main`. Give the agent read access to that checkout and write access to a workspace containing a separate **independent clone**. A linked worktree shares Git references with its parent and is unsuitable for this boundary. Keep your own write credentials out of the agent environment. These restrictions take effect through filesystem permissions or the execution sandbox. A Git author name only labels commits.
 
 For example, create the agent checkout once in a directory the agent can write. Substitute actual paths:
 
@@ -55,9 +63,9 @@ git init -b checkpoints "/path/to/agent-workspace/memory"
 In this layout the agent clone’s `origin` points to the human checkout. After the workspace baseline check and resolution of any changes, the agent fetches the accepted base before editing:
 
 ```bash
-git fetch origin main
-git switch -c session/example FETCH_HEAD
-git rev-parse HEAD
+git -C "/path/to/agent-workspace/research" fetch origin main
+git -C "/path/to/agent-workspace/research" switch -c session/example FETCH_HEAD
+git -C "/path/to/agent-workspace/research" rev-parse HEAD
 ```
 
 Use a unique session branch name each time and record the printed base commit. The agent commits locally and keeps the clone available until review is complete.
@@ -65,6 +73,8 @@ Use a unique session branch name each time and record the printed base commit. T
 ### GitHub-managed setup
 
 The simplest setup for a **public** repository is a fork. You own the destination repository. The agent uses separate credentials with write access to its fork and **no write or administrative access to your repository**. It pushes its session branch to the fork and opens a PR targeting your repository’s `main`. This also works for a solo researcher because the agent authors the PR under a distinct identity and you review it. [Creating a pull request from a fork](https://docs.github.com/en/pull-requests/how-tos/create-pull-requests/creating-a-pull-request-from-a-fork)
+
+For a hosted-only setup, create the same workspace folder, clone the authorized fork into research/, add the canonical repository as its upstream remote, and initialize memory/ as in the local commands above. Base research branches on the accepted upstream main. For a workspace supporting both methods, keep the local origin and add separately named remotes for the authorized fork and hosted upstream. Record which main governs each session.
 
 As the human repository administrator:
 
@@ -80,25 +90,25 @@ The installer records the human main commit and a fingerprint of local working f
 
 ## 3. Ask the agent to install the workflow
 
-The **workflow repository** holds the reusable release on its own `main`. Your **research repository** holds an installed copy customized for your project. Keep them in separate checkouts. The source checkout can be shared across projects. Each project gets its own profile and history.
+For a fresh installation, open the workspace root and give the agent this prompt. Replace the bracketed values. You may supply the SSH or HTTPS workflow URL above or a read-only local checkout.
 
-Open the parent agent workspace as the primary folder for the chat. Supply the workflow checkout as a read-only source if available. Then use this prompt, replacing the bracketed research path. The prompt uses SSH. For HTTPS, substitute the HTTPS URL above.
+> Install the workflow from [workflow source] in this workspace. My canonical research repository is [path or upstream URL]. I will review using [local Git / GitHub / both]. Read the pinned workflow release’s fresh-install procedure. Inspect the workspace, research clone and memory repository. Show the destination of each file and ask about ambiguous project settings. After approval, install the workspace startup files, checkpoint and shared research instructions. Verify the baseline and give me the research branch for review.
 
-> Install the workflow from `git@github.com:apsurek/agentic_research_workflow.git` into [agent clone path]. Inspect both first. Use the workflow repository’s main and record its commit. Read its installation procedure in WORKFLOW.md. Fill the project profile wherever the evidence gives one answer. Interview me about the remaining choices. Show the proposed paths, permissions and any conflicts with existing instructions. After I approve the setup step, install on a new branch and send me the fetch command or GitHub PR URL we agreed on.
+The [agent installation procedure](WORKFLOW.md#install-a-new-workspace) lists the files you should see. Review the project profile in the research proposal. Inspect the startup instructions and checkpoint in your workspace. A hosted-only installation can check the upstream commit; detecting uncommitted edits also requires access to the human checkout or a fingerprint supplied by its owner.
 
-| Source file | Installed in the research checkout |
-|---|---|
-| [AGENTS.md](AGENTS.md) | Root agent instructions, integrated with existing instructions if present |
-| [WORKFLOW.md](WORKFLOW.md) | Research procedures and checkpoint templates |
-| [PROJECT.template.md](PROJECT.template.md) | A completed `PROJECT.md` naming the research question, authoritative files, allowed edits, outputs, checks and reviewer |
+### Upgrade an existing project
 
-The agent leaves your project README in place and begins a private log in memory/checkpoint.md. During setup you might be asked, “The build references two manuscripts. Which is the submission draft I may edit?” You can answer once and have that decision recorded in the project profile. The first PR lets you check every inferred path and every answer before adopting the workflow.
+If the agent previously worked directly inside a clone, leave that clone at its current path. Create a new workspace using section 2 and open the **new workspace root** in the chat. An existing sibling workspace can be upgraded in place. Give the agent this prompt:
+
+> Upgrade from [workflow source]. The existing installation is [path]. My canonical research repository is [path or URL]. Follow the upgrade procedure in WORKFLOW.md. Identify custom instructions, private notes, uncommitted work and outstanding review branches. Show what you will copy, preserve and change. After approval, migrate the workspace, verify the copied notes and baseline, and return the research-only proposal using our existing review method.
+
+Keep the old clone available until outstanding reviews and unpublished work are resolved. Review the [migration and verification steps](WORKFLOW.md#upgrade-an-existing-installation) before retiring it.
 
 ## 4. Run a five-minute trial
 
 Open the agent in the test workspace. Give it this prompt:
 
-> Read AGENTS.md and WORKFLOW.md. Propose one step to add a sentence to this test README explaining where the session log lives. Identify the base repository and branch, the destination for your session branch, and how you will verify the change. Wait for my approval.
+> Read the workspace AGENTS.md, then research/AGENTS.md and research/WORKFLOW.md. Propose one step to add a sentence to this test README explaining where the session log lives. Identify the base repository and branch, the destination for your session branch, and how you will verify the change. Wait for my approval.
 
 Check the paths and scope. Then reply:
 
@@ -125,7 +135,7 @@ On GitHub, open the PR and check three things:
 
    ```bash
    git status --short --branch
-   git fetch "/path/to/agent-clone" session/example:refs/heads/review/example
+   git fetch "/path/to/agent-workspace/research" session/example:refs/heads/review/example
    git rev-parse review/example   # Compare with the head in the request
    git diff --stat main...review/example
    git diff main...review/example
