@@ -40,7 +40,18 @@ Choose the supported review methods when installing. A project may enable **loca
 
 If a project switches methods between sessions, start from the latest accepted revision. When GitHub main is protected, submit locally reviewed commits through its PR process before treating them as accepted on GitHub. Record any difference between the local and hosted baselines in the handoff.
 
-Open **agent-workspace/** as the primary folder in each new chat. Choose a location outside all Git checkouts. The human creates the two sibling repositories; the installer adds the files shown below.
+Start your sandboxed agent in **agent-workspace/**, an ordinary directory outside all Git checkouts. Configure the following access in the sandbox or operating system for either review method.
+
+| Location | Access the agent needs |
+|---|---|
+| Canonical workflow source and canonical research checkout | Read-only, including their Git metadata. |
+| Additional inputs you select, such as a folder of papers | Read-only. For example, read PDFs from the papers folder and write the approved Obsidian wiki in `research/`. |
+| `agent-workspace/research/` | Read and write, including its own Git metadata. Put shared research edits here. |
+| `agent-workspace/memory/` and workspace startup files | Read and write for private checkpoints, instructions and baseline checks. |
+
+**ChatGPT example.** Select the agent workspace as the project folder. Make the canonical repositories and any approved source folders available read-only. In Codex, Claude Code or another sandboxed environment, use the same directory layout and access rules. Verify the effective permissions separately from selecting a working directory. If the agent does not load `AGENTS.md` automatically, explicitly direct it to read the workspace copy at startup.
+
+The human creates the two sibling repositories. The installer adds the following files.
 
 | Workspace path | Purpose |
 |---|---|
@@ -84,7 +95,7 @@ As the human repository administrator:
 
 ### Reserve a private folder for checkpoints
 
-Follow the [workspace memory setup](WORKFLOW.md#workspace-memory-and-baseline-check). The chat opens at the workspace root. The human fetches from its research/ child. Keep the memory/ repository private and retain it when replacing the research clone. Back it up separately if you need recovery after disk loss.
+Follow the [workspace memory setup](WORKFLOW.md#workspace-memory-and-baseline-check). Start each agent session at the workspace root. The human fetches from its research/ child. Keep the memory/ repository private and retain it when replacing the research clone. Back it up separately if you need recovery after disk loss.
 
 The installer records the human main commit and a fingerprint of local working files in workspace AGENTS.md and memory/checkpoint.md. At resume, a mismatch prompts the agent to ask whether to refresh. Uncommitted human changes become available through Git after the human commits them.
 
@@ -92,13 +103,13 @@ The installer records the human main commit and a fingerprint of local working f
 
 For a fresh installation, open the workspace root and give the agent this prompt. Replace the bracketed values. You may supply the SSH or HTTPS workflow URL above or a read-only local checkout.
 
-> Install the workflow from [workflow source] in this workspace. My canonical research repository is [path or upstream URL]. I will review using [local Git / GitHub / both]. Read the pinned workflow release’s fresh-install procedure. Inspect the workspace, research clone and memory repository. Show the destination of each file and ask about ambiguous project settings. After approval, install the workspace startup files, checkpoint and shared research instructions. Verify the baseline and give me the research branch for review.
+> Install the workflow from [workflow source] in this workspace. My canonical research repository is [path or upstream URL]. My additional read-only input folders are [paths or none]. I will review using [local Git / GitHub / both]. Read the pinned workflow release’s fresh-install procedure. Inspect the workspace, research clone and memory repository. Show the destination of each file and ask about ambiguous project settings. After approval, install the workspace startup files, checkpoint and shared research instructions. Verify the baseline and give me the research branch for review.
 
 The [agent installation procedure](WORKFLOW.md#install-a-new-workspace) lists the files you should see. Review the project profile in the research proposal. Inspect the startup instructions and checkpoint in your workspace. A hosted-only installation can check the upstream commit; detecting uncommitted edits also requires access to the human checkout or a fingerprint supplied by its owner.
 
 ### Upgrade an existing project
 
-If the agent previously worked directly inside a clone, leave that clone at its current path. Create a new workspace using section 2 and open the **new workspace root** in the chat. An existing sibling workspace can be upgraded in place. Give the agent this prompt:
+If the agent previously worked directly inside a clone, leave that clone at its current path. Create a new workspace using section 2 and start the agent at the **new workspace root**. An existing sibling workspace can be upgraded in place. Give the agent this prompt:
 
 > Upgrade from [workflow source]. The existing installation is [path]. My canonical research repository is [path or URL]. Follow the upgrade procedure in WORKFLOW.md. Identify custom instructions, private notes, uncommitted work and outstanding review branches. Show what you will copy, preserve and change. After approval, migrate the workspace, verify the copied notes and baseline, and return the research-only proposal using our existing review method.
 
