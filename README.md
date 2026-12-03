@@ -10,7 +10,7 @@ Extract the archive. Use the four Markdown files inside `research-workflow/` as 
 
 ## 1. Choose what to share
 
-For the first run, use a repository containing a README and synthetic or public material. You need Git, a GitHub repository you administer, and an agent that can read project instructions and use Git. Obsidian is optional for the first run.
+For the first run, use a repository containing a README and synthetic or public material. You need Git and an agent that can read project instructions and use Git. For hosted reviews, use a GitHub repository you administer. For local reviews, use the two-checkout procedure in section 4. Obsidian is optional for the first run.
 
 **Publishing this workflow is a separate decision from sharing your research.** To distribute the workflow, start a clean repository and copy the reviewed documentation into it. Review the files for private paths, project names and unpublished material. Keep your real session logs, participant records, data under access agreements and credentials in their authorized locations. Use the blank checkpoint template in the guide for examples. Before release, choose and include a license that grants the reuse permissions you intend. [GitHub’s licensing guide](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/licensing-a-repository)
 
@@ -38,7 +38,7 @@ As the human repository administrator:
 
 1. Put a `.github/CODEOWNERS` file on the destination’s default branch. For a new repository, the line `* @YOUR-GITHUB-USERNAME` assigns every path to you. Replace the placeholder with your actual handle. In an existing file, review later matching patterns for overrides. Confirm the ownership file itself has a human owner with write access. [About code owners](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-code-owners)
 2. In **Settings → Rules → Rulesets**, create an **active branch ruleset** targeting `main`. Require a PR, at least one approving review and code-owner review. Enable dismissal of stale approvals after new commits. Block force pushes and deletion. Keep the agent off every bypass list. [Creating a ruleset](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/creating-rulesets-for-a-repository) · [Available rules](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/available-rules-for-rulesets)
-3. For private research, keep both the repository and all working copies within the approved access boundary. Use a private fork if permitted. If your host or plan lacks the required controls, keep the agent local and review its diff yourself before transferring it. Record the PR step as pending until you have a protected destination.
+3. For private research, keep both the repository and all working copies within the approved access boundary. Use a private fork if permitted. If your host or plan lacks the required controls, keep the agent local and review its diff yourself before transferring it. You can request and review the changes locally using section 4. Record any required hosted PR as pending.
 
 ## 4. Run a five-minute trial
 
@@ -48,13 +48,42 @@ Open the agent in the test checkout. Give it this prompt:
 
 Check the paths and scope. Then reply:
 
-> Approved for this one step. Open a fresh session branch, record the checkpoints, make the edit, check the diff, and commit each coherent increment. At session end, open the PR and send me its URL.
+> Approved for this one step. Open a fresh session branch, record the checkpoints, make the edit, check the diff, and commit each coherent increment. At session end, send me the hosted PR URL or the local pull request with its fetch command.
 
 On GitHub, open the PR and check three things:
 
 - **Destination.** The base is your test repository’s `main`. The head is the new session branch. The author is the agent identity.
 - **Contents.** Read **Files changed** and **Commits**. Expect the requested sentence and the session log. Check that each commit has a clear purpose and the log records what was verified.
 - **Control.** Before approving, confirm GitHub shows that the required human review is outstanding. If the PR is already mergeable without that review, stop and fix the ruleset before using real data. Once satisfied, approve the final revision and merge it yourself. Close the PR if you want to discard the trial.
+
+### Review and approve a local pull request from main
+
+1. **You delegate.** Name the task and the check you expect to pass. Keep your usual checkout on `main`. Give the agent a separate clone of the same project and limit its write access to that clone.
+2. **The agent branches.** It creates a fresh session branch from your accepted `main` and records the base commit.
+3. **The agent implements and checks.** It commits each focused change and reports the checks and results.
+4. **The agent requests review.** From its clone it runs the command below, substituting the recorded base commit and the real branch name. The output is a text request identifying the source, branch and commits. The agent gives you that request, a summary and a ready-to-run fetch command. Keep the source clone available through review.
+
+   ```bash
+   git request-pull BASE_COMMIT "$PWD" session/example
+   ```
+
+5. **You review on main.** In your usual checkout, confirm the branch and inspect any outstanding edits. Fetch the proposal under a descriptive local name. The agent should fill in the path and names for you. These commands let you review by branch name.
+
+   ```bash
+   git status --short --branch
+   git fetch "/path/to/agent-clone" session/example:refs/heads/review/example
+   git diff --stat main...review/example
+   git diff main...review/example
+   git log --oneline main..review/example
+   ```
+
+   For a revision, give the agent your comments, fetch the updated proposal and review the diff again. To decline, leave `main` where it is.
+
+6. **You approve and merge.** Once satisfied with the fetched revision, run the following command yourself from `main`. This is your local approval action. If the histories have diverged, Git stops. Ask the agent to reconcile the branch with current `main` and return it for fresh review.
+
+   ```bash
+   git merge --ff-only review/example
+   ```
 
 ## 5. Start the first research task
 
