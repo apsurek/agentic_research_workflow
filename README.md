@@ -32,23 +32,9 @@ For the first run, use a repository containing a README and synthetic or public 
 
 **Publishing this workflow is a separate decision from sharing your research.** To distribute the workflow, start a clean repository and copy the reviewed documentation into it. Review the files for private paths, project names and unpublished material. Keep your real session logs, participant records, data under access agreements and credentials in their authorized locations. Use the blank checkpoint template in the guide for examples. Before release, choose and include a license that grants the reuse permissions you intend. [GitHub’s licensing guide](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/licensing-a-repository)
 
-## 2. Ask the agent to install the workflow
+## 2. Protect the destination before giving the agent access
 
-The **workflow repository** holds the reusable release on its own `main`. Your **research repository** holds an installed copy customized for your project. Keep them in separate checkouts. The source checkout can be shared across projects. Each project gets its own profile and history.
-
-Give the agent the path to your research checkout. You may also supply a local workflow clone. Complete the access setup in section 3 before granting write access. Then use this prompt, replacing the bracketed research path. The prompt uses SSH. For HTTPS, substitute the HTTPS URL above.
-
-> Install the workflow from `git@github.com:apsurek/agentic_research_workflow.git` into [research checkout]. Inspect both first. Use the workflow repository’s main and record its commit. Read its installation procedure in WORKFLOW.md. Fill the project profile wherever the evidence gives one answer. Interview me about the remaining choices. Show the proposed paths, permissions and any conflicts with existing instructions. After I approve the setup step, install on a new branch and send me the fetch command or GitHub PR URL we agreed on.
-
-| Source file | Installed in the research checkout |
-|---|---|
-| [AGENTS.md](AGENTS.md) | Root agent instructions, integrated with existing instructions if present |
-| [WORKFLOW.md](WORKFLOW.md) | Research procedures and checkpoint templates |
-| [PROJECT.template.md](PROJECT.template.md) | A completed `PROJECT.md` naming the research question, authoritative files, allowed edits, outputs, checks and reviewer |
-
-The agent leaves your project README in place and begins a project-specific log. During setup you might be asked, “The build references two manuscripts. Which is the submission draft I may edit?” You can answer once and have that decision recorded in the project profile. The first PR lets you check every inferred path and every answer before adopting the workflow.
-
-## 3. Protect the destination before giving the agent access
+Create or select your human research repository first. For a new project, make an initial commit on main so the agent has an accepted baseline. Keep three separate locations: the reusable workflow source, your canonical research repository, and the agent’s independent clone. Open only the last as the agent’s writable project folder. Place your checkout and the workflow source outside that folder and its writable parents. Confirm the agent can create branches and commits inside its own clone.
 
 Choose the supported review methods when installing. A project may enable **local Git**, **GitHub**, or **both**. Record the permitted methods and the authoritative main repository in `PROJECT.md`. For each session, name where the human will approve and merge. If that choice is ambiguous, ask before publishing anything.
 
@@ -84,6 +70,28 @@ As the human repository administrator:
 2. In **Settings → Rules → Rulesets**, create an **active branch ruleset** targeting `main`. Require a PR, at least one approving review and code-owner review. Enable dismissal of stale approvals after new commits. Block force pushes and deletion. Keep the agent off every bypass list. [Creating a ruleset](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/creating-rulesets-for-a-repository) · [Available rules](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/available-rules-for-rulesets)
 3. For private research, keep both the repository and all working copies within the approved access boundary. Use a private fork if permitted. If your host or plan lacks the required controls, keep the agent local and review its diff yourself before transferring it. You can request and review the changes locally using section 4. Keep the hosted review pending until its access controls are available, or agree with the researcher to switch methods.
 
+### Reserve a private folder for checkpoints
+
+After creating the agent clone, follow the [clone-local memory setup](WORKFLOW.md#clone-local-memory) there. It adds `/agent_memory/` to the clone’s own Git exclusions. The agent keeps its timestamped checkpoints and working notes there, across sessions. The files stay on that machine. Keep the clone if you want to retain them.
+
+You review the installed instructions, research changes and durable decisions in `PROJECT.md`. Before the agent gives you a fetch command or publishes a branch, it checks the proposed commit history for accidentally committed memory. A clean final diff alone can miss a note committed and later deleted.
+
+## 3. Ask the agent to install the workflow
+
+The **workflow repository** holds the reusable release on its own `main`. Your **research repository** holds an installed copy customized for your project. Keep them in separate checkouts. The source checkout can be shared across projects. Each project gets its own profile and history.
+
+Open the agent clone as the primary folder for the chat. Supply the workflow checkout as a read-only source if available. Then use this prompt, replacing the bracketed research path. The prompt uses SSH. For HTTPS, substitute the HTTPS URL above.
+
+> Install the workflow from `git@github.com:apsurek/agentic_research_workflow.git` into [agent clone path]. Inspect both first. Use the workflow repository’s main and record its commit. Read its installation procedure in WORKFLOW.md. Fill the project profile wherever the evidence gives one answer. Interview me about the remaining choices. Show the proposed paths, permissions and any conflicts with existing instructions. After I approve the setup step, install on a new branch and send me the fetch command or GitHub PR URL we agreed on.
+
+| Source file | Installed in the research checkout |
+|---|---|
+| [AGENTS.md](AGENTS.md) | Root agent instructions, integrated with existing instructions if present |
+| [WORKFLOW.md](WORKFLOW.md) | Research procedures and checkpoint templates |
+| [PROJECT.template.md](PROJECT.template.md) | A completed `PROJECT.md` naming the research question, authoritative files, allowed edits, outputs, checks and reviewer |
+
+The agent leaves your project README in place and begins a private log in agent_memory/sessions.md. During setup you might be asked, “The build references two manuscripts. Which is the submission draft I may edit?” You can answer once and have that decision recorded in the project profile. The first PR lets you check every inferred path and every answer before adopting the workflow.
+
 ## 4. Run a five-minute trial
 
 Open the agent in the test checkout. Give it this prompt:
@@ -97,7 +105,7 @@ Check the paths and scope. Then reply:
 On GitHub, open the PR and check three things:
 
 - **Destination.** The base is your test repository’s `main`. The head is the new session branch. The author is the agent identity.
-- **Contents.** Read **Files changed** and **Commits**. Expect the requested sentence and the session log. Check that each commit has a clear purpose and the log records what was verified.
+- **Contents.** Read **Files changed** and **Commits**. Expect the requested sentence. Verify that the branch history contains no agent_memory/ files and that the handoff reports the check results.
 - **Control.** Before approving, confirm GitHub shows that the required human review is outstanding. If the PR is already mergeable without that review, stop and fix the ruleset before using real data. Once satisfied, approve the final revision and merge it yourself. Close the PR if you want to discard the trial.
 
 ### Review and approve a local pull request from main
