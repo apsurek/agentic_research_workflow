@@ -14,10 +14,16 @@ Start with a one-line documentation change in a disposable repository. Once you 
 
 ## Get the workflow
 
-Clone the [canonical workflow repository](https://github.com/apsurek/agentic_research_workflow) or use an existing local checkout of it. Keep the workflow and research project in separate directories.
+Clone the [canonical workflow repository](https://github.com/apsurek/agentic_research_workflow) or use an existing local checkout of it. Keep the workflow and research project in separate directories. Choose one clone command below.
 
 ```bash
-git clone https://github.com/apsurek/agentic_research_workflow
+# SSH
+git clone git@github.com:apsurek/agentic_research_workflow.git
+```
+
+```bash
+# HTTPS
+git clone https://github.com/apsurek/agentic_research_workflow.git
 ```
 
 ## 1. Choose what to share
@@ -30,9 +36,9 @@ For the first run, use a repository containing a README and synthetic or public 
 
 The **workflow repository** holds the reusable release on its own `main`. Your **research repository** holds an installed copy customized for your project. Keep them in separate checkouts. The source checkout can be shared across projects. Each project gets its own profile and history.
 
-Give the agent the path to your research checkout. You may also supply a local workflow clone. Complete the access setup in section 3 before granting write access. Then use this prompt, replacing the bracketed research path:
+Give the agent the path to your research checkout. You may also supply a local workflow clone. Complete the access setup in section 3 before granting write access. Then use this prompt, replacing the bracketed research path. The prompt uses SSH. For HTTPS, substitute the HTTPS URL above.
 
-> Install the workflow from https://github.com/apsurek/agentic_research_workflow into [research checkout]. Inspect both first. Use the workflow repository’s main and record its commit. Read its installation procedure in WORKFLOW.md. Fill the project profile wherever the evidence gives one answer. Interview me about the remaining choices. Show the proposed paths, permissions and any conflicts with existing instructions. After I approve the setup step, install on a new branch and send me the fetch command or GitHub PR URL we agreed on.
+> Install the workflow from `git@github.com:apsurek/agentic_research_workflow.git` into [research checkout]. Inspect both first. Use the workflow repository’s main and record its commit. Read its installation procedure in WORKFLOW.md. Fill the project profile wherever the evidence gives one answer. Interview me about the remaining choices. Show the proposed paths, permissions and any conflicts with existing instructions. After I approve the setup step, install on a new branch and send me the fetch command or GitHub PR URL we agreed on.
 
 | Source file | Installed in the research checkout |
 |---|---|
