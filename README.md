@@ -164,6 +164,12 @@ On GitHub, open the PR and check three things:
    git merge --ff-only review/example
    ```
 
+7. **Remove the completed review branch.** After the fast-forward, run this in your checkout. The agent checks its corresponding session branch for cleanup when it next resumes.
+
+   ```bash
+   git merge-base --is-ancestor review/example main && git branch -d review/example
+   ```
+
 ## 5. Start the first research task
 
 Give the agent one question, the inputs it may use, the output you expect and a check you can evaluate. For example: “Using the synthetic sample, verify that each participant joins to exactly one session. Return the duplicate and unmatched counts and propose a plan before editing.”
