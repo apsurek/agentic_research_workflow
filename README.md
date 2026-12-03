@@ -34,7 +34,7 @@ For the first run, use a repository containing a README and synthetic or public 
 
 ## 2. Protect the destination before giving the agent access
 
-Create or select your human research repository first. For a new project, make an initial commit on main so the agent has an accepted baseline. Keep three separate locations: the reusable workflow source, your canonical research repository, and the agent’s independent clone. Open a dedicated workspace folder containing the agent clone and its sibling private memory repository. Place your checkout and the workflow source outside that folder and its writable parents. Confirm the agent can create branches and commits inside its own clone.
+Create or select your human research repository first. For a new project, make an initial commit on main so the agent has an accepted baseline. Keep three separate locations: the reusable workflow source, your canonical research repository, and the agent’s independent clone. Open a dedicated workspace folder containing the agent clone and two sibling repositories for private memory and the Obsidian wiki. Place your checkout and the workflow source outside that folder and its writable parents. Confirm the agent can create branches and commits inside its own clone.
 
 Choose the supported review methods when installing. A project may enable **local Git**, **GitHub**, or **both**. Record the permitted methods and the authoritative main repository in `PROJECT.md`. For each session, name where the human will approve and merge. If that choice is ambiguous, ask before publishing anything.
 
@@ -45,18 +45,20 @@ Start your sandboxed agent in **agent-workspace/**, an ordinary directory outsid
 | Location | Access the agent needs |
 |---|---|
 | Canonical workflow source and canonical research checkout | Read-only, including their Git metadata. |
-| Additional inputs you select, such as a folder of papers | Read-only. For example, read PDFs from the papers folder and write the approved Obsidian wiki in `research/`. |
+| Additional inputs you select, such as a folder of papers | Read-only. For example, read PDFs from the papers folder and write the approved Obsidian wiki in `agent-workspace/wiki/`. |
 | `agent-workspace/research/` | Read and write, including its own Git metadata. Put shared research edits here. |
+| `agent-workspace/wiki/` | Read and write for literature notes and vault history. |
 | `agent-workspace/memory/` and workspace startup files | Read and write for private checkpoints, instructions and baseline checks. |
 
 **ChatGPT example.** Select the agent workspace as the project folder. Make the canonical repositories and any approved source folders available read-only. In Codex, Claude Code or another sandboxed environment, use the same directory layout and access rules. Verify the effective permissions separately from selecting a working directory. If the agent does not load `AGENTS.md` automatically, explicitly direct it to read the workspace copy at startup.
 
-The human creates the two sibling repositories. The installer adds the following files.
+The human creates the three sibling repositories. The installer adds the following files.
 
 | Workspace path | Purpose |
 |---|---|
 | `AGENTS.md` and `research_state.py` | Local startup instructions and baseline checker. |
 | `research/` | Independent research clone. The installer places the shared AGENTS.md, WORKFLOW.md and PROJECT.md here. This is the source of local fetches and hosted research proposals. |
+| `wiki/` | Open this folder as the Obsidian vault. Keep its files and Git history when replacing the research clone. |
 | `memory/checkpoint.md` | Task history in its own private Git repository. Keep this directory when replacing research/. |
 
 ### Local Git setup
@@ -69,6 +71,7 @@ For example, create the agent checkout once in a directory the agent can write. 
 mkdir -p "/path/to/agent-workspace"
 git clone --no-local --branch main "/path/to/human-project" "/path/to/agent-workspace/research"
 git init -b checkpoints "/path/to/agent-workspace/memory"
+git init -b literature "/path/to/agent-workspace/wiki"
 ```
 
 In this layout the agent clone’s `origin` points to the human checkout. After the workspace baseline check and resolution of any changes, the agent fetches the accepted base before editing:
@@ -85,7 +88,7 @@ Use a unique session branch name each time and record the printed base commit. T
 
 The simplest setup for a **public** repository is a fork. You own the destination repository. The agent uses separate credentials with write access to its fork and **no write or administrative access to your repository**. It pushes its session branch to the fork and opens a PR targeting your repository’s `main`. This also works for a solo researcher because the agent authors the PR under a distinct identity and you review it. [Creating a pull request from a fork](https://docs.github.com/en/pull-requests/how-tos/create-pull-requests/creating-a-pull-request-from-a-fork)
 
-For a hosted-only setup, create the same workspace folder, clone the authorized fork into research/, add the canonical repository as its upstream remote, and initialize memory/ as in the local commands above. Base research branches on the accepted upstream main. For a workspace supporting both methods, keep the local origin and add separately named remotes for the authorized fork and hosted upstream. Record which main governs each session.
+For a hosted-only setup, create the same workspace folder, clone the authorized fork into research/, add the canonical repository as its upstream remote, and initialize memory/ and wiki/ as in the local commands above. Base research branches on the accepted upstream main. For a workspace supporting both methods, keep the local origin and add separately named remotes for the authorized fork and hosted upstream. Record which main governs each session.
 
 As the human repository administrator:
 

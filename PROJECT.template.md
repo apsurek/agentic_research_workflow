@@ -29,7 +29,7 @@ Enter the exact file or directory for each applicable role. Split rows when sour
 | Regressions, tests and validation | {{analysis}} | {{analysis_action}} | {{analysis_evidence}} |
 | Tables, figures and rendered documents | {{exhibits}} | {{exhibit_action}} | {{exhibit_evidence}} |
 | External read-only sources (e.g., papers folder) | {{source_alias_or_none}} | Read only | {{source_evidence}} |
-| Literature vault and bibliography | {{literature}} | {{literature_action}} | {{literature_evidence}} |
+| Literature vault (workspace-relative) and bibliography | `wiki/`; bibliography: {{literature}} | {{literature_action}} | {{literature_evidence}} |
 
 ## Outstanding decisions
 

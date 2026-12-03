@@ -17,6 +17,12 @@ git -C "$human" commit -qm 'Define research outcome'
 git clone -q --no-local "$human" "$ws/research"
 cd "$ws"
 git init -qb checkpoints memory
+git init -qb literature wiki
+mkdir wiki/Papers
+echo "Synthetic paper note" > wiki/Papers/example.md
+git -C wiki add Papers/example.md
+git -C wiki commit -qm "Record paper note"
+wiki_head=$(git -C wiki rev-parse HEAD)
 cp "$package/research_state.py" .
 echo 'Read research/PROJECT.md and memory/checkpoint.md. Check both baseline records before editing.' > AGENTS.md
 echo '# Session checkpoints' > memory/checkpoint.md
@@ -82,6 +88,9 @@ test "$(git -C research rev-parse HEAD)" = "$(git -C "$human" rev-parse main)"
 git -C research merge-base --is-ancestor "$pending" HEAD
 test -f 'research/field note.txt'
 test ! -e research/sensitivity.md
+test "$(git -C wiki rev-parse HEAD)" = "$wiki_head"
+grep -Fxq "Synthetic paper note" wiki/Papers/example.md
+if git -C "$human" cat-file -e "$wiki_head" 2>/dev/null; then exit 1; fi
 test "$(git -C archived-research rev-parse session/next)" = "$open_head"
 grep -F "$open_head" memory/checkpoint.md
 grep -F 'check auction clearing price' memory/checkpoint.md >/dev/null
