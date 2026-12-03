@@ -13,7 +13,7 @@ Keep the completed copy as `PROJECT.md` in the research repository. Replace each
 | Local clone aliases and review branch convention, if applicable | {{local_review_layout}} | {{layout_source}} |
 | GitHub session-branch push destination and PR base, if applicable | {{push_and_pr_base}} | {{remote_source}} |
 | Human reviewer and merger | {{human_owner}} | {{owner_source}} |
-| Private workspace session log and checkpoint timezone | `memory/checkpoint.md`, {{timezone}} | {{log_source}} |
+| Private session log (workspace-relative) and checkpoint timezone | `memory/checkpoint.md`, {{timezone}} | {{log_source}} |
 | Paths or actions requiring separate approval | {{approval_boundaries}} | {{boundary_source}} |
 
 ## File map
@@ -38,4 +38,4 @@ The profile records scope. Each research step still requires its own approval.
 
 ## Durable project decisions
 
-Record the date, decision, rationale and evidence when a decision changes how someone should conduct or reproduce the research. Keep routine checkpoints in the agent clone.
+Record the date, decision, rationale and evidence when a decision changes how someone should conduct or reproduce the research. Keep routine checkpoints in the sibling memory repository.
