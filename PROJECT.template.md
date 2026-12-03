@@ -7,7 +7,7 @@ Keep the completed copy as `PROJECT.md` in the research repository. Replace each
 | Project name and repository identifier | {{project}} | {{project_source}} |
 | Research focus, question and intended audience | {{focus}} | {{focus_source}} |
 | Current objective, deliverable and acceptance criterion | {{objective}} | {{objective_source}} |
-| Workflow source repository and installed commit | {{workflow_source_and_sha}} | {{revision_source}} |
+| Workflow source repository and installed commit | [https://github.com/apsurek/agentic_research_workflow](https://github.com/apsurek/agentic_research_workflow) at `{{workflow_commit}}` | {{revision_source}} |
 | Research repository, accepted base branch and installation base commit | {{target_and_base}} | {{base_source}} |
 | Allowed review methods (local Git, GitHub, or both), authoritative main and default merge destination | {{review_methods}} | {{review_methods_source}} |
 | Local clone aliases and review branch convention, if applicable | {{local_review_layout}} | {{layout_source}} |

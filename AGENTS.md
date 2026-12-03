@@ -4,7 +4,7 @@ Read [WORKFLOW.md](WORKFLOW.md) for procedures and templates. Apply these rules 
 
 ## Installing or using this workflow
 
-- For an install request, use the installation procedure in WORKFLOW.md. Keep the canonical workflow checkout separate from the target research checkout. Read the templates from the recorded workflow main commit. Make installation edits on a new branch in the research repository.
+- For an install request, use the installation procedure in WORKFLOW.md. Use [agentic_research_workflow](https://github.com/apsurek/agentic_research_workflow) as the canonical source. Keep its checkout separate from the target research checkout. Read the templates from the recorded workflow main commit. Make installation edits on a new branch in the research repository.
 - Populate PROJECT.md from the upstream PROJECT.template.md. Fill unambiguous fields from cited evidence. Interview the researcher about ambiguous paths, project focus, authority or access. Record the answers and distinguish editable sources, read-only inputs and generated outputs. Preserve existing target instructions and local profile values during installation or upgrades.
 - During ordinary research sessions, read the installed PROJECT.md for the objective, file map, boundaries, reviewer and verification entry points. A missing or outdated profile requires clarification only for work that depends on the missing information.
 
