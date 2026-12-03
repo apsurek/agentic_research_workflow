@@ -34,7 +34,7 @@ For the first run, use a repository containing a README and synthetic or public 
 
 ## 2. Protect the destination before giving the agent access
 
-Create or select your human research repository first. For a new project, make an initial commit on main so the agent has an accepted baseline. Keep three separate locations: the reusable workflow source, your canonical research repository, and the agent’s independent clone. Open only the last as the agent’s writable project folder. Place your checkout and the workflow source outside that folder and its writable parents. Confirm the agent can create branches and commits inside its own clone.
+Create or select your human research repository first. For a new project, make an initial commit on main so the agent has an accepted baseline. Keep three separate locations: the reusable workflow source, your canonical research repository, and the agent’s independent clone. Open a dedicated workspace folder containing the agent clone and its sibling private memory repository. Place your checkout and the workflow source outside that folder and its writable parents. Confirm the agent can create branches and commits inside its own clone.
 
 Choose the supported review methods when installing. A project may enable **local Git**, **GitHub**, or **both**. Record the permitted methods and the authoritative main repository in `PROJECT.md`. For each session, name where the human will approve and merge. If that choice is ambiguous, ask before publishing anything.
 
@@ -47,10 +47,12 @@ Keep your authoritative research checkout on `main`. Give the agent read access 
 For example, create the agent checkout once in a directory the agent can write. Substitute actual paths:
 
 ```bash
-git clone --no-local --branch main "/path/to/human-project" "/path/to/agent-clone"
+mkdir -p "/path/to/agent-workspace"
+git clone --no-local --branch main "/path/to/human-project" "/path/to/agent-workspace/research"
+git init -b checkpoints "/path/to/agent-workspace/memory"
 ```
 
-In this layout the agent clone’s `origin` points to the human checkout. At the start of each new session the agent fetches the accepted base before editing:
+In this layout the agent clone’s `origin` points to the human checkout. After the workspace baseline check and resolution of any changes, the agent fetches the accepted base before editing:
 
 ```bash
 git fetch origin main
@@ -72,15 +74,15 @@ As the human repository administrator:
 
 ### Reserve a private folder for checkpoints
 
-After creating the agent clone, follow the [clone-local memory setup](WORKFLOW.md#clone-local-memory) there. It adds `/agent_memory/` to the clone’s own Git exclusions. The agent keeps its timestamped checkpoints and working notes there, across sessions. The files stay on that machine. Keep the clone if you want to retain them.
+Follow the [workspace memory setup](WORKFLOW.md#workspace-memory-and-baseline-check). The chat opens at the workspace root. The human fetches from its research/ child. Keep the memory/ repository private and retain it when replacing the research clone. Back it up separately if you need recovery after disk loss.
 
-You review the installed instructions, research changes and durable decisions in `PROJECT.md`. Before the agent gives you a fetch command or publishes a branch, it checks the proposed commit history for accidentally committed memory. A clean final diff alone can miss a note committed and later deleted.
+The installer records the human main commit and a fingerprint of local working files in workspace AGENTS.md and memory/checkpoint.md. At resume, a mismatch prompts the agent to ask whether to refresh. Uncommitted human changes become available through Git after the human commits them.
 
 ## 3. Ask the agent to install the workflow
 
 The **workflow repository** holds the reusable release on its own `main`. Your **research repository** holds an installed copy customized for your project. Keep them in separate checkouts. The source checkout can be shared across projects. Each project gets its own profile and history.
 
-Open the agent clone as the primary folder for the chat. Supply the workflow checkout as a read-only source if available. Then use this prompt, replacing the bracketed research path. The prompt uses SSH. For HTTPS, substitute the HTTPS URL above.
+Open the parent agent workspace as the primary folder for the chat. Supply the workflow checkout as a read-only source if available. Then use this prompt, replacing the bracketed research path. The prompt uses SSH. For HTTPS, substitute the HTTPS URL above.
 
 > Install the workflow from `git@github.com:apsurek/agentic_research_workflow.git` into [agent clone path]. Inspect both first. Use the workflow repository’s main and record its commit. Read its installation procedure in WORKFLOW.md. Fill the project profile wherever the evidence gives one answer. Interview me about the remaining choices. Show the proposed paths, permissions and any conflicts with existing instructions. After I approve the setup step, install on a new branch and send me the fetch command or GitHub PR URL we agreed on.
 
@@ -90,11 +92,11 @@ Open the agent clone as the primary folder for the chat. Supply the workflow che
 | [WORKFLOW.md](WORKFLOW.md) | Research procedures and checkpoint templates |
 | [PROJECT.template.md](PROJECT.template.md) | A completed `PROJECT.md` naming the research question, authoritative files, allowed edits, outputs, checks and reviewer |
 
-The agent leaves your project README in place and begins a private log in agent_memory/sessions.md. During setup you might be asked, “The build references two manuscripts. Which is the submission draft I may edit?” You can answer once and have that decision recorded in the project profile. The first PR lets you check every inferred path and every answer before adopting the workflow.
+The agent leaves your project README in place and begins a private log in memory/checkpoint.md. During setup you might be asked, “The build references two manuscripts. Which is the submission draft I may edit?” You can answer once and have that decision recorded in the project profile. The first PR lets you check every inferred path and every answer before adopting the workflow.
 
 ## 4. Run a five-minute trial
 
-Open the agent in the test checkout. Give it this prompt:
+Open the agent in the test workspace. Give it this prompt:
 
 > Read AGENTS.md and WORKFLOW.md. Propose one step to add a sentence to this test README explaining where the session log lives. Identify the base repository and branch, the destination for your session branch, and how you will verify the change. Wait for my approval.
 
@@ -105,12 +107,12 @@ Check the paths and scope. Then reply:
 On GitHub, open the PR and check three things:
 
 - **Destination.** The base is your test repository’s `main`. The head is the new session branch. The author is the agent identity.
-- **Contents.** Read **Files changed** and **Commits**. Expect the requested sentence. Verify that the branch history contains no agent_memory/ files and that the handoff reports the check results.
+- **Contents.** Read **Files changed** and **Commits**. Expect the requested sentence. Verify that the branch history contains only the intended research changes and that the handoff reports the check results.
 - **Control.** Before approving, confirm GitHub shows that the required human review is outstanding. If the PR is already mergeable without that review, stop and fix the ruleset before using real data. Once satisfied, approve the final revision and merge it yourself. Close the PR if you want to discard the trial.
 
 ### Review and approve a local pull request from main
 
-1. **You delegate.** Name the task and the check you expect to pass. Keep your usual checkout on `main`. Give the agent a separate clone of the same project and limit its write access to that clone.
+1. **You delegate.** Name the task and the check you expect to pass. Keep your usual checkout on `main`. Give the agent a separate clone of the same project and limit its project write access to its workspace.
 2. **The agent branches.** It creates a fresh session branch from your accepted `main` and records the base commit.
 3. **The agent implements and checks.** It commits each focused change and reports the checks and results.
 4. **The agent requests review.** From its clone it runs the command below, substituting the recorded base commit and the real branch name. The output is a text request identifying the source, branch and commits. The agent gives you that request, a summary and a ready-to-run fetch command. Keep the source clone available through review.

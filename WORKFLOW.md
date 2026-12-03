@@ -4,7 +4,7 @@ Use this guide to start a project, revise an existing analysis, or transfer work
 
 ## Install into a research repository
 
-1. **Identify source and target.** Use the [canonical workflow repository](https://github.com/apsurek/agentic_research_workflow) or its local clone as the source. Use the researcher’s preferred clone URL, either SSH (`git@github.com:apsurek/agentic_research_workflow.git`) or HTTPS (`https://github.com/apsurek/agentic_research_workflow.git`). Use the independent agent clone prepared by the human as the target and primary workspace. Verify that the canonical checkout is outside the writable project area. Clone the source into a separate directory if needed. Resolve the upstream workflow `main` commit and read the three install files at that exact revision. If only an offline copy is available, identify the local main commit and disclose that its currency is unverified. Verify the target root, branch, intended remote and existing edits. If the roots coincide, request the intended destination before writing.
+1. **Identify source and target.** Use the [canonical workflow repository](https://github.com/apsurek/agentic_research_workflow) or its local clone as the source. Use the researcher’s preferred clone URL, either SSH (`git@github.com:apsurek/agentic_research_workflow.git`) or HTTPS (`https://github.com/apsurek/agentic_research_workflow.git`). Use the independent agent clone prepared by the human as the target inside the primary workspace. Verify that the canonical checkout is outside the writable project area. Clone the source into a separate directory if needed. Resolve the upstream workflow `main` commit and read the three install files at that exact revision. If only an offline copy is available, identify the local main commit and disclose that its currency is unverified. Verify the target root, branch, intended remote and existing edits. If the roots coincide, request the intended destination before writing.
 2. **Inspect the target read-only.** Read its README, applicable instructions, build entry points, configuration, relevant directory listings and current project decisions. Draft the profile using the source template. A build command that names a unique manuscript establishes a build input. It grants no edit permission by itself. Use an explicit standing instruction or researcher approval to establish writable scope.
 3. **Interview only about ambiguity.** Fill fields directly where a unique value follows from the evidence and cite it. For each unresolved decision, give the competing paths or interpretations, what depends on the choice, and one short question. Group related questions in a single round. For example, if two drafts build, ask which one may be edited. If the objective is already explicit, quote or summarize it without asking again. Record the answer, date and scope. Defer an optional unknown with an owner and affected task. Resolve the destination, install scope, write permissions and conflicting instructions before carrying out the affected action.
 4. **Present the installation plan.** Show source commit, target, source-to-destination mapping, inferred values and their evidence, user decisions and proposed file changes. Preserve existing instructions, profiles and local conventions. Where guidance conflicts, identify the specific rule and obtain a resolution. Ask for approval of this setup step unless the researcher has already authorized that exact scope.
@@ -13,31 +13,26 @@ Use this guide to start a project, revise an existing analysis, or transfer work
 
 **Repeat installs and upgrades.** Compare the recorded workflow commit with the requested release. An unchanged source and matching installed content require no reinstall. For an upgrade, compare old and new upstream files with local customizations, preserve project answers, and interview only about new or conflicting fields. Submit the upgrade on a fresh research branch through the same review process. A proposal to improve the reusable workflow belongs in a separate PR to its own repository.
 
-## Clone-local memory
+## Workspace memory and baseline check
 
-Before installation or the first checkpoint in each independent clone, run these commands from its root. Confirm the first command succeeds with empty output. If it lists tracked files, pause and resolve the existing use of that path with the human.
+Open an ordinary workspace directory containing a root AGENTS.md and two independent sibling repositories, research/ and memory/. Keep the human checkout outside this workspace with read-only access. The human fetches only the session branch from research/. Store resume notes, review status, checkpoints and their commits in memory/. Promote durable decisions to research/PROJECT.md. Preserve pending branches, uncommitted agent work and an accessible source for outstanding review requests before replacing research/. Rename the old clone and retain it until its proposals have been resolved.
 
-```sh
-git ls-files -- agent_memory/
-```
+During installation copy research_state.py from the selected workflow revision into the workspace root. Create workspace AGENTS.md with the human checkout path, instructions to read research/AGENTS.md, research/PROJECT.md and memory/checkpoint.md, and the startup command below. Before initial adoption, inspect human checkout status and confirm how to handle existing edits. From the workspace root run:
 
 ```sh
-exclude=$(git rev-parse --git-path info/exclude)
-grep -qxF '/agent_memory/' "$exclude" || printf '\n%s\n' '/agent_memory/' >> "$exclude"
-git check-ignore -v -- agent_memory/sessions.md
+python3 research_state.py "/path/to/human-project"
 ```
 
-Confirm the displayed rule excludes the directory before creating it with `mkdir -p agent_memory`. Store working notes, abandoned ideas and checkpoints there. The notes persist across ordinary branch switches within this clone. A fresh clone needs its own setup and starts without those notes. Read the accepted PROJECT.md to recover durable decisions. Promote a decision there only if a future researcher needs it, with its rationale and supporting evidence. Keep research deliverables, including reproducible methods and requested literature notes, in their approved project paths.
-
-Before offering a local fetch or pushing a GitHub branch, run all three commands with BASE replaced by the recorded accepted commit. Require a matching exclusion on the first and successful, empty output on the other two.
+Copy the two output lines together into workspace AGENTS.md and memory/checkpoint.md. Keep these live hashes outside the tracked research instructions so recording them cannot itself change human main. Commit checkpoints in the private memory repository. On startup, resume, before handoff and at checkpoints run:
 
 ```sh
-git check-ignore -v -- agent_memory/sessions.md
-git ls-files -- agent_memory/
-git rev-list --full-history BASE..HEAD -- agent_memory/
+python3 research_state.py "/path/to/human-project" --check AGENTS.md memory/checkpoint.md
 ```
 
-Git fetch transfers committed history reachable from the requested branch. Deleting a previously committed note leaves the earlier commit reachable. If the checks find memory, withhold the branch. Start a clean branch from the accepted base and reapply only reviewed project changes. Repeat the checks before sharing. Never force-add memory or copy it into tracked files or commit messages. Record memory-only progress locally without an empty commit or review request.
+Continue on exit zero. On mismatch, unreadable state, or conflicting records, pause dependent work. Report the old and current hashes, inspect human status read-only, and ask whether to refresh from committed main, wait for human edits to be committed, or continue on the recorded base. A fetch can bring in committed changes. If a fresh clone is requested, preserve pending work first. After an authorized baseline change verify the new research base and update both records; append the pair to each checkpoint. Compare pending branch commits and checks with accepted main before claiming anything merged.
+
+The fingerprint covers staged index entries and the names, file contents, executable flags and symlink targets of tracked and ordinary nonignored untracked files. It reads these files at each check. Run while the human checkout is idle. Ignored untracked data requires a separate agreed manifest if relevant. Unsupported nested repositories require a separate check. For GitHub-only access verify the remote main revision and label the local working tree unobserved. Ask the human to run the helper in their checkout and supply its output if local edit detection is required.
+
 
 ## 1. Establish the baseline
 
@@ -53,7 +48,7 @@ For a new project, document the intended unit of observation, source population,
 2. **Limit the diff.** Identify the approved step, its deliverable and its acceptance check. Change only the files and lines needed to complete it. Preserve user edits. Skip unrelated refactoring, reformatting, regenerated outputs and speculative improvements. Record follow-up ideas separately.
 3. **Commit each increment immediately.** Treat one independently explainable change as an increment, such as correcting a contrast label and updating its affected table. Before starting the next increment, run the relevant check, inspect the staged diff, and commit only the intended changes with a descriptive message. Preserve the individual commits for review. Include a fix discovered later in its own commit.
 4. **Review the complete session diff.** Compare the branch with its PR base. Account for each changed file and report the checks actually run, their outcomes and open issues. The researcher may accept individual findings or request a narrower PR. Prepare any requested revision on a session branch and subject the final diff to review.
-5. **Hand off using the selected method.** For local review, write the closing checkpoint in agent_memory/ and run `git request-pull BASE_COMMIT "$PWD" SESSION_BRANCH` in the independent agent clone. Keep it available and supply the fetch command, base, head, checks and open issues. The agent never pushes in local mode. The human fetches into a review branch, inspects its head and diff, and runs `git merge --ff-only review/NAME` on main upon approval. For GitHub review, use the following hosted procedure. Write the closing checkpoint in agent_memory/. Push only the session branch to the authorized fork and open one PR against `main`. The PR identifies the objective, base, commits, changed files, checks, outstanding issues and requested human decision. Use a draft PR when work is incomplete. Verify the PR URL, base and head, and return them in the handoff. If the host, credentials or network prevent publication, retain the branch and commits, provide the prepared PR description, and mark publication pending. If there is genuinely no diff, report that fact; do not manufacture an empty change to obtain a PR.
+5. **Hand off using the selected method.** For local review, write the closing checkpoint in the sibling memory/ repository and run `git request-pull BASE_COMMIT "$PWD" SESSION_BRANCH` in the independent agent clone. Keep it available and supply the fetch command, base, head, checks and open issues. The agent never pushes in local mode. The human fetches into a review branch, inspects its head and diff, and runs `git merge --ff-only review/NAME` on main upon approval. For GitHub review, use the following hosted procedure. Write the closing checkpoint in the sibling memory/ repository. Push only the session branch to the authorized fork and open one PR against `main`. The PR identifies the objective, base, commits, changed files, checks, outstanding issues and requested human decision. Use a draft PR when work is incomplete. Verify the PR URL, base and head, and return them in the handoff. If the host, credentials or network prevent publication, retain the branch and commits, provide the prepared PR description, and mark publication pending. If there is genuinely no diff, report that fact; do not manufacture an empty change to obtain a PR.
 6. **Reserve main for the human.** The agent must never push to, commit on, or merge into `main`, approve its own PR, enable auto-merge, enqueue a merge or bypass protection. A human reviews and approves the final revision and performs the merge. Step approval in chat authorizes the scoped work. Record acceptance on main only after verifying the merged PR and resulting revision.
 
 ### Choosing the method within one project
@@ -117,12 +112,14 @@ Use one short, neutral Markdown note per work. A minimal vault can contain `Pape
 
 ## 6. Keep a dated project record
 
-Keep an append-only log in `agent_memory/sessions.md` in each agent clone. Preserve older tracked logs on upgrade unless the human separately approves a migration. Record local date, wall-clock time and timezone at session start, every two hours during an active session, and at session end. A session can span several messages. When pausing for review or moving threads, write a closing checkpoint. At restart, consult the most recent checkpoint and confirm the baseline. If a checkpoint was missed, log the actual time and mark any reconstructed details.
+Keep an append-only log in workspace-relative `memory/checkpoint.md`. Preserve older tracked logs on upgrade unless the human separately approves a migration. Record local date, wall-clock time and timezone at session start, every two hours during an active session, and at session end. A session can span several messages. When pausing for review or moving threads, write a closing checkpoint. At restart, consult the most recent checkpoint and confirm the baseline. If a checkpoint was missed, log the actual time and mark any reconstructed details.
 
 Copy this block for each checkpoint. Use “none” or “pending” where appropriate.
 
 ```markdown
 ### YYYY-MM-DD HH:MM TZ — start / two-hour / end
+Research main: <accepted human main commit>
+Research workspace SHA-256: <accepted fingerprint>
 - Project, branch or working copy, baseline revision, session owner:
 - Researcher’s objective and source of instruction:
 - Approved step, acceptance criterion and scope:

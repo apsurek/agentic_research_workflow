@@ -13,7 +13,7 @@ Keep the completed copy as `PROJECT.md` in the research repository. Replace each
 | Local clone aliases and review branch convention, if applicable | {{local_review_layout}} | {{layout_source}} |
 | GitHub session-branch push destination and PR base, if applicable | {{push_and_pr_base}} | {{remote_source}} |
 | Human reviewer and merger | {{human_owner}} | {{owner_source}} |
-| Clone-local session log and checkpoint timezone | `agent_memory/sessions.md`, {{timezone}} | {{log_source}} |
+| Private workspace session log and checkpoint timezone | `memory/checkpoint.md`, {{timezone}} | {{log_source}} |
 | Paths or actions requiring separate approval | {{approval_boundaries}} | {{boundary_source}} |
 
 ## File map

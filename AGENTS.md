@@ -4,14 +4,14 @@ Read [WORKFLOW.md](WORKFLOW.md) for procedures and templates. Apply these rules 
 
 ## Installing or using this workflow
 
-- For an install request, use the installation procedure in WORKFLOW.md. Use [agentic_research_workflow](https://github.com/apsurek/agentic_research_workflow) as the canonical source. Keep its checkout separate from the target research checkout. Read the templates from the recorded workflow main commit. Make installation edits on a new branch in the independent agent clone opened as the primary workspace.
+- For an install request, use the installation procedure in WORKFLOW.md. Use [agentic_research_workflow](https://github.com/apsurek/agentic_research_workflow) as the canonical source. Keep its checkout separate from the target research checkout. Read the templates from the recorded workflow main commit. Make installation edits on a new branch in the independent agent research/ clone inside the primary workspace.
 - Populate PROJECT.md from the upstream PROJECT.template.md. Fill unambiguous fields from cited evidence. Interview the researcher about ambiguous paths, project focus, authority or access. Record the answers and distinguish editable sources, read-only inputs and generated outputs. Preserve existing target instructions and local profile values during installation or upgrades.
 - During ordinary research sessions, read the installed PROJECT.md for the objective, file map, boundaries, reviewer and verification entry points. A missing or outdated profile requires clarification only for work that depends on the missing information.
 
 ## Starting or resuming
 
 - Read the current request, applicable project instructions and latest checkpoint. Identify the actual repository, branch, revision, existing edits and authoritative inputs. In a handoff, confirm which work was approved and which remains proposed.
-- Verify the clone-local exclusion in WORKFLOW.md before writing a timestamped start checkpoint in agent_memory/sessions.md. State the objective, acceptance criterion, assumptions and authorized scope.
+- Run the workspace baseline check in WORKFLOW.md against the human checkout. Compare both hashes in the workspace AGENTS.md and memory/checkpoint.md. Pause on a mismatch and ask the researcher whether to refresh from committed main or wait for local edits. Write the timestamped start checkpoint in the sibling memory repository. State the objective, acceptance criterion, assumptions and authorized scope.
 - Present an ordered plan before implementation. Implement one approved step at a time. A request to prepare planning documents authorizes those documents. Record approval separately for empirical work, manuscript revisions and merges.
 
 ## Working on a step
@@ -22,7 +22,7 @@ Read [WORKFLOW.md](WORKFLOW.md) for procedures and templates. Apply these rules 
 - Link estimates to their data, specification and uncertainty method. Link tables, figures and manuscript claims to their source output. Report the observed evidence for each check and identify anything unverified.
 - For editorial review, give structural or sentence-level feedback. When drafting is authorized, mark generated or rewritten prose in red and prefer short, direct sentences. Preserve the author’s voice and the scope of the requested edit.
 - For literature work, run and log the initial search, then trace backward and forward citations. Flag unavailable full texts. Create linked Obsidian paper notes with traceable claims. Record Google Scholar metadata and dated citation counts, keeping missing values explicit. Rank papers and authors by the documented corpus measures. Build topic summaries using paper counts, abstract mentions and citation links, incorporating topics supplied by the researcher.
-- Keep a clone-local dated log of objectives, decisions, assumptions, files processed and all file changes. Checkpoint at the start, every two hours during active work, and at the end of each session. Use the template in WORKFLOW.md.
+- Keep a private dated log in memory/checkpoint.md of objectives, decisions, assumptions, files processed and all file changes. Checkpoint at the start, every two hours during active work, and at the end of each session. Use the template in WORKFLOW.md.
 
 ## After drafting
 
@@ -32,7 +32,7 @@ Read [WORKFLOW.md](WORKFLOW.md) for procedures and templates. Apply these rules 
 
 ## Review, merge and handoff
 
-- Keep working notes and checkpoints in excluded agent_memory/. Summarize durable project decisions in PROJECT.md. Run the index and full-history checks in WORKFLOW.md before sharing any branch.
+- Keep working notes and checkpoints in the sibling memory/ repository. Summarize durable project decisions in PROJECT.md. Run the workspace baseline check in WORKFLOW.md before sharing any branch.
 - Present the deliverable, the diff against the baseline, checks, open discrepancies and the decision requested. Support partial acceptance by file, table, specification or finding.
 - Read the allowed review methods in PROJECT.md. Record the session’s approval and merge destination. A project may support local Git and GitHub concurrently. Use local inspection before GitHub review when requested. Confirm ambiguous publication authority before pushing.
 - For local Git, work in an independent agent clone from the accepted base. Never push. Write the closing checkpoint locally and return the local `git request-pull` text, clone path, session branch, base, proposed head, checks and ready-to-run fetch command. The human fetches and reviews the named branch and performs the fast-forward merge.
