@@ -138,9 +138,12 @@ def checked_values(nodes, cells, root, mounts):
         if "below" in cell and scaled < Decimal(str(cell["below"])):
             expected = "<" + str(cell["below"])
         found = list(re.finditer(cell["locator"], path.read_text(), flags=re.M))
-        if len(found) != 1 or found[0]["value"] != expected:
+        displayed = found[0]["value"] if len(found) == 1 else None
+        zero = format(Decimal(0), f".{cell['digits']}f")
+        zero_forms = {zero, "-" + zero}
+        if displayed != expected and not (displayed in zero_forms and expected in zero_forms):
             raise ValueError(f"{cid}: expected one displayed {expected!r}; check locator, scale and output")
-        print(f"{cid}: {raw} -> {expected} (matched)")
+        print(f"{cid}: {raw} -> {displayed} (matched)")
     for alias in sorted(missing):
         print(f"Unverified external input: {alias} (supply --mount ALIAS=DIR)")
     return 1 if missing else 0
