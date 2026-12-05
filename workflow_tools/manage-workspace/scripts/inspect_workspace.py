@@ -63,6 +63,15 @@ def classify(old, local, new):
     return "both changed"
 
 
+def merge_preview(old, local, new):
+    with tempfile.TemporaryDirectory() as temp:
+        inputs = [Path(temp) / label for label in ("workspace", "installed", "proposed")]
+        for dest, data in zip(inputs, (local, old, new)):
+            dest.write_bytes(data)
+        merged = subprocess.run(["git", "merge-file", "-p", *inputs], stdout=subprocess.PIPE)
+    return merged
+
+
 def inspect_file(path, old, local, new, known):
     status = classify(old, local, new) if known else "unknown provenance"
     print(f"\n{path} — {status}")
@@ -76,11 +85,7 @@ def inspect_file(path, old, local, new, known):
     difference(old, local, "installed", "workspace")
     difference(old, new, "installed", "proposed")
     if status == "both changed":
-        with tempfile.TemporaryDirectory() as temp:
-            inputs = [Path(temp) / label for label in ("workspace", "installed", "proposed")]
-            for dest, data in zip(inputs, (local, old, new)):
-                dest.write_bytes(data)
-            merged = subprocess.run(["git", "merge-file", "-p", *inputs], stdout=subprocess.PIPE)
+        merged = merge_preview(old, local, new)
         if merged.returncode == 0:
             print(f"Clean combined preview (pending approval), sha256={digest(merged.stdout)}")
             print(merged.stdout.decode("utf-8", errors="replace"))
@@ -154,6 +159,17 @@ def installed_skill_dir(root, override):
     return candidates[0] if candidates else Path("workflow_tools")
 
 
+def destination(root, skill_dir, source):
+    path = Path(source)
+    if source.startswith("workflow_tools/"):
+        path = skill_dir / path.relative_to("workflow_tools")
+        if source == "workflow_tools/research_state.py" and not (root / path).exists() and (root / "research_state.py").is_file():
+            path = Path("research_state.py")
+    elif source in ("AGENTS.md", "WORKFLOW.md"):
+        path = Path("research") / path
+    return path
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("workspace", type=Path)
@@ -191,13 +207,7 @@ def main():
     for source in sorted(old.keys() | new.keys()):
         if source.startswith("PROJECT.template."):
             continue
-        path = Path(source)
-        if source.startswith("workflow_tools/"):
-            path = skill_dir / path.relative_to("workflow_tools")
-            if source == "workflow_tools/research_state.py" and not (root / path).exists() and (root / "research_state.py").is_file():
-                path = Path("research_state.py")
-        elif source in ("AGENTS.md", "WORKFLOW.md"):
-            path = Path("research") / path
+        path = destination(root, skill_dir, source)
         dest = root / path
         if dest.is_symlink() or root not in dest.resolve().parents or (dest.exists() and not dest.is_file()):
             print(f"{path} — unexpected file type or external path; review manually")

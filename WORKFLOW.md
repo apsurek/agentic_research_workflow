@@ -34,6 +34,8 @@ If the workspace lacks `wiki/`, initialize it as shown in the README. For an exi
 4. **Initialize or verify the startup records.** In a migrated layout create the workspace instructions, helper and opening checkpoint using the install mapping. For an existing sibling layout, check the recorded baseline **before** updating either record or the helper. Apply the local baseline rule below. Install the updated startup command and project profile rule when upgrading older workspaces. Preserve checkpoint history and local startup instructions across helper updates.
 5. **Verify and hand off as for installation.** Check all three Git roots, compare the migrated notes, confirm pending proposals are still accessible, run the baseline check and review the research diff. If release, layout, installed content and startup records already match, report the verified state without creating a duplicate migration, commit or PR.
 
+Use the manage-workspace plan/apply/verify commands for release-managed files. Approve the displayed file changes and exact plan hash, then verify before recording the release in PROJECT.md.
+
 On an authorized upgrade, create tex-build/, install or refresh each bundled workspace skill, and reconcile the JSON template with existing configuration. Repeat the [draft and build-file inventory](#confirm-draft-locations-and-inventory-build-files) against the accepted research revision before updating existing targets.
 
 ## Confirm draft locations and inventory build files
