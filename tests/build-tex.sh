@@ -6,9 +6,9 @@ trial=$(mktemp -d)
 trap 'rm -rf "$trial"' EXIT
 cd "$trial"
 git init -q -b main research
-mkdir -p .agents/skills tex-build research/manuscript research/appendix
-cp -R "$release/.agents/skills/build-tex" .agents/skills/
-script=.agents/skills/build-tex/scripts/build_tex.py
+mkdir -p workflow_tools tex-build research/manuscript research/appendix
+cp -R "$release/workflow_tools/build-tex" workflow_tools/
+script=workflow_tools/build-tex/scripts/build_tex.py
 python3 - "$release/PROJECT.template.json" <<'PY'
 import json
 from pathlib import Path

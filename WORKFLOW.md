@@ -5,22 +5,22 @@ Use this guide to start a project, revise an existing analysis, or transfer work
 ## Install a new workspace
 
 1. **Verify paths and sandbox permissions.** Identify the read-only workflow source, the canonical human checkout or hosted upstream, the workspace directory from which the agent runs, and its independent research clone. Verify that `research/`, `memory/` and `wiki/` have distinct Git top-level directories and that the workspace itself is outside every Git working tree. Check the effective access configuration. Keep the human checkout, workflow source and additional inputs read-only and outside writable roots. Confirm read access to each authorized source and write access to the independent research clone, sibling memory and wiki repositories, and workspace startup files. Record private paths in workspace AGENTS.md and use aliases in the shared profile. For a paper collection, distinguish the read-only PDF source from the writable wiki destination at workspace-relative `wiki/`. Explicitly load workspace AGENTS.md if the environment requires it. If the open folder is the old agent clone, follow the upgrade procedure below.
-2. **Pin the release and inspect the project.** Read AGENTS.md, WORKFLOW.md, PROJECT.template.md, PROJECT.template.json, the bundled .agents/skills/ directories and research_state.py from the same workflow main commit. Record that commit. For an offline source record which revision was available. Read existing project instructions, the profile, build entry points, permissions, research branch and outstanding edits before proposing changes. Confirm the accepted main and review destination.
+2. **Pin the release and inspect the project.** Read AGENTS.md, WORKFLOW.md, PROJECT.template.md, PROJECT.template.json, and the complete bundled workflow_tools/ directory from the same workflow main commit. Record that commit. For an offline source record which revision was available. Read existing project instructions, the profile, build entry points, permissions, research branch and outstanding edits before proposing changes. Confirm the accepted main and review destination.
 3. **Present the mapping and resolve ambiguities.** Show the destinations in the table below, inferred profile values and evidence, conflicts, and any existing files requiring integration. For TeX projects, complete the [draft and build-file inventory](#confirm-draft-locations-and-inventory-build-files) before registering targets. Ask about unresolved decisions only. Implement the approved setup one step at a time.
 
 | Destination relative to the workspace | Installation action |
 |---|---|
 | `AGENTS.md` | Create or integrate the local startup instructions. Name the human source, review mode, check command and the three files to read: research/AGENTS.md, research/PROJECT.md and memory/checkpoint.md. Include both accepted baseline lines. |
-| `research_state.py` | Copy the helper from the pinned release. Run it from this directory. |
+| `workflow_tools/research_state.py` | Copy the helper from the pinned release. Invoke it from the workspace root. |
 | `tex-build/` | Create this writable sibling directory outside all working trees, including for projects with no registered TeX targets. |
-| Workspace skill directory (see below) | Install manage-workspace, build-tex, check-baseline and prepare-local-review with their bundled scripts from the pinned release. Record the installed paths in workspace AGENTS.md. Preserve unrelated project skills. |
+| `workflow_tools/` (default) | Install manage-workspace, build-tex, check-baseline and prepare-local-review with their bundled scripts from the pinned release. Record the installed paths in workspace AGENTS.md. Preserve unrelated project skills. |
 | `research/PROJECT.json` | Initialize from PROJECT.template.json. Register the agreed targets and record each ID and role in PROJECT.md. Preserve other project settings when integrating existing configuration. |
 | `wiki/` | Use this sibling Git repository as the Obsidian vault. Commit literature changes here. |
 | `memory/checkpoint.md` | Initialize the opening checkpoint in the private sibling repository. Include the accepted baseline lines, current objective and next action. Commit to its checkpoints branch. |
 | `research/AGENTS.md`, `research/WORKFLOW.md` | Integrate the release instructions and procedures, preserving existing project rules. |
 | `research/PROJECT.md` | Render PROJECT.template.md with project-specific values and evidence. Preserve existing decisions. |
 
-Choose a writable workspace directory for the installed skills. Preserve the existing installation location on upgrade. For a fresh installation, use `.agents/skills/` where the sandbox permits writes. When that path is reserved or a write is denied, install the same pinned files under `workflow-tools/`. Keep the release source paths under `.agents/skills/`. Record the actual workspace-relative destination in root AGENTS.md on its own line, for example `Workflow skills directory: workflow-tools`. Include the concrete startup and skill commands there and explicitly direct the agent to read the installed SKILL.md files if automatic discovery is unavailable. All workspace command examples below assume the default directory; substitute the recorded prefix when invoking installed scripts.
+Use `workflow_tools/` as the default workspace directory for all bundled skills and scripts, including the shared baseline helper. Record `Workflow skills directory: workflow_tools` on its own line in workspace AGENTS.md and explicitly direct the agent to read the relevant SKILL.md there. On upgrade, detect existing `workflow-tools/`, `.agents/skills/`, custom skill directories and the legacy root baseline helper. Preserve their paths and substitute those paths in installed commands unless a relocation is approved. When relocating, verify the copied tools and update startup commands before retiring old files.
 
 4. **Install and verify.** In research/ create a new session branch from the accepted main before any research edits. Use the baseline procedure below for workspace files. Keep the project README and unrelated files intact. Check each installed path, resolve all template fields, run the baseline check and inspect the complete research diff. Confirm the checkpoint is committed in memory/ and the research branch contains only shared project changes.
 5. **Hand off.** Return the local fetch command naming research/ or the approved fork PR. Report workspace, memory and wiki changes separately so the human can inspect them locally. Record publication and acceptance as separate events. After the human merges, use the drift procedure before adopting the new baseline.
@@ -70,7 +70,7 @@ Example PROJECT.json:
 Run the installed script from the workspace root. Supply one ID, a space-separated selection, or `--all`. The implementation uses Python 3.8+ on POSIX, latexmk with pdfLaTeX, installed document packages and bibliography tools, and Poppler pdfinfo. Run it on trusted project sources. Source-relative inputs resolve from the entry point’s directory. The script serializes invocations and uses a fresh tex-build/run-*/TARGET/ directory for each selected document. Keep its logs, auxiliary files and intermediate PDFs there for review.
 
 ```sh
-python3 .agents/skills/build-tex/scripts/build_tex.py manuscript online-appendix
+python3 workflow_tools/build-tex/scripts/build_tex.py manuscript online-appendix
 ```
 
 | Exit | Result | Publication |
@@ -85,16 +85,16 @@ After validating the registry, attempt every selected target. The highest severi
 
 Open an ordinary workspace directory containing a root AGENTS.md and three independent sibling repositories, research/, memory/ and wiki/. Keep the human checkout outside this workspace with read-only access. The human fetches only the session branch from research/. Store resume notes, review status, checkpoints and their commits in memory/. Promote durable decisions to research/PROJECT.md. Preserve pending branches, uncommitted agent work and an accessible source for outstanding review requests before replacing research/. Rename the old clone and retain it until its proposals have been resolved.
 
-The check-baseline skill runs this procedure using the existing helper. During installation copy research_state.py from the selected workflow revision into the workspace root. Create workspace AGENTS.md with the human checkout path, instructions to read research/AGENTS.md, research/PROJECT.md and memory/checkpoint.md, and the startup command below. Before initial adoption, inspect human checkout status and confirm how to handle existing edits. From the workspace root run:
+The check-baseline skill runs this procedure using the existing helper. During installation copy the baseline helper from the selected workflow revision into the installed tool directory. Create workspace AGENTS.md with the human checkout path, instructions to read research/AGENTS.md, research/PROJECT.md and memory/checkpoint.md, and the startup command below. Before initial adoption, inspect human checkout status and confirm how to handle existing edits. From the workspace root run:
 
 ```sh
-python3 research_state.py "/path/to/human-project"
+python3 workflow_tools/research_state.py "/path/to/human-project"
 ```
 
 Copy the two output lines together into workspace AGENTS.md and memory/checkpoint.md. Keep these live hashes outside the tracked research instructions so recording them cannot itself change human main. Commit checkpoints in the private memory repository. On startup, resume, before handoff and at checkpoints run:
 
 ```sh
-python3 research_state.py "/path/to/human-project" --check AGENTS.md memory/checkpoint.md --accept-clean-advance
+python3 workflow_tools/research_state.py "/path/to/human-project" --check AGENTS.md memory/checkpoint.md --accept-clean-advance
 ```
 
 When canonical local main advances from the last accepted commit and its checkout is clean, the helper records the new baseline automatically in both workspace files. Commit the refreshed memory checkpoint, fetch the verified revision into research/, and use it for new work. Preserve existing session branches and edits; review any reconciliation separately. A matching baseline needs no action. If the checkout has changed and contains staged, unstaged or nonignored untracked work, pause to confirm before adopting it. A rewritten history, invalid record or unreadable checkout is a verification error: inspect the cause before relying on the baseline. To inspect without updating records, omit `--accept-clean-advance`. Preserve the historical installation base in PROJECT.md.

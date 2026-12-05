@@ -52,13 +52,13 @@ Start your sandboxed agent in **agent-workspace/**, an ordinary directory outsid
 
 **ChatGPT example.** Select the agent workspace as the project folder. Make the canonical repositories and any approved source folders available read-only. In Codex, Claude Code or another sandboxed environment, use the same directory layout and access rules. Verify the effective permissions separately from selecting a working directory. If the agent does not load `AGENTS.md` automatically, explicitly direct it to read the workspace copy at startup.
 
-If the sandbox reserves `.agents/`, install workspace skills in `workflow-tools/` and use that prefix for installed commands. The installer records the location in workspace AGENTS.md and reuses it during upgrades.
+New workspaces install their skills and scripts under `workflow_tools/`. The installer records the path in workspace AGENTS.md. Existing installations keep their recorded paths during upgrades unless a move is approved.
 
 The human creates the three sibling repositories. The installer adds the following files.
 
 | Workspace path | Purpose |
 |---|---|
-| `AGENTS.md` and `research_state.py` | Local startup instructions and baseline checker. |
+| `AGENTS.md` and `workflow_tools/research_state.py` | Local startup instructions and baseline checker. |
 | `research/` | Independent research clone. The installer places the shared AGENTS.md, WORKFLOW.md and PROJECT.md here. This is the source of local fetches and hosted research proposals. |
 | `tex-build/` | Required writable folder for intermediate TeX builds, outside the three repositories. |
 | `wiki/` | Open this folder as the Obsidian vault. Keep its files and Git history when replacing the research clone. |
@@ -145,7 +145,7 @@ On GitHub, open the PR and check three things:
 4. **The agent requests review.** From the workspace root it runs the installed local review helper, substituting the human checkout path from workspace AGENTS.md. The output is a text request identifying the source, branch and commits. The agent gives you that request, a summary and a ready-to-run fetch command. Keep the source clone available through review.
 
    ```bash
-   python3 .agents/skills/prepare-local-review/scripts/handoff.py "/path/to/human-project"
+   python3 workflow_tools/prepare-local-review/scripts/handoff.py "/path/to/human-project"
    ```
 
 5. **You review on main.** In your usual checkout, confirm the branch and inspect any outstanding edits. Fetch the proposal under a descriptive local name. The agent should fill in the path and names for you. These commands let you review by branch name.

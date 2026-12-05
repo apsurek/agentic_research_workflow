@@ -31,7 +31,10 @@ def main():
             raise ValueError(f"Expected a checkout root: {repo}")
     if human == research:
         raise ValueError("Expected distinct human and research checkouts")
-    subprocess.run([sys.executable, "research_state.py", human, "--check",
+    helper = Path(__file__).resolve().parents[2] / "research_state.py"
+    if not helper.is_file():
+        helper = Path.cwd() / "research_state.py"  # Legacy workspace layout
+    subprocess.run([sys.executable, helper, human, "--check",
                     "AGENTS.md", "memory/checkpoint.md"], check=True)
     branch = git(research, "symbolic-ref", "--short", "HEAD")
     if not branch.startswith("session/"):

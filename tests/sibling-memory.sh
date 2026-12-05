@@ -23,16 +23,17 @@ echo "Synthetic paper note" > wiki/Papers/example.md
 git -C wiki add Papers/example.md
 git -C wiki commit -qm "Record paper note"
 wiki_head=$(git -C wiki rev-parse HEAD)
-cp "$package/research_state.py" .
+mkdir -p workflow_tools
+cp "$package/workflow_tools/research_state.py" workflow_tools/
 echo 'Read research/PROJECT.md and memory/checkpoint.md. Check both baseline records before editing.' > AGENTS.md
 echo '# Session checkpoints' > memory/checkpoint.md
 record() {
-    state=$(python3 research_state.py "$human")
+    state=$(python3 workflow_tools/research_state.py "$human")
     printf '%s\n' "$state" >> AGENTS.md
     printf '%s\n' "$state" >> memory/checkpoint.md
 }
 check() {
-    python3 research_state.py "$human" --check AGENTS.md memory/checkpoint.md --accept-clean-advance
+    python3 workflow_tools/research_state.py "$human" --check AGENTS.md memory/checkpoint.md --accept-clean-advance
 }
 pause() {
     if output=$(check 2>&1); then echo "Missed change: $1" >&2; exit 1; fi
@@ -56,9 +57,9 @@ export GIT_AUTHOR_NAME="Synthetic human" GIT_AUTHOR_EMAIL="human@example.invalid
 export GIT_COMMITTER_NAME="$GIT_AUTHOR_NAME" GIT_COMMITTER_EMAIL="$GIT_AUTHOR_EMAIL"
 echo 'draft one' >> "$human/PROJECT.md"
 pause 'unstaged tracked edit'
-first=$(python3 research_state.py "$human")
+first=$(python3 workflow_tools/research_state.py "$human")
 echo 'another edit' >> "$human/PROJECT.md"
-test "$first" != "$(python3 research_state.py "$human")"
+test "$first" != "$(python3 workflow_tools/research_state.py "$human")"
 git -C "$human" add PROJECT.md
 pause 'staged edit'
 git -C "$human" restore --staged --worktree PROJECT.md
@@ -75,7 +76,7 @@ pause 'advanced main with unstaged edit'
 git -C "$human" restore PROJECT.md
 check | grep -q 'Accepted clean canonical main advance'
 # Both records are current even under the original read-only check.
-python3 research_state.py "$human" --check AGENTS.md memory/checkpoint.md >/dev/null
+python3 workflow_tools/research_state.py "$human" --check AGENTS.md memory/checkpoint.md >/dev/null
 test "$(git -C research rev-parse session/ask)" = "$pending"
 echo 'PASS accepted clean advance and retained research branch'
 # Preserve a second, unsubmitted task before replacing the clone.

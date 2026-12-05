@@ -6,7 +6,7 @@ import runpy
 import unittest
 
 module = runpy.run_path(str(Path(__file__).resolve().parents[1] /
-                            ".agents/skills/manage-workspace/scripts/inspect_workspace.py"))
+                            "workflow_tools/manage-workspace/scripts/inspect_workspace.py"))
 
 
 class Inspection(unittest.TestCase):

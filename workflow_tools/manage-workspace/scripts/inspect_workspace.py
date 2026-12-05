@@ -21,10 +21,17 @@ def resolve(repo, ref):
 
 def files(repo, rev):
     names = git(repo, "ls-tree", "-rz", "--name-only", rev, "--", "AGENTS.md",
-                "WORKFLOW.md", "research_state.py", ".agents/skills", "PROJECT.template.md",
+                "WORKFLOW.md", "research_state.py", ".agents/skills", "workflow_tools", "PROJECT.template.md",
                 "PROJECT.template.json", check=True).stdout
-    return {p: git(repo, "show", f"{rev}:{p}", check=True).stdout
-            for p in names.decode().split("\0") if p}
+    # Compare the same logical tool across releases that packaged it differently.
+    result = {}
+    for path in names.decode().split("\0"):
+        if path:
+            key = path.replace(".agents/skills/", "workflow_tools/", 1)
+            if key == "research_state.py":
+                key = "workflow_tools/research_state.py"
+            result[key] = git(repo, "show", f"{rev}:{path}", check=True).stdout
+    return result
 
 
 def digest(data):
@@ -140,17 +147,17 @@ def installed_skill_dir(root, override):
             return Path(records[0].strip())
         if records:
             raise ValueError("Multiple skill directory records. Supply --skills-dir.")
-    candidates = [folder for folder in (Path(".agents/skills"), Path("workflow-tools"))
+    candidates = [folder for folder in (Path("workflow_tools"), Path(".agents/skills"), Path("workflow-tools"))
                   if any((root / folder).glob("*/SKILL.md"))]
     if len(candidates) > 1:
         raise ValueError("Multiple installed skill directories. Supply --skills-dir.")
-    return candidates[0] if candidates else Path(".agents/skills")
+    return candidates[0] if candidates else Path("workflow_tools")
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("workspace", type=Path)
-    parser.add_argument("--workflow", type=Path, default=Path(__file__).resolve().parents[4])
+    parser.add_argument("--workflow", type=Path, default=Path(__file__).resolve().parents[3])
     parser.add_argument("--release", default="main")
     parser.add_argument("--installed")
     parser.add_argument("--skills-dir", help="override the recorded or detected installed directory")
@@ -185,8 +192,10 @@ def main():
         if source.startswith("PROJECT.template."):
             continue
         path = Path(source)
-        if source.startswith(".agents/skills/"):
-            path = skill_dir / path.relative_to(".agents/skills")
+        if source.startswith("workflow_tools/"):
+            path = skill_dir / path.relative_to("workflow_tools")
+            if source == "workflow_tools/research_state.py" and not (root / path).exists() and (root / "research_state.py").is_file():
+                path = Path("research_state.py")
         elif source in ("AGENTS.md", "WORKFLOW.md"):
             path = Path("research") / path
         dest = root / path

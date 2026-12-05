@@ -10,7 +10,7 @@ Invoke the bundled script with one ID, several IDs, or --all. Example:
 Use the skill directory recorded in workspace AGENTS.md in place of the default prefix below.
 
 ```sh
-python3 .agents/skills/build-tex/scripts/build_tex.py manuscript online-appendix
+python3 workflow_tools/build-tex/scripts/build_tex.py manuscript online-appendix
 ```
 
 Report the exit status and the printed paths. On status 1, give the researcher the intermediate PDF and warning for each affected target. On status 2, identify failed targets, logs and any published paths. Review subsequent fixes through another build. The script handles publication and leaves staging and committing to the research workflow.

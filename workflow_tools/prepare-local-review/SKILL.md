@@ -8,7 +8,7 @@ Use for local review from the workspace root. Check the local baseline, inspect 
 Use the skill directory recorded in workspace AGENTS.md in place of the default prefix below.
 
 ```sh
-python3 .agents/skills/prepare-local-review/scripts/handoff.py "/path/to/human-project"
+python3 workflow_tools/prepare-local-review/scripts/handoff.py "/path/to/human-project"
 ```
 
 Return the request and commands along with the checks actually run. If the named human review branch has incompatible history, use --review-name with a fresh review/ name. Keep the source branch available. The printed acceptance commands are for the human. If local inspection precedes GitHub approval, return only the review commands and follow the hosted handoff procedure.
