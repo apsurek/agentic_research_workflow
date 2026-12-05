@@ -1,0 +1,188 @@
+{
+  "schema_version": 1,
+  "nodes": {
+    "responses": {
+      "kind": "artifact",
+      "stage": "raw",
+      "label": "Responses",
+      "inputs": [],
+      "path": "raw.csv"
+    },
+    "assignment": {
+      "kind": "artifact",
+      "stage": "raw",
+      "label": "Assignment",
+      "inputs": [],
+      "path": "assignment.csv"
+    },
+    "clean": {
+      "kind": "step",
+      "stage": "cleaned",
+      "label": "Clean",
+      "inputs": [
+        "responses"
+      ],
+      "code": [
+        {
+          "path": "pipeline.py",
+          "anchor": "def clean("
+        }
+      ],
+      "invocation": "python pipeline.py"
+    },
+    "cleaned-data": {
+      "kind": "artifact",
+      "stage": "cleaned",
+      "label": "Cleaned-Data",
+      "inputs": [
+        "clean"
+      ],
+      "path": "clean.csv"
+    },
+    "process": {
+      "kind": "step",
+      "stage": "processed",
+      "label": "Process",
+      "inputs": [
+        "cleaned-data"
+      ],
+      "code": [
+        {
+          "path": "pipeline.py",
+          "anchor": "def process("
+        }
+      ],
+      "invocation": "python pipeline.py"
+    },
+    "scores": {
+      "kind": "artifact",
+      "stage": "processed",
+      "label": "Scores",
+      "inputs": [
+        "process"
+      ],
+      "path": "scores.csv"
+    },
+    "combine": {
+      "kind": "step",
+      "stage": "combined",
+      "label": "Combine",
+      "inputs": [
+        "scores",
+        "assignment"
+      ],
+      "code": [
+        {
+          "path": "pipeline.py",
+          "anchor": "def combine("
+        }
+      ],
+      "invocation": "python pipeline.py"
+    },
+    "analysis": {
+      "kind": "artifact",
+      "stage": "combined",
+      "label": "Analysis",
+      "inputs": [
+        "combine"
+      ],
+      "path": "analysis.csv"
+    },
+    "estimate": {
+      "kind": "step",
+      "stage": "estimated",
+      "label": "Estimate",
+      "inputs": [
+        "analysis"
+      ],
+      "code": [
+        {
+          "path": "pipeline.py",
+          "anchor": "def estimate("
+        }
+      ],
+      "invocation": "python pipeline.py"
+    },
+    "results": {
+      "kind": "artifact",
+      "stage": "estimated",
+      "label": "Results",
+      "inputs": [
+        "estimate"
+      ],
+      "path": "results.csv"
+    },
+    "difference": {
+      "kind": "estimate",
+      "stage": "estimated",
+      "label": "A minus B",
+      "inputs": [
+        "results"
+      ],
+      "keys": [
+        "contrast"
+      ],
+      "column": "difference",
+      "units": "share",
+      "sample": "All responses",
+      "method": "Difference in arm means"
+    },
+    "format": {
+      "kind": "step",
+      "stage": "exhibit",
+      "label": "Format table and plot",
+      "inputs": [
+        "difference"
+      ],
+      "code": [
+        {
+          "path": "pipeline.py",
+          "anchor": "def exhibits("
+        }
+      ],
+      "invocation": "python pipeline.py"
+    },
+    "table": {
+      "kind": "exhibit",
+      "stage": "exhibit",
+      "label": "Table",
+      "inputs": [
+        "format"
+      ],
+      "path": "table.tex",
+      "cells": [
+        {
+          "id": "table-value",
+          "estimate": "difference",
+          "key": {
+            "contrast": "A-B"
+          },
+          "locator": "^A minus B & (?P<value>-?[\\d.]+)",
+          "scale": 1,
+          "digits": 2
+        }
+      ]
+    },
+    "figure": {
+      "kind": "exhibit",
+      "stage": "exhibit",
+      "label": "Figure",
+      "inputs": [
+        "format"
+      ],
+      "path": "figure.svg",
+      "cells": [
+        {
+          "id": "figure-value",
+          "estimate": "difference",
+          "key": {
+            "contrast": "A-B"
+          },
+          "locator": "A minus B: (?P<value>-?[\\d.]+)</text>",
+          "scale": 1,
+          "digits": 2
+        }
+      ]
+    }
+  }
+}

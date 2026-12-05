@@ -15,7 +15,7 @@ For local Git installation from an available human checkout, run the manage-work
 | `AGENTS.md` | Create or integrate the local startup instructions. Name the human source, review mode, check command and the three files to read: research/AGENTS.md, research/PROJECT.md and memory/checkpoint.md. Include both accepted baseline lines. |
 | `workflow_tools/research_state.py` | Copy the helper from the pinned release. Invoke it from the workspace root. |
 | `tex-build/` | Create this writable sibling directory outside all working trees, including for projects with no registered TeX targets. |
-| `workflow_tools/` (default) | Install manage-workspace, build-tex, check-baseline and prepare-local-review with their bundled scripts from the pinned release. Record the installed paths in workspace AGENTS.md. Preserve unrelated project skills. |
+| `workflow_tools/` (default) | Install manage-workspace, build-tex, check-baseline, prepare-local-review and provenance with their bundled resources from the pinned release. Record the installed paths in workspace AGENTS.md. Preserve unrelated project skills. |
 | `research/PROJECT.json` | Initialize from PROJECT.template.json. Register the agreed targets and record each ID and role in PROJECT.md. Preserve other project settings when integrating existing configuration. |
 | `wiki/` | Use this sibling Git repository as the Obsidian vault. Commit literature changes here. |
 | `memory/checkpoint.md` | Initialize the opening checkpoint in the private sibling repository. Include the accepted baseline lines, current objective and next action. Commit to its checkpoints branch. |
@@ -155,6 +155,8 @@ Use the project’s existing language and conventions. The names below are examp
 | Combine | Join or stack sources to produce an analysis file at a declared level. | Keys, expected join cardinality, pre/post row counts, unmatched records by source and the rule used for duplicates or ambiguous matches. |
 | Estimate or test | Define the estimand and sample, then run each regression or test. Save machine-readable results. | Specification, contrast direction, units, observations, independent assignment or sampling units, uncertainty method, and applicable weights, degrees of freedom and seed. |
 | Produce exhibits | Generate tables and visualizations from saved estimates or declared plotting data. | Script and input, labels and units, denominator, intervals, manuscript exhibit ID and output file. Check signs, scale, rounding and notes against the underlying values. |
+
+For a registered empirical flow, track PROVENANCE.json in the research repository. Use the provenance skill in the installed tool directory to validate it, trace a cell back to its raw sources, trace a changed input or script forward to registered exhibits, and generate full or stage-specific diagrams. Assign each node to the corresponding stage above. Document actual dependencies when a script combines multiple stages or skips one. Keep the register with research documentation; generate the visualization from it. Record the extent of registration and numerical verification for each exhibit.
 
 For reproduction, first run the original specification against its documented inputs when available. Preserve its output. Compare it with the proposed revision on the same sample, then isolate sample changes. If a discrepancy remains, trace it through the earliest differing stage. Record whether the check passed, failed, or could not be run, and why. A table that compiles still needs a numerical check.
 
