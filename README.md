@@ -52,6 +52,8 @@ Start your sandboxed agent in **agent-workspace/**, an ordinary directory outsid
 
 **ChatGPT example.** Select the agent workspace as the project folder. Make the canonical repositories and any approved source folders available read-only. In Codex, Claude Code or another sandboxed environment, use the same directory layout and access rules. Verify the effective permissions separately from selecting a working directory. If the agent does not load `AGENTS.md` automatically, explicitly direct it to read the workspace copy at startup.
 
+If the sandbox reserves `.agents/`, install workspace skills in `workflow-tools/` and use that prefix for installed commands. The installer records the location in workspace AGENTS.md and reuses it during upgrades.
+
 The human creates the three sibling repositories. The installer adds the following files.
 
 | Workspace path | Purpose |

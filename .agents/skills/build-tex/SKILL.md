@@ -7,6 +7,8 @@ Run from the workspace containing research/ and tex-build/. Look up document rol
 
 Invoke the bundled script with one ID, several IDs, or --all. Example:
 
+Use the skill directory recorded in workspace AGENTS.md in place of the default prefix below.
+
 ```sh
 python3 .agents/skills/build-tex/scripts/build_tex.py manuscript online-appendix
 ```

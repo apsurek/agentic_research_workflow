@@ -130,16 +130,36 @@ def inspect_profiles(root, old, new):
                 print(f"Registered target {name}: {json.dumps(spec, sort_keys=True)}")
 
 
+def installed_skill_dir(root, override):
+    if override:
+        return Path(override)
+    startup = root / "AGENTS.md"
+    if startup.is_file():
+        records = re.findall(r"^Workflow skills directory: (.+)$", startup.read_text(), re.M)
+        if len(records) == 1:
+            return Path(records[0].strip())
+        if records:
+            raise ValueError("Multiple skill directory records. Supply --skills-dir.")
+    candidates = [folder for folder in (Path(".agents/skills"), Path("workflow-tools"))
+                  if any((root / folder).glob("*/SKILL.md"))]
+    if len(candidates) > 1:
+        raise ValueError("Multiple installed skill directories. Supply --skills-dir.")
+    return candidates[0] if candidates else Path(".agents/skills")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("workspace", type=Path)
     parser.add_argument("--workflow", type=Path, default=Path(__file__).resolve().parents[4])
     parser.add_argument("--release", default="main")
     parser.add_argument("--installed")
-    parser.add_argument("--skills-dir", default=".agents/skills")
+    parser.add_argument("--skills-dir", help="override the recorded or detected installed directory")
     args = parser.parse_args()
     root = args.workspace.resolve(strict=True)
-    skill_dir = Path(args.skills_dir)
+    try:
+        skill_dir = installed_skill_dir(root, args.skills_dir)
+    except ValueError as error:
+        parser.error(str(error))
     if skill_dir.is_absolute() or ".." in skill_dir.parts:
         parser.error("skills-dir must be workspace-relative")
     repo = args.workflow.resolve()
