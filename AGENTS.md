@@ -11,7 +11,7 @@ Read [WORKFLOW.md](WORKFLOW.md) for procedures and templates. Apply these rules 
 ## Starting or resuming
 
 - Read the current request, applicable project instructions and latest checkpoint. Identify the actual repository, branch, revision, existing edits and authoritative inputs. In a handoff, confirm which work was approved and which remains proposed.
-- Run the workspace baseline check in WORKFLOW.md against the human checkout. Compare both hashes in the workspace AGENTS.md and memory/checkpoint.md. Pause on a mismatch and ask the researcher whether to refresh from committed main or wait for local edits. Write the timestamped start checkpoint in the sibling memory repository. State the objective, acceptance criterion, assumptions and authorized scope.
+- Run the workspace baseline check in WORKFLOW.md against the human checkout. Compare both hashes in the workspace AGENTS.md and memory/checkpoint.md. Automatically record a clean advance of canonical local main using the project baseline rule. Ask for confirmation on drift with uncommitted work. Preserve active and pending agent work when fetching the new base. Write the timestamped start checkpoint in the sibling memory repository. State the objective, acceptance criterion, assumptions and authorized scope.
 - Present an ordered plan before implementation. Implement one approved step at a time. A request to prepare planning documents authorizes those documents. Record approval separately for empirical work, manuscript revisions and merges.
 
 ## Working on a step

@@ -101,7 +101,7 @@ As the human repository administrator:
 
 Follow the [workspace memory setup](WORKFLOW.md#workspace-memory-and-baseline-check). Start each agent session at the workspace root. The human fetches from its research/ child. Keep the memory/ repository private and retain it when replacing the research clone. Back it up separately if you need recovery after disk loss.
 
-The installer records the human main commit and a fingerprint of local working files in workspace AGENTS.md and memory/checkpoint.md. At resume, a mismatch prompts the agent to ask whether to refresh. Uncommitted human changes become available through Git after the human commits them.
+The installer records the human main commit and a fingerprint of local working files in workspace AGENTS.md and memory/checkpoint.md. At resume, a clean advance of local main automatically becomes the new baseline. A changed checkout with uncommitted work prompts confirmation. Uncommitted human changes become available through Git after the human commits them.
 
 ## 3. Ask the agent to install the workflow
 

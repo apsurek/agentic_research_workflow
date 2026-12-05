@@ -9,6 +9,7 @@ Keep the completed copy as `PROJECT.md` in the research repository. Replace each
 | Current objective, deliverable and acceptance criterion | {{objective}} | {{objective_source}} |
 | Workflow source repository and installed commit | [https://github.com/apsurek/agentic_research_workflow](https://github.com/apsurek/agentic_research_workflow) at `{{workflow_commit}}` | {{revision_source}} |
 | Research repository, accepted base branch and installation base commit | {{target_and_base}} | {{base_source}} |
+| Local baseline update rule | Automatically accept a verified advance of clean canonical main. Confirm before adopting a changed checkout with staged, unstaged or nonignored untracked work. | WORKFLOW.md, workspace memory and baseline check |
 | Allowed review methods (local Git, GitHub, or both), authoritative main and default merge destination | {{review_methods}} | {{review_methods_source}} |
 | Local clone aliases and review branch convention, if applicable | {{local_review_layout}} | {{layout_source}} |
 | GitHub session-branch push destination and PR base, if applicable | {{push_and_pr_base}} | {{remote_source}} |

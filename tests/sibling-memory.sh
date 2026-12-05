@@ -32,7 +32,7 @@ record() {
     printf '%s\n' "$state" >> memory/checkpoint.md
 }
 check() {
-    python3 research_state.py "$human" --check AGENTS.md memory/checkpoint.md
+    python3 research_state.py "$human" --check AGENTS.md memory/checkpoint.md --accept-clean-advance
 }
 pause() {
     if output=$(check 2>&1); then echo "Missed change: $1" >&2; exit 1; fi
@@ -70,8 +70,15 @@ git -C "$human" diff --exit-code review/ask "$pending"
 git -C "$human" merge -q --ff-only review/ask
 git -C "$human" add 'field note.txt'
 git -C "$human" commit -qm 'Add human measurement note'
-pause 'advanced human main'
-# Simulated human approves refresh. Preserve a second, unsubmitted task first.
+echo pending >> "$human/PROJECT.md"
+pause 'advanced main with unstaged edit'
+git -C "$human" restore PROJECT.md
+check | grep -q 'Accepted clean canonical main advance'
+# Both records are current even under the original read-only check.
+python3 research_state.py "$human" --check AGENTS.md memory/checkpoint.md >/dev/null
+test "$(git -C research rev-parse session/ask)" = "$pending"
+echo 'PASS accepted clean advance and retained research branch'
+# Preserve a second, unsubmitted task before replacing the clone.
 git -C research switch -qc session/next
 export GIT_AUTHOR_NAME="Synthetic agent" GIT_AUTHOR_EMAIL="agent@example.invalid"
 export GIT_COMMITTER_NAME="$GIT_AUTHOR_NAME" GIT_COMMITTER_EMAIL="$GIT_AUTHOR_EMAIL"
