@@ -1,0 +1,12 @@
+---
+name: manage-workspace
+description: Inspect a research workspace before upgrading it. Compare pinned releases with actual files and preview local and upstream changes.
+---
+
+Run the inspector from the proposed workflow source. Use its committed release and the skill directory designated by the installed workspace startup instructions. For example:
+
+```sh
+python3 .agents/skills/manage-workspace/scripts/inspect_workspace.py /path/to/workspace --release main
+```
+
+Use --skills-dir workflow-tools for a workspace that explicitly installs skills there. If the installed pin is absent or unavailable, report unknown provenance. Supply --installed only when independent evidence identifies the installed release. Compare both diffs and the full clean merge preview with the researcher. Treat project profiles, startup instructions and checkpoints as project records. Resolve ambiguous mappings and obtain approval of the plan before any changes. This command only inspects. On a later apply, recheck the input revisions and file contents against the preview.

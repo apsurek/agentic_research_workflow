@@ -1,0 +1,182 @@
+"""Print a read-only workspace upgrade inspection. Paths are relative to the workspace."""
+import argparse
+import difflib
+import hashlib
+import json
+from pathlib import Path
+import re
+import subprocess
+import tempfile
+
+
+def git(repo, *args, **kwargs):
+    return subprocess.run(["git", "--no-optional-locks", "-C", repo, *args],
+                          stdout=subprocess.PIPE, **kwargs)
+
+
+def resolve(repo, ref):
+    result = git(repo, "rev-parse", "--verify", "--quiet", "--end-of-options", ref + "^{commit}")
+    return result.stdout.decode().strip() if result.returncode == 0 else None
+
+
+def files(repo, rev):
+    names = git(repo, "ls-tree", "-rz", "--name-only", rev, "--", "AGENTS.md",
+                "WORKFLOW.md", "research_state.py", ".agents/skills", "PROJECT.template.md",
+                "PROJECT.template.json", check=True).stdout
+    return {p: git(repo, "show", f"{rev}:{p}", check=True).stdout
+            for p in names.decode().split("\0") if p}
+
+
+def digest(data):
+    return "absent" if data is None else hashlib.sha256(data).hexdigest()
+
+
+def difference(a, b, old_label, new_label):
+    if a == b:
+        return
+    try:
+        left, right = [(value or b"").decode().splitlines(keepends=True) for value in (a, b)]
+        for line in difflib.unified_diff(left, right, old_label, new_label):
+            print(line, end="" if line.endswith("\n") else "\n")
+    except UnicodeDecodeError:
+        print("Binary difference")
+
+
+def classify(old, local, new):
+    if local == new:
+        return "current" if old == new else "already at proposed state"
+    if old == new:
+        return "local deletion" if local is None else "local customization only"
+    if old == local:
+        if old is None:
+            return "upstream addition"
+        return "upstream removal" if new is None else "upstream update"
+    if None in (old, local, new):
+        return "conflict (addition or deletion)"
+    return "both changed"
+
+
+def inspect_file(path, old, local, new, known):
+    status = classify(old, local, new) if known else "unknown provenance"
+    print(f"\n{path} — {status}")
+    if status == "current":
+        return
+    print(f"  workspace={digest(local)} proposed={digest(new)}")
+    if not known:
+        difference(local, new, "workspace", "proposed")
+        return
+    print(f"  installed={digest(old)}")
+    difference(old, local, "installed", "workspace")
+    difference(old, new, "installed", "proposed")
+    if status == "both changed":
+        with tempfile.TemporaryDirectory() as temp:
+            inputs = [Path(temp) / label for label in ("workspace", "installed", "proposed")]
+            for dest, data in zip(inputs, (local, old, new)):
+                dest.write_bytes(data)
+            merged = subprocess.run(["git", "merge-file", "-p", *inputs], stdout=subprocess.PIPE)
+        if merged.returncode == 0:
+            print(f"Clean combined preview (pending approval), sha256={digest(merged.stdout)}")
+            print(merged.stdout.decode("utf-8", errors="replace"))
+        else:
+            print("Manual reconciliation required; no clean preview.")
+
+
+def field_names(markdown):
+    return {line.split("|")[1].strip() for line in markdown.splitlines()
+            if line.startswith("|") and len(line.split("|")) > 3}
+
+
+def inspect_profiles(root, old, new):
+    print("\nProject records — preserve populated values")
+    profile = root / "research/PROJECT.md"
+    local_md = profile.read_text() if profile.is_file() else ""
+    if not local_md:
+        print("Missing or empty PROJECT.md")
+    if old:
+        added = field_names(new["PROJECT.template.md"].decode()) - field_names(old["PROJECT.template.md"].decode())
+        for field in sorted(added - field_names(local_md)):
+            print(f"Review new template field (check for locally renamed equivalent): {field}")
+    if re.search(r"{{[^}]+}}", local_md):
+        print("Unresolved template fields in PROJECT.md")
+    config = root / "research/PROJECT.json"
+    if "PROJECT.template.json" not in new:
+        return
+    if not config.is_file():
+        print("Missing PROJECT.json; populate from proposed template")
+        return
+    try:
+        local = json.loads(config.read_text())
+        expected = json.loads(new["PROJECT.template.json"])
+    except ValueError as error:
+        print(f"Configuration requires review: {error}")
+        return
+
+    def check(expected, actual, location):
+        if type(expected) != type(actual):
+            print(f"Incompatible type: {location}")
+        elif isinstance(expected, dict):
+            for key, val in expected.items():
+                if key not in actual:
+                    print(f"Missing field: {location}.{key}")
+                else:
+                    check(val, actual[key], f"{location}.{key}")
+        elif expected != actual and location in ("PROJECT.json.schema_version", "PROJECT.json.tex.build_profile"):
+            print(f"Unsupported setting: {location} = {actual!r}")
+    check(expected, local, "PROJECT.json")
+    if isinstance(local, dict) and isinstance(local.get("tex"), dict):
+        targets = local["tex"].get("targets")
+        if isinstance(targets, dict):
+            for name, spec in targets.items():
+                print(f"Registered target {name}: {json.dumps(spec, sort_keys=True)}")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("workspace", type=Path)
+    parser.add_argument("--workflow", type=Path, default=Path(__file__).resolve().parents[4])
+    parser.add_argument("--release", default="main")
+    parser.add_argument("--installed")
+    parser.add_argument("--skills-dir", default=".agents/skills")
+    args = parser.parse_args()
+    root = args.workspace.resolve(strict=True)
+    skill_dir = Path(args.skills_dir)
+    if skill_dir.is_absolute() or ".." in skill_dir.parts:
+        parser.error("skills-dir must be workspace-relative")
+    repo = args.workflow.resolve()
+    new_rev = resolve(repo, args.release)
+    if not new_rev:
+        parser.error("proposed release is unavailable")
+    profile = root / "research/PROJECT.md"
+    pins = re.findall(r"(?im)^\|\s*Workflow source[^|]*\|[^|\n]*?`([0-9a-f]{7,64})`", profile.read_text()) if profile.is_file() else []
+    ref = args.installed or (pins[0] if len(pins) == 1 else None)
+    old_rev = resolve(repo, ref) if ref else None
+    print(f"Workspace: {root}\nInstalled: {old_rev or 'unknown'}\nProposed: {new_rev}\nSkill directory: {skill_dir}")
+    for folder in ("research", "memory", "wiki"):
+        directory = root / folder
+        top = git(directory, "rev-parse", "--show-toplevel", stderr=subprocess.DEVNULL)
+        if top.returncode or Path(top.stdout.decode().strip()).resolve() != directory:
+            print(f"{folder}: missing independent Git root")
+            continue
+        print(folder, git(directory, "status", "--short", "--branch", check=True).stdout.decode().rstrip())
+    print("tex-build/:", "present" if (root / "tex-build").is_dir() else "missing")
+    old = files(repo, old_rev) if old_rev else {}
+    new = files(repo, new_rev)
+    for source in sorted(old.keys() | new.keys()):
+        if source.startswith("PROJECT.template."):
+            continue
+        path = Path(source)
+        if source.startswith(".agents/skills/"):
+            path = skill_dir / path.relative_to(".agents/skills")
+        elif source in ("AGENTS.md", "WORKFLOW.md"):
+            path = Path("research") / path
+        dest = root / path
+        if dest.is_symlink() or root not in dest.resolve().parents or (dest.exists() and not dest.is_file()):
+            print(f"{path} — unexpected file type or external path; review manually")
+            continue
+        inspect_file(path, old.get(source), dest.read_bytes() if dest.exists() else None,
+                     new.get(source), bool(old_rev))
+    inspect_profiles(root, old, new)
+
+
+if __name__ == "__main__":
+    main()
