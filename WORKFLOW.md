@@ -40,6 +40,14 @@ On an authorized upgrade, create tex-build/, install or refresh each bundled wor
 
 ## Confirm draft locations and inventory build files
 
+During installation and upgrade, run the read-only inventory from the proposed workflow release. Use the verified accepted research commit. Supply each relevant pending ref explicitly (omit the option when none apply).
+
+```sh
+python3 workflow_tools/build-tex/scripts/inventory_tex.py /path/to/workspace/research --accepted "$accepted_commit" --pending "$proposal_ref"
+```
+
+The report shows working-tree profile designations, document candidates in each selected tree, and tracked cleanup candidates in the current index. A repeated filename can be legitimate for independent targets. Review free-form legacy profile entries manually. For explicit per-target draft mappings, the TeX targets section in PROJECT.md accepts a three-column table ordered as target ID, role, authoritative draft path (one research-relative path per row). A named path or file size alone does not establish authority.
+
 1. **Confirm each canonical draft and TeX entry point.** Show the target ID, authoritative draft (Word, TeX or another designated format), compilable TeX source, and published PDF. Give the current and intended research-relative paths and identify the revision supplying each file. Check the accepted tree against PROJECT.md and any existing PROJECT.json. Flag missing files, empty placeholders, duplicates and candidates found only on a pending branch. Carry forward an existing designation when the file and location match. Ask the researcher to resolve competing versions or an unclear destination before registering that target. Other confirmed targets can proceed.
 2. **Keep or move the confirmed files.** If the researcher designates a new location, move the authorized draft, TeX source or existing final PDF on the research session branch. Use `git mv` for tracked files, verify the destination is available, and preserve read-only originals when importing an authorized copy. Check the moved files against their pre-move contents, update dependent paths and both profiles, then test the affected TeX target. Report old and new locations and any build warnings. Preserve the last published PDF until the normal build checks pass.
 3. **Flag legacy build products and propose cleanup.** From the research checkout, inspect tracked paths, including clean files. For common candidates run:

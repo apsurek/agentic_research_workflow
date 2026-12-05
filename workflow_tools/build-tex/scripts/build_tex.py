@@ -37,8 +37,8 @@ def project_path(root, name, suffix):
     return path
 
 
-def registry(root):
-    config = json.loads((root / "PROJECT.json").read_text(), object_pairs_hook=unique_fields)
+def target_paths(root, profile):
+    config = json.loads(profile, object_pairs_hook=unique_fields)
     if not isinstance(config, dict) or type(config.get("schema_version")) is not int or config["schema_version"] != 1:
         raise ValueError("Expected PROJECT.json schema_version 1")
     tex = config.get("tex")
@@ -53,10 +53,18 @@ def registry(root):
             raise ValueError(f"Invalid target registration: {name}")
         source = project_path(root, entry["source"], ".tex")
         pdf = project_path(root, entry["pdf"], ".pdf")
-        if not source.is_file() or pdf in outputs or pdf.is_dir():
-            raise ValueError(f"Missing source or invalid/duplicate PDF destination for {name}")
+        if pdf in outputs:
+            raise ValueError(f"Duplicate PDF destination for {name}")
         targets[name] = source, pdf
         outputs.add(pdf)
+    return targets
+
+
+def registry(root):
+    targets = target_paths(root, (root / "PROJECT.json").read_text())
+    for name, (source, pdf) in targets.items():
+        if not source.is_file() or pdf.is_dir():
+            raise ValueError(f"Missing source or invalid PDF destination for {name}")
     return targets
 
 
