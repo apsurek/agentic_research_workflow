@@ -140,10 +140,10 @@ On GitHub, open the PR and check three things:
 1. **You delegate.** Name the task and the check you expect to pass. Keep your usual checkout on `main`. Give the agent a separate clone of the same project and limit its project write access to its workspace.
 2. **The agent branches.** It creates a fresh session branch from your accepted `main` and records the base commit.
 3. **The agent implements and checks.** It commits each focused change and reports the checks and results.
-4. **The agent requests review.** From its clone it runs the command below, substituting the recorded base commit and the real branch name. The output is a text request identifying the source, branch and commits. The agent gives you that request, a summary and a ready-to-run fetch command. Keep the source clone available through review.
+4. **The agent requests review.** From the workspace root it runs the installed local review helper, substituting the human checkout path from workspace AGENTS.md. The output is a text request identifying the source, branch and commits. The agent gives you that request, a summary and a ready-to-run fetch command. Keep the source clone available through review.
 
    ```bash
-   git request-pull BASE_COMMIT "$PWD" session/example
+   python3 .agents/skills/prepare-local-review/scripts/handoff.py "/path/to/human-project"
    ```
 
 5. **You review on main.** In your usual checkout, confirm the branch and inspect any outstanding edits. Fetch the proposal under a descriptive local name. The agent should fill in the path and names for you. These commands let you review by branch name.
