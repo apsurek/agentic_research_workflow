@@ -1,6 +1,6 @@
 ---
 name: manage-workspace
-description: Inspect a research workspace before upgrading it. Compare pinned releases with actual files and preview local and upstream changes.
+description: Install a fresh local research workspace or inspect and upgrade an existing installation. Compare pinned releases with actual files and preview local and upstream changes.
 ---
 
 Run the inspector from the proposed workflow source. Use its committed release and the skill directory designated by the installed workspace startup instructions. For example:
@@ -29,3 +29,18 @@ python3 "$closeout" verify "$workspace" "$closeout_plan" --sha256 "$approved_clo
 ```
 
 Verify before committing the research changes. Complete the private checkpoint and use the review method in PROJECT.md. Report inventory cleanup candidates separately. If a project answer or custom command requires manual reconciliation, preserve the decision and regenerate both plans against the revised records. For baseline drift, run the workspace baseline procedure and replan if a guarded record changed.
+
+## Fresh local installation
+
+Start in the workflow source checkout with the accepted release on its local main. Give the installer the existing ordinary workspace directory and the canonical human checkout. Verify sandbox access separately. Prepare the choices JSON outside the workspace using the confirmed project answers. Use `review` (`local` or `both`), an IANA `timezone`, and a `fields` object keyed by the placeholders in PROJECT.template.md. Supply values and their evidence from the project or interview. The installer fills the revision, base and local review defaults. It lists unresolved field names if further answers are needed.
+
+Use `targets` with the same ID/source/PDF mapping as PROJECT.template.json. Set it to an empty object when the project has no TeX targets. Existing registrations are retained. Put document roles in the profile. Optional `inputs` maps approved aliases to absolute read-only paths in the private startup instructions. For an existing custom profile, review the default combined text or pass an integrated Markdown file with `--profile FILE`; the same placeholder substitutions apply.
+
+```sh
+installer=workflow_tools/manage-workspace/scripts/install.py
+python3 "$installer" plan "$workspace" "$plan" --human "$human" --choices "$choices"
+python3 "$installer" apply "$workspace" "$plan" --sha256 "$approved_hash"
+python3 "$installer" verify "$workspace" "$plan" --sha256 "$approved_hash"
+```
+
+Keep the new plan outside the workspace and canonical checkouts. Inspect the baseline, excluded uncommitted human edits, draft inventory, repository creations and full diff before recording the approved hash. If the researcher commits additional work first, regenerate the plan. The workspace-local `.workflow-install` receipt identifies the approved installation for retries. Verify from the workspace as installed, before subsequent research commits or human acceptance. Return the printed local handoff and record the session closure with the project checkpoint procedure.

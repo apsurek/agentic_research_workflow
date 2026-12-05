@@ -54,7 +54,7 @@ Start your sandboxed agent in **agent-workspace/**, an ordinary directory outsid
 
 New workspaces install their skills and scripts under `workflow_tools/`. The installer records the path in workspace AGENTS.md. Existing installations keep their recorded paths during upgrades unless a move is approved.
 
-The human creates the three sibling repositories. The installer adds the following files.
+For a local installation, open an ordinary workspace directory. The reviewed installer can create each missing sibling repository or use repositories you have already prepared. It adds the following files.
 
 | Workspace path | Purpose |
 |---|---|
@@ -68,7 +68,7 @@ The human creates the three sibling repositories. The installer adds the followi
 
 Keep your authoritative research checkout on `main`. Give the agent read access to that checkout and write access to a workspace containing a separate **independent clone**. A linked worktree shares Git references with its parent and is unsuitable for this boundary. Keep your own write credentials out of the agent environment. These restrictions take effect through filesystem permissions or the execution sandbox. A Git author name only labels commits.
 
-For example, create the agent checkout once in a directory the agent can write. Substitute actual paths:
+To prepare the sibling repositories yourself before planning, create the agent checkout once in a directory the agent can write. Substitute actual paths:
 
 ```bash
 mkdir -p "/path/to/agent-workspace/tex-build"
