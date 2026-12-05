@@ -179,7 +179,7 @@ For TeX documents, register each standalone manuscript, appendix or presentation
 
 Give the agent one question, the inputs it may use, the output you expect and a check you can evaluate. For example: “Using the synthetic sample, verify that each participant joins to exactly one session. Return the duplicate and unmatched counts and propose a plan before editing.”
 
-At the next session, read the previous closing checkpoint. It should identify the baseline, decisions, files changed, checks run, PR and next authorized action. The agent starts a fresh branch for the new session. For detailed procedures on empirical pipelines, manuscript edits, literature searches and two-hour checkpoints, use the [workflow guide](WORKFLOW.md).
+At the next session, read the previous closing checkpoint. It should identify the baseline, decisions, files changed, checks run, PR and next authorized action. The agent starts a fresh branch for the new session. For detailed procedures on empirical pipelines, manuscript edits, literature searches and step and closing checkpoints, use the [workflow guide](WORKFLOW.md).
 
 ## After you have a draft
 

@@ -194,12 +194,12 @@ Use one short, neutral Markdown note per work. Use workspace-relative `wiki/` as
 
 ## 6. Keep a dated project record
 
-Keep an append-only log in workspace-relative `memory/checkpoint.md`. Preserve older tracked logs on upgrade unless the human separately approves a migration. Record local date, wall-clock time and timezone at session start, every two hours during an active session, and at session end. A session can span several messages. When pausing for review or moving threads, write a closing checkpoint. At restart, consult the most recent checkpoint and confirm the baseline. If a checkpoint was missed, log the actual time and mark any reconstructed details.
+Keep an append-only log in workspace-relative `memory/checkpoint.md`. Preserve older tracked logs on upgrade unless the human separately approves a migration. Record local date, wall-clock time and timezone at session start, after each substantive step, and at session end. On resume, verify the baseline and read the latest checkpoint for the current branch. Record the result, checks performed and next action for each substantive step. When that step closes the session, write one end entry covering the step and handoff. A session can span several messages. When pausing for review or moving threads, write a closing checkpoint. If a checkpoint was missed, log the actual time and mark any reconstructed details.
 
 Copy this block for each checkpoint. Use “none” or “pending” where appropriate.
 
 ```markdown
-### YYYY-MM-DD HH:MM TZ — start / two-hour / end
+### YYYY-MM-DD HH:MM TZ — start / step / end
 Research main: <accepted human main commit>
 Research workspace SHA-256: <accepted fingerprint>
 - Project, branch or working copy, baseline revision, session owner:

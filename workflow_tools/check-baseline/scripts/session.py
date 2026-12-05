@@ -163,12 +163,22 @@ def checkpoint(repo, log, args, baseline, history):
     if not rows:
         raise ValueError("No opening checkpoint for the current branch")
     last = rows[-1]
-    now = datetime.now(ZoneInfo(rows[0]["opening"]["zone"]))
-    if not args.kind:
-        due = now.timestamp() - datetime.fromisoformat(last["time"]).timestamp() >= 7200
-        print("Session closed" if last["kind"] == "end" else
-              ("Two-hour checkpoint due" if due else "Checkpoint current"))
+    if args.action == "resume" or not args.kind:
+        # Locate the entry by its closing record, even when other branches have
+        # since appended checkpoints or the notes contain Markdown headings.
+        text = log.read_text()
+        for match in reversed(list(re.finditer(r"^Session record: (.+)$", text, re.M))):
+            if json.loads(match[1]) == last:
+                heading = f"### {last['time']} — {last['kind']}"
+                start = text.rfind("\n" + heading + "\n", 0, match.start())
+                if start < 0:
+                    raise ValueError("Review checkpoint.md: entry heading and session record differ")
+                print(text[start:match.start()].strip())
+                break
+        if last["kind"] == "end":
+            print("Session closed; open a fresh branch for new work")
         return
+    now = datetime.now(ZoneInfo(rows[0]["opening"]["zone"]))
     if not args.notes:
         raise ValueError("Supply --notes with work, checks, decisions and next action")
     detail = args.notes.read_text()
@@ -176,9 +186,7 @@ def checkpoint(repo, log, args, baseline, history):
         raise ValueError("Checkpoint notes are empty")
     signature = hashlib.sha256(detail.encode()).hexdigest()
     head = git(repo, "rev-parse", "HEAD")
-    elapsed = now.timestamp() - datetime.fromisoformat(last["time"]).timestamp()
-    if ((last["kind"], last["head"], last.get("notes_hash")) == (args.kind, head, signature)
-            and (args.kind == "end" or elapsed < 7200)):
+    if (last["kind"], last["head"], last.get("notes_hash")) == (args.kind, head, signature):
         commit_log(log.parent)
         print("Checkpoint already recorded")
         return
@@ -229,7 +237,7 @@ def run(args):
         base = baseline[0]
         lines = ["Research main: " + base, "Research workspace SHA-256: " + baseline[1]]
         history = events(log.read_text())
-        if args.action == "checkpoint":
+        if args.action in ("resume", "checkpoint"):
             checkpoint(repo, log, args, lines, history)
             return
         if args.action == "open":
@@ -248,7 +256,7 @@ def run(args):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="action", required=True)
-    for name in ("open", "checkpoint", "cleanup"):
+    for name in ("open", "resume", "checkpoint", "cleanup"):
         cmd = sub.add_parser(name)
         cmd.add_argument("--human", required=True, type=Path)
         if name in ("open", "cleanup"):
@@ -262,8 +270,8 @@ def main():
             cmd.add_argument("--depends-on", action="append", default=[])
         elif name == "cleanup":
             cmd.add_argument("--delete", action="append", default=[], metavar="BRANCH=FULL_HEAD")
-        else:
-            cmd.add_argument("kind", choices=["two-hour", "end"], nargs="?")
+        elif name == "checkpoint":
+            cmd.add_argument("kind", choices=["step", "end"], nargs="?")
             cmd.add_argument("--notes", type=Path)
     run(parser.parse_args())
 

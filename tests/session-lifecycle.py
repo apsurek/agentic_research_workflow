@@ -70,19 +70,31 @@ def test(tmp):
     assert log.read_text().count('"kind": "start"') == 1
     assert git(mem, "diff", "--cached", "--name-only") == "other"
     assert git(mem, "ls-tree", "--name-only", "HEAD") == "checkpoint.md"
-    # Backdate the synthetic event for the two-hour status check.
-    raw = log.read_text().splitlines()
-    event = json.loads(raw[-1].removeprefix("Session record: "))
-    event["time"] = "2020-01-01T00:00:00-05:00"
-    raw[-1] = "Session record: " + json.dumps(event)
-    log.write_text("\n".join(raw) + "\n")
-    assert "due" in session("checkpoint")
     notes = tmp / "notes"
-    notes.write_text("Verified output; next action is human review.")
-    session("checkpoint", "two-hour", "--notes", notes)
-    assert "Checkpoint current" in session("checkpoint")
+    notes.write_text("First step passed the draft check; next inspect the appendix.")
+    session("checkpoint", "step", "--notes", notes)
+    session("checkpoint", "step", "--notes", notes)
+    assert log.read_text().count('"kind": "step"') == 1
+    saved = log.read_bytes()
+    memory_head = git(mem, "rev-parse", "HEAD")
+    assert notes.read_text() in session("resume")
+    assert notes.read_text() in session("checkpoint")
+    (human / "user-work").write_text("pending")
+    session("resume", error="uncommitted work")
+    (human / "user-work").unlink()
+    assert log.read_bytes() == saved and git(mem, "rev-parse", "HEAD") == memory_head
+    # Historical timed entries are still readable on resume.
+    lines = log.read_text().splitlines()
+    old = json.loads(lines[-1].removeprefix("Session record: "))
+    old.update(time="2020-01-01T00:00:00-05:00", kind="two-hour")
+    with log.open("a") as stream:
+        stream.write(f"\n### {old['time']} — two-hour\nLegacy notes\nSession record: {json.dumps(old)}\n")
+    assert "Legacy notes" in session("resume")
+    notes.write_text("Final appendix check passed; ready for review.")
     session("checkpoint", "end", "--notes", notes)
     session("checkpoint", "end", "--notes", notes)
+    assert log.read_text().count(notes.read_text()) == 1
+    assert "Session closed" in session("resume")
     assert log.read_text().count('"kind": "end"') == 1
     opening("two", "--depends-on", "session/one")
     assert "retain session/one" in session("cleanup")
@@ -115,4 +127,4 @@ def test(tmp):
 if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as directory:
         test(Path(directory).resolve())
-    print("PASS: clean advance, dirty checkouts, interrupted opening, staged isolation, due status, protected cleanup")
+    print("PASS: clean advance, dirty checkouts, interrupted opening, staged isolation, step checkpoints, resume, final-step closure, protected cleanup")

@@ -16,10 +16,10 @@ For local sessions run the bundled `scripts/session.py` with Python 3.9+ from th
 ```sh
 session=workflow_tools/check-baseline/scripts/session.py
 python3 "$session" open "$name" --human "$human" --timezone "$zone" --objective "$scope" --criterion "$check"
-python3 "$session" checkpoint --human "$human"
-python3 "$session" checkpoint two-hour --human "$human" --notes "$notes"
+python3 "$session" resume --human "$human"
+python3 "$session" checkpoint step --human "$human" --notes "$notes"
 python3 "$session" checkpoint end --human "$human" --notes "$notes"
 python3 "$session" cleanup --human "$human"
 ```
 
-Supply checkpoint notes using the fields in WORKFLOW.md. The status command reports when the next checkpoint is due. After closure, use the project's existing review handoff. At opening or cleanup, supply historical local request-pull files with repeated `--handoff FILE` and outstanding external dependencies with `--keep session/NAME`. Review the printed dispositions. To delete a listed branch, repeat cleanup with the same evidence and protections and `--delete session/NAME=FULL_HEAD`. The command checks eligibility again and deletes only the matching tip in the agent checkout.
+Supply checkpoint notes using the fields in WORKFLOW.md. On resume, verify the baseline and read the displayed checkpoint for the current branch. Record the result, checks and next action after each substantive step. For the final step run only the end command. After closure, use the project's existing review handoff. At opening or cleanup, supply historical local request-pull files with repeated `--handoff FILE` and outstanding external dependencies with `--keep session/NAME`. Review the printed dispositions. To delete a listed branch, repeat cleanup with the same evidence and protections and `--delete session/NAME=FULL_HEAD`. The command checks eligibility again and deletes only the matching tip in the agent checkout.
