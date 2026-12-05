@@ -77,8 +77,12 @@ def make_plan(args):
               ("AGENTS.md", "research/PROJECT.md", "research/PROJECT.json")}
     plan = {"version": 1, "workspace": str(root), "checkout": checkout(root),
             "installed": old, "release": new, "guards": guards, "files": entries}
+    save_plan(root, args.plan, plan)
+
+
+def save_plan(root, destination, plan):
     data = (json.dumps(plan, indent=2, ensure_ascii=False) + "\n").encode()
-    dest = args.plan.resolve()
+    dest = destination.resolve()
     if root in dest.parents:
         raise ValueError("Save the review plan outside the inspected workspace")
     with dest.open("xb") as stream:
@@ -121,40 +125,45 @@ def execute(args):
     if plan["version"] != 1 or str(root) != plan["workspace"]:
         raise ValueError("Plan belongs to another workspace or version")
     with workspace_lock(root):
-        if checkout(root) != plan["checkout"]:
-            raise ValueError("Research branch or commit changed since planning")
-        for rel, expected in plan["guards"].items():
-            if inspect.digest(state(checked_path(root, rel))) != expected:
-                raise ValueError(f"Project record changed since planning: {rel}")
-        changes = []
+        count = apply_entries(root, plan, args.action == "verify")
+    print(f"Verified managed files at {plan['release']}. Files written: {count}")
+
+
+def apply_entries(root, plan, verify_only):
+    if checkout(root) != plan["checkout"]:
+        raise ValueError("Research branch or commit changed since planning")
+    for rel, expected in plan["guards"].items():
+        if inspect.digest(state(checked_path(root, rel))) != expected:
+            raise ValueError(f"Project record changed since planning: {rel}")
+    changes = []
+    for rel, entry in plan["files"].items():
+        path = checked_path(root, rel)
+        current = state(path)
+        if inspect.digest(current) == entry["after"]:
+            continue
+        if verify_only or inspect.digest(current) != entry["before"] or "content" not in entry:
+            raise ValueError(f"Unexpected file state: {rel}")
+        content = entry["content"]
+        desired = content.encode() if content is not None else None
+        if inspect.digest(desired) != entry["after"]:
+            raise ValueError(f"Bad payload for {rel}")
+        mode = stat.S_IMODE(path.stat().st_mode) if current is not None else 0o644
+        changes.append((path, current, desired, mode))
+    done = []
+    try:
+        for path, current, desired, mode in changes:
+            if state(path) != current:
+                raise ValueError(f"File changed during apply: {path}")
+            replace(path, desired, mode)
+            done.append((path, current, mode))
         for rel, entry in plan["files"].items():
-            path = checked_path(root, rel)
-            current = state(path)
-            if inspect.digest(current) == entry["after"]:
-                continue
-            if args.action == "verify" or inspect.digest(current) != entry["before"] or "content" not in entry:
-                raise ValueError(f"Unexpected file state: {rel}")
-            content = entry["content"]
-            desired = content.encode() if content is not None else None
-            if inspect.digest(desired) != entry["after"]:
-                raise ValueError(f"Bad payload for {rel}")
-            mode = stat.S_IMODE(path.stat().st_mode) if current is not None else 0o644
-            changes.append((path, current, desired, mode))
-        done = []
-        try:
-            for path, current, desired, mode in changes:
-                if state(path) != current:
-                    raise ValueError(f"File changed during apply: {path}")
-                replace(path, desired, mode)
-                done.append((path, current, mode))
-            for rel, entry in plan["files"].items():
-                if inspect.digest(state(checked_path(root, rel))) != entry["after"]:
-                    raise ValueError(f"Verification failed for {rel}")
-        except (OSError, ValueError):
-            for path, original, mode in reversed(done):
-                replace(path, original, mode)
-            raise
-        print(f"Verified managed files at {plan['release']}. Files written: {len(done)}")
+            if inspect.digest(state(checked_path(root, rel))) != entry["after"]:
+                raise ValueError(f"Verification failed for {rel}")
+    except (OSError, ValueError):
+        for path, original, mode in reversed(done):
+            replace(path, original, mode)
+        raise
+    return len(done)
 
 
 def main():

@@ -98,6 +98,24 @@ def field_names(markdown):
             if line.startswith("|") and len(line.split("|")) > 3}
 
 
+def configuration_issues(expected, local):
+    issues = []
+
+    def check(expected, actual, location):
+        if type(expected) != type(actual):
+            issues.append(f"Incompatible type: {location}")
+        elif isinstance(expected, dict):
+            for key, val in expected.items():
+                if key not in actual:
+                    issues.append(f"Missing field: {location}.{key}")
+                else:
+                    check(val, actual[key], f"{location}.{key}")
+        elif expected != actual and location in ("PROJECT.json.schema_version", "PROJECT.json.tex.build_profile"):
+            issues.append(f"Unsupported setting: {location} = {actual!r}")
+    check(expected, local, "PROJECT.json")
+    return issues
+
+
 def inspect_profiles(root, old, new):
     print("\nProject records — preserve populated values")
     profile = root / "research/PROJECT.md"
@@ -123,18 +141,8 @@ def inspect_profiles(root, old, new):
         print(f"Configuration requires review: {error}")
         return
 
-    def check(expected, actual, location):
-        if type(expected) != type(actual):
-            print(f"Incompatible type: {location}")
-        elif isinstance(expected, dict):
-            for key, val in expected.items():
-                if key not in actual:
-                    print(f"Missing field: {location}.{key}")
-                else:
-                    check(val, actual[key], f"{location}.{key}")
-        elif expected != actual and location in ("PROJECT.json.schema_version", "PROJECT.json.tex.build_profile"):
-            print(f"Unsupported setting: {location} = {actual!r}")
-    check(expected, local, "PROJECT.json")
+    for issue in configuration_issues(expected, local):
+        print(issue)
     if isinstance(local, dict) and isinstance(local.get("tex"), dict):
         targets = local["tex"].get("targets")
         if isinstance(targets, dict):
