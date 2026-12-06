@@ -26,7 +26,8 @@
               "type": "string",
               "minLength": 1
             },
-            "uniqueItems": true
+            "uniqueItems": true,
+            "minItems": 1
           },
           "outputs": {
             "type": "array",
@@ -63,6 +64,12 @@
           "anchor": {
             "type": "string",
             "minLength": 1
+          },
+          "stage": {
+            "enum": [
+              "cleaned",
+              "processed"
+            ]
           }
         },
         "required": [

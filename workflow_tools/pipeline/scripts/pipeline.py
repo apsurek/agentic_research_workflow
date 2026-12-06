@@ -89,6 +89,8 @@ class Pipeline:
                 or not file.is_file()
             ):
                 raise ValueError(f"{key}: expected a numbered script under a managed stage: {relative}")
+            if "stage" in s and relative.parts[1] != "10_process_raw":
+                raise ValueError(f"{key}: use the stage override only for cleaning or processing")
             slot = (file.parent, file.name[:3])
             if slot in slots:
                 raise ValueError(f"{key}: duplicate script number in {file.parent}")
@@ -272,14 +274,30 @@ def main():
         cmd.extend(flag for flag, on in [("--strict", args.strict), ("--values", args.values)] if on)
         return subprocess.run(cmd).returncode
     f = Pipeline(args.repo)
+    mounts = {k: Path(v).resolve(strict=True) for k, v in (s.split("=", 1) for s in args.mount)}
     if args.action == "validate":
+        if args.target:
+            import adopt
+
+            report = adopt.reconcile(f.root, mounts, args.values)
+            for artifact in f.targets[args.target]:
+                producer = f.steps[f.owner[artifact]]
+                if Path(producer["script"]).parts[1] != "40_exhibits":
+                    continue
+                matches = [r for r in report["publication"] if artifact in r["ids"]]
+                if not matches:
+                    raise ValueError(
+                        f"{artifact}: no registered published exhibit for target {args.target}"
+                    )
+                for row in matches:
+                    if row["gaps"] or row["value_errors"]:
+                        raise ValueError(f"{artifact}: " + ", ".join(row["gaps"] + row["value_errors"]))
         print(f"Valid pipeline: {len(f.steps)} steps, {len(f.art)} artifacts")
         return 0
     if not (args.step or args.target):
         p.error("select --target or --step")
     selected = f.select(args.target, args.step, args.only)
     receipts = args.receipts or f.root / ".pipeline-runs"
-    mounts = {k: Path(v).resolve(strict=True) for k, v in (s.split("=", 1) for s in args.mount)}
     for k in selected:
         s = f.steps[k]
         print(
@@ -290,6 +308,8 @@ def main():
             receipt = read(receipts / (k + ".json"))
             if (
                 receipt["status"] != "ok"
+                or set(receipt["inputs"]) != set(s["inputs"])
+                or set(receipt["outputs"]) != set(s["outputs"])
                 or receipt["command"] != f.command(k)
                 or receipt.get("script_sha256") != digest(inside(f.root, s["script"]))
                 or any(

@@ -16,6 +16,7 @@ Run from the research repository, using the installed workspace copy of scripts/
 6. Validate and run the chosen target. plan shows the command in execution order. run rebuilds prerequisites, checks return codes and saves the last receipt per step under .pipeline-runs/ (or --receipts DIR). It restores prior declared outputs on an ordinary step failure. Use a separate workspace per concurrent research run. Only invoke reviewed, trusted project commands. External mounts refer to immutable inputs; configure the research scripts' own data locations as required.
 
        python3 ../workflow_tools/pipeline/scripts/pipeline.py validate
+       python3 ../workflow_tools/pipeline/scripts/pipeline.py validate --target paper --values
        python3 ../workflow_tools/pipeline/scripts/pipeline.py plan --target paper
        python3 ../workflow_tools/pipeline/scripts/pipeline.py run --target paper
        python3 ../workflow_tools/pipeline/scripts/pipeline.py run --step make-table --only

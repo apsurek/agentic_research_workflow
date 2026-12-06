@@ -65,7 +65,8 @@ def exercise(repo, tools, reports):
 \end{figure}
 """)
     inputs = {"responses": "data/raw/responses.csv", "assignments": "data/raw/assignments.csv"}
-    (repo / inputs["responses"]).write_text("id,y\n1,1\n2,1\n3,1\n4,0\n")
+    (repo / "release").mkdir()
+    (repo / "release/responses.csv").write_text("id,y\n1,1\n2,1\n3,1\n4,0\n")
     (repo / inputs["assignments"]).write_text("id,arm\n1,A\n2,A\n3,B\n4,B\n")
     artifacts = {k: dict(path=v, role="raw") for k, v in inputs.items()}
     steps = {}
@@ -85,6 +86,15 @@ def exercise(repo, tools, reports):
             outputs=[output],
         )
 
+    artifacts["response-release"] = dict(path="release/responses.csv", role="raw")
+    step(
+        "acquire-responses",
+        "00_download_data/010_acquire_responses.py",
+        ["response-release"],
+        "responses",
+        inputs["responses"],
+        'from pathlib import Path\nPath("data/raw/responses.csv").write_bytes(Path("release/responses.csv").read_bytes())\n',
+    )
     for number, (key, path) in enumerate(inputs.items(), 1):
         output = "data/work/" + key + ".csv"
         step(
@@ -95,6 +105,7 @@ def exercise(repo, tools, reports):
             output,
             f'from pathlib import Path\ntext = Path("{path}").read_text()\nPath("{output}").write_text(text.strip()+"\\n")\n',
         )
+        steps["clean-" + key]["stage"] = "cleaned"
     # The assignment cleaner also checks that every assignment has a recorded response.
     cleaner = repo / steps["clean-assignments"]["script"]
     cleaner.write_text(
@@ -223,6 +234,12 @@ Path("{path}").write_text({template!r}.replace("{{value:.2f}}", format(value,".2
     artifacts["table"] = table_output
     plan["targets"]["paper"].append("table")
     save()
+    cli("validate", "--target", "paper", "--values")
+    paper_cells.pop("table")
+    save()
+    assert "no registered published exhibit" in cli("validate", "--target", "paper", expect=1)
+    paper_cells["table"] = table
+    save()
     final = inventory("04-complete", 0)
     assert final["counts"]["traced_to_raw"] == final["counts"]["exhibits_with_verified_value"] == 2
     assert {r["label"] for r in final["publication"]} == {"tab:difference", "fig:difference"}
@@ -235,7 +252,7 @@ Path("{path}").write_text({template!r}.replace("{{value:.2f}}", format(value,".2
     save()
     for direction, node, expected in [
         ("forward", "assignments", {"table", "figure"}),
-        ("backward", "table-value", set(inputs)),
+        ("backward", "table-value", {"response-release", "assignments"}),
     ]:
         trace = json.loads(
             cli("trace", "PROVENANCE.json", "--id", node, "--direction", direction, program="provenance")
@@ -267,7 +284,7 @@ Path("{path}").write_text({template!r}.replace("{{value:.2f}}", format(value,".2
     renderer.write_text(original)
     table[0]["digits"] = 2
     save()
-    raw = repo / inputs["responses"]
+    raw = repo / "release/responses.csv"
     raw.write_text(raw.read_text().replace("2,1", "2,0"))
     cli("run", "--target", "paper")
     changed = inventory("07-raw-correction", 0)

@@ -55,7 +55,7 @@ def pipeline_nodes(register, overlay, inventory):
         raise ValueError("Expected estimates and exhibits in provenance version 2")
     nodes = {}
     for key, step in flow.steps.items():
-        stage = FOLDERS[Path(step["script"]).parts[1]]
+        stage = step.get("stage", FOLDERS[Path(step["script"]).parts[1]])
         nodes[key] = dict(kind="step", stage=stage, label=step["purpose"], inputs=list(step["inputs"]),
                           invocation=shlex.join(flow.command(key)),
                           code=[dict(path=step["script"], anchor=step["anchor"])])
@@ -86,7 +86,8 @@ def pipeline_nodes(register, overlay, inventory):
 
 def load(register, *, inventory=False):
     manifest = json.loads(register.read_text(), object_pairs_hook=unique)
-    if manifest.get("schema_version") == 2:
+    uses_pipeline = manifest.get("schema_version") == 2
+    if uses_pipeline:
         manifest = pipeline_nodes(register, manifest, inventory)
     schema = json.loads(SCHEMA.read_text())
     error = next(Draft202012Validator(schema).iter_errors(manifest), None)
@@ -102,7 +103,8 @@ def load(register, *, inventory=False):
                 raise ValueError(f"{k}: unknown input {parent}")
             children[parent].append(k)
         root = not parents[k]
-        if root != (n["kind"] == "artifact" and n["stage"] == "raw"):
+        raw_artifact = n["kind"] == "artifact" and n["stage"] == "raw"
+        if (root and not raw_artifact) or (not uses_pipeline and raw_artifact and not root):
             raise ValueError(f"{k}: every lineage must begin at a raw artifact")
         if n["kind"] in ("artifact", "exhibit") and not root:
             if len(parents[k]) != 1 or nodes[parents[k][0]]["kind"] != "step":
