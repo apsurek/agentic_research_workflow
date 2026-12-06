@@ -39,6 +39,10 @@ with TemporaryDirectory() as tmp:
     assert not errors and len(entries) == 1
     assert entries[0]["label"] == "tab:x" and entries[0]["files"] == ["rows.tex"]
     report = dict(scripts={"analysis.py": {"role": "registered"}}, publication=[])
+    (root / "rows.tex").write_text(r"\input{nested}")
+    (root / "nested.tex").write_text("Numeric rows")
+    entries, errors = discover.manuscript(root, "paper.tex", {"wrapper.tex", "rows.tex"})
+    assert not errors and entries[0]["files"] == ["nested.tex"]
     (root / "entry.py").write_text("from archive.reader import ingest")
     (root / "archive").mkdir()
     (root / "archive/reader.py").write_text("def ingest(): pass")

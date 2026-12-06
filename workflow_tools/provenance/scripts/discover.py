@@ -243,7 +243,7 @@ def manuscript(root, source, output_files, visited=None):
     issues, exhibits = [], []
     main = root / source
 
-    def walk(file, ancestors):
+    def walk(file, ancestors, enclosing=None):
         if file in ancestors or not file.is_file():
             issues.append(f"Missing or recursive TeX input: {file}")
             return
@@ -254,7 +254,7 @@ def manuscript(root, source, output_files, visited=None):
             visited.add(portable(file, root))
         text = re.sub(r"(?<!\\)%[^\n]*", "", file.read_text())
         text = mask_definitions(text)
-        current = None
+        current = enclosing
         for match in TEX.finditer(text):
             cmd, arg = match.groups()
             line = text.count("\n", 0, match.start()) + 1
@@ -287,9 +287,7 @@ def manuscript(root, source, output_files, visited=None):
                 rel = portable(path, root)
                 if not path.is_file():
                     issues.append(f"{site}: missing {rel}")
-                if current is not None:
-                    current["files"].append(rel)
-                elif (
+                if (
                     cmd in {"input", "include"}
                     and path.is_file()
                     and any(
@@ -299,7 +297,9 @@ def manuscript(root, source, output_files, visited=None):
                         )
                     )
                 ):
-                    walk(path, ancestors | {file})
+                    walk(path, ancestors | {file}, current)
+                elif current is not None:
+                    current["files"].append(rel)
                 elif (
                     rel in output_files
                     or cmd in {"includegraphics", "includepdf"}
@@ -315,7 +315,7 @@ def manuscript(root, source, output_files, visited=None):
                     exhibits.append(dict(site=site, label="", files=[rel]))
                 else:
                     walk(path, ancestors | {file})
-        if current is not None:
+        if current is not None and current is not enclosing:
             issues.append(f"{current['site']}: unresolved float end")
 
     walk(main.resolve(), set())
