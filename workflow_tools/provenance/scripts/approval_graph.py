@@ -87,10 +87,42 @@ def code_artifact(item):
     )
 
 
-def inferred_arguments(parts, prefix):
+CALLER_EXPRESSION = "caller:expression"
+
+
+def caller_expression(expr):
+    """Recognize inline selection and arithmetic; leave indirect execution unresolved."""
+    allowed = (
+        ast.Name,
+        ast.Constant,
+        ast.Subscript,
+        ast.Slice,
+        ast.Compare,
+        ast.BinOp,
+        ast.BoolOp,
+        ast.UnaryOp,
+        ast.ListComp,
+        ast.Tuple,
+        ast.List,
+        ast.comprehension,
+        ast.expr_context,
+        ast.cmpop,
+        ast.operator,
+        ast.boolop,
+        ast.unaryop,
+    )
+    return isinstance(
+        expr, (ast.Subscript, ast.Compare, ast.BinOp, ast.ListComp, ast.BoolOp, ast.UnaryOp)
+    ) and all(
+        isinstance(node, allowed) and not getattr(node, "is_async", False)
+        for node in ast.walk(expr)
+    )
+
+
+def inferred_arguments(parts, prefix, sites):
     """Only infer literal arguments and direct, unambiguous named producer calls."""
     seen = {}
-    for body in parts.values():
+    for caller, body in parts.items():
         # Follow a preceding single assignment in the same straight-line block.
         block = (
             body[0].body
@@ -110,6 +142,45 @@ def inferred_arguments(parts, prefix):
             for node in ast.walk(stmt):
                 if isinstance(node, ast.Name) and isinstance(node.ctx, (ast.Store, ast.Del)):
                     writes[node.id] = writes.get(node.id, 0) + 1
+        # Source notes identify each call's local data path without creating
+        # approval units for indexing, filtering or comparisons.
+        local_defs = {}
+        for stmt in block:
+            for node in ast.walk(stmt):
+                if (
+                    isinstance(node, ast.Assign)
+                    and len(node.targets) == 1
+                    and isinstance(node.targets[0], ast.Name)
+                ):
+                    local_defs.setdefault(node.targets[0].id, []).append(node)
+        locals_in_scope = set(writes)
+        if caller != "<entry>":
+            locals_in_scope.update(n.arg for n in ast.walk(body[0].args) if isinstance(n, ast.arg))
+
+        def source_notes(expr):
+            notes = {}
+
+            def visit(value):
+                for n in ast.walk(value):
+                    if (
+                        not isinstance(n, ast.Name)
+                        or not isinstance(n.ctx, ast.Load)
+                        or n.id in notes
+                    ):
+                        continue
+                    candidates = local_defs.get(n.id, [])
+                    if (
+                        len(candidates) == 1
+                        and candidates[0].lineno < n.lineno
+                        and writes.get(n.id) == 1
+                    ):
+                        definition = candidates[0].value
+                        notes[n.id] = ast.unparse(definition)
+                        visit(definition)
+
+            visit(expr)
+            return notes
+
         for statement in block:
             nodes = list(ast.walk(statement))
             for call in (
@@ -126,7 +197,25 @@ def inferred_arguments(parts, prefix):
                     *zip(params, call.args),
                     *((kw.arg, kw.value) for kw in call.keywords if kw.arg),
                 ]
+                # An omitted Python default supplies a value at this call as well.
+                supplied = {arg for arg, _ in args}
+                defaults = list(
+                    zip(params[len(params) - len(target.args.defaults) :], target.args.defaults)
+                )
+                defaults += [
+                    (arg.arg, value)
+                    for arg, value in zip(target.args.kwonlyargs, target.args.kw_defaults)
+                    if value is not None
+                ]
+                args.extend((arg, value) for arg, value in defaults if arg not in supplied)
+                if any(isinstance(arg, ast.Starred) for arg in call.args) or any(
+                    kw.arg is None for kw in call.keywords
+                ):
+                    for arg in [*params, *(kw.arg for kw in target.args.kwonlyargs)]:
+                        seen.setdefault((prefix + target.name, arg), set()).add(None)
+                    continue
                 for param, expr in args:
+                    original = expr
                     val = None
                     if isinstance(expr, ast.Name) and writes.get(expr.id) == 1:
                         assignment = assignments.get(expr.id)
@@ -143,12 +232,35 @@ def inferred_arguments(parts, prefix):
                             val = "literal:" + json.dumps(expr.value)
                         except TypeError:
                             pass
+                    elif (
+                        caller_expression(expr)
+                        and caller != target.name
+                        and all(
+                            n.id in locals_in_scope
+                            for n in ast.walk(expr)
+                            if isinstance(n, ast.Name)
+                        )
+                    ):
+                        val = CALLER_EXPRESSION
+                        sites.append(
+                            dict(
+                                caller=prefix + caller,
+                                callee=prefix + target.name,
+                                line=call.lineno,
+                                column=call.col_offset,
+                                parameter=param,
+                                expression=ast.unparse(expr),
+                                argument=ast.unparse(original),
+                                local_sources=source_notes(expr),
+                            )
+                        )
                     seen.setdefault((prefix + target.name, param), set()).add(val)
     return {k: sorted(values) for k, values in seen.items() if None not in values}
 
 
-def scaffold(root, pipeline):
+def scaffold(root, pipeline, sites=None):
     """Propose direct interfaces. A missing object binding remains visibly unresolved."""
+    sites = [] if sites is None else sites
     units = {}
     sources = list(pipeline["steps"].values())
     sources.extend(
@@ -191,7 +303,7 @@ def scaffold(root, pipeline):
                     outputs=list(spec["outputs"]) if entry else [prefix + name + "/return"],
                 )
             # The driver accounts for all authored definitions used in this step.
-            for (fn, arg), values in inferred_arguments(parts, prefix).items():
+            for (fn, arg), values in inferred_arguments(parts, prefix, sites).items():
                 literal_paths = {
                     "literal:" + json.dumps(a["path"]): k
                     for k, a in pipeline["artifacts"].items()
@@ -259,7 +371,8 @@ def evaluate(root, project, mounts, report, limits, *, check_files=True, receipt
     if not pipeline_path.is_file():
         raise ValueError("Register the execution pipeline before reviewing units")
     pipeline = read(pipeline_path)
-    default = scaffold(root, pipeline)
+    sites = []
+    default = scaffold(root, pipeline, sites)
     config = local(root, project.get("approval_units", "APPROVAL_UNITS.json"))
     register = read(config) if config.exists() else default
     issues = []
@@ -398,7 +511,16 @@ def evaluate(root, project, mounts, report, limits, *, check_files=True, receipt
         bindings = [
             x for v in spec["objects"].values() for x in (v if isinstance(v, list) else [v])
         ]
+        for arg, binding in spec["objects"].items():
+            if CALLER_EXPRESSION in (binding if isinstance(binding, list) else [binding]):
+                inferred = default["units"].get(name, {}).get("objects", {}).get(arg)
+                if CALLER_EXPRESSION not in (
+                    inferred if isinstance(inferred, list) else [inferred]
+                ):
+                    issues.append(f"{name}: no complete caller-expression evidence for {arg}")
         for obj in [*spec["inputs"], *bindings]:
+            if obj == CALLER_EXPRESSION and obj in bindings and obj not in spec["inputs"]:
+                continue
             # Literal argument values are bound into the caller's interface.
             if obj.startswith("literal:") and obj in bindings:
                 json.loads(obj[len("literal:") :])
@@ -407,6 +529,22 @@ def evaluate(root, project, mounts, report, limits, *, check_files=True, receipt
                 issues.append(f"{name}: bind input {obj!r} to a dataset or producer output")
             else:
                 graphs[name].add(owners[obj])
+    # A materialized caller depends on its callee in the usual direction. A
+    # caller-built argument must never certify a context-free callee return.
+    contextual = {s["callee"] for s in sites}
+    for name, spec in specs.items():
+        refs = [
+            *spec["inputs"],
+            *(x for b in spec["objects"].values() for x in (b if isinstance(b, list) else [b])),
+        ]
+        for ref in refs:
+            producer = owners.get(ref)
+            if producer in contextual:
+                callers = {s["caller"] for s in sites if s["callee"] == producer}
+                if name not in callers:
+                    # The register names a generic return, so require all possible
+                    # producing contexts. An ambiguous cycle will fail closed.
+                    graphs[name].update(callers)
     for out, item in artifacts.items():
         if out not in owners:
             issues.append(f"{out}: no registered producer")
@@ -483,11 +621,38 @@ def evaluate(root, project, mounts, report, limits, *, check_files=True, receipt
         for out, state in output.items():
             state["requires_replay"] = sorted(stale[state["producer"]])
             state["trusted"] = state["dependencies_approved"] and not state["requires_replay"]
+    for site in sites:
+        # Caller closure already includes the reusable function and its imports.
+        name = site["caller"]
+        site["pending_units"] = sorted(blockers[name])
+        site["problems"] = sorted(problems[name])
+        site["dependencies_approved"] = not (blockers[name] or problems[name])
+    report["caller_expressions"] = sites
+    for state in output.values():
+        if state["producer"] in contextual:
+            callers = {s["caller"] for s in sites if s["callee"] == state["producer"]}
+            state["pending_units"] = sorted(
+                set(state["pending_units"]).union(*(blockers[n] for n in callers))
+            )
+            state["problems"] = sorted(
+                set(state["problems"]).union(*(problems[n] for n in callers))
+            )
+            state["dependencies_approved"] = not (state["pending_units"] or state["problems"])
+            if check_files:
+                state["requires_replay"] = sorted(
+                    set(state["requires_replay"]).union(*(stale[n] for n in callers))
+                )
+                state["trusted"] = state["dependencies_approved"] and not state["requires_replay"]
     for name, record in units.items():
         path = name.partition("::")[0]
         if name.endswith("::<entry>"):
-            record["evidence"].extend(sorted(site for site in limits if site.startswith(path + ":")
-                                            and "dynamic input expression" in site))
+            record["evidence"].extend(
+                sorted(
+                    site
+                    for site in limits
+                    if site.startswith(path + ":") and "dynamic input expression" in site
+                )
+            )
         if "::" in name:
             record["evidence"].append(
                 "Argument bindings: " + json.dumps(specs[name]["objects"], sort_keys=True)

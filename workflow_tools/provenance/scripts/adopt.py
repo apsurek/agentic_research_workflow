@@ -458,6 +458,11 @@ def save(report, folder):
             lines.append(
                 "  Reopened because these changed: " + ", ".join(item["changed_components"])
             )
+    if report.get("caller_expressions"):
+        lines.extend(["", "## Arguments constructed by the caller", ""])
+        for site in report["caller_expressions"]:
+            lines.append(f"- `{site['caller']}` (line {site['line']}) → `{site['callee']}` "
+                         f"argument `{site['parameter']}` = `{site['expression']}`")
     lines.extend(["", "## Output dependencies", ""])
     for out, state in report.get("approval_outputs", {}).items():
         lines.append(
