@@ -437,6 +437,9 @@ def save(report, folder):
         lines.append(
             f"- {state} — {item['finding']} ({len(item['evidence'])} evidence entries) — `{item['id']}`"
         )
+        lines.append(f"  Evidence scope: {item['fingerprint_mode']}.")
+        if item["changed_components"]:
+            lines.append("  Reopened because these changed: " + ", ".join(item["changed_components"]))
     (folder / "FLOW_COVERAGE.md").write_text("\n".join(lines) + "\n")
 
 

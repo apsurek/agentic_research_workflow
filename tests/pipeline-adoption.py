@@ -40,6 +40,7 @@ def exercise(repo, tools, reports):
             if selected(item):
                 doc["approvals"][item["id"]] = {
                     "reviewer": "synthetic reviewer",
+                    "components": item["components"],
                     "reason": "fixture expectation",
                     "time": "2000-01-01T00:00:00Z",
                     "finding": item["finding"],
@@ -378,16 +379,48 @@ Path("{path}").write_text({template!r}.replace("{{value:.2f}}", format(value,".2
     approved = inventory("10-reviewed", 0)
     assert approved["acceptance"]["approved"] and not approved["acceptance"]["pending"]
     cli("validate", "--target", "paper")
-    helper.write_text(helper.read_text() + "# changed implementation\n")
+    def current_units():
+        folder = reports / "unit-fingerprints"
+        proc = subprocess.run([PY, tools / "pipeline/scripts/pipeline.py", "inventory", "--out", folder],
+                              cwd=repo, capture_output=True)
+        assert proc.returncode in {0, 1}, proc.stderr
+        return {i["subject"]: i for i in json.loads((folder / "FLOW_COVERAGE.json").read_text())["manual_review"]}
+
+    # The preceding fixture deliberately installs a dynamic macro. Audit the
+    # literal case separately, after removing that source of ambiguity.
+    tex.write_text(tex.read_text().replace(r"\newcommand{\extra}{\input{sections/results}}", ""))
+    fixture_decisions({"manual_review": list(current_units().values())}, lambda i: True)
+    before = current_units()
+    function = "code/shared/reader.py::ingest"
+    label = "paper / tab:difference"
+    helper.write_text("def independent(): return 1\n\n" + helper.read_text())
+    section = repo / "sections/results.tex"
+    section.write_text("Unrelated introduction prose.\n" + section.read_text())
+    after = current_units()
+    assert after[function]["approval"] and after[function]["id"] == before[function]["id"]
+    # Shared helper edits conservatively reopen exhibits whose upstream code is opaque.
+    fixture_decisions({"manual_review": list(after.values())}, lambda i: True)
+    section.write_text("More unrelated prose.\n" + section.read_text())
+    assert current_units()[label]["approval"]
+    section.write_text(section.read_text().replace("Difference in mean outcomes", "Difference in dollars"))
+    assert "exhibit content" in current_units()[label]["changed_components"]
+    helper.write_text(helper.read_text().replace("open(name)", 'open(name + ".csv")'))
     stale = inventory("11-stale", 1)
-    assert any(
-        any("dynamic input expression" in site for site in i["evidence"]) and not i["approval"] for i in stale["manual_review"]
-    )
+    assert "definition ingest" in next(i for i in stale["manual_review"] if i["subject"] == function)["changed_components"]
     fixture_decisions(stale, lambda i: True)
     exhibit.write_text(exhibit.read_text().replace("0.00", "9.99"))
     mismatch = inventory("12-mismatch", 1)
     fixture_decisions(mismatch, lambda i: True)
     assert inventory("13-mismatch-reviewed", 1)["acceptance"]["failures"]
+    # Removing an approved function must leave an explicit retirement question.
+    ledger = repo / "FLOW_APPROVALS.json"
+    history = json.loads(ledger.read_text())
+    selected = next(i for i in stale["manual_review"] if i["subject"] == function)
+    history["approvals"][selected["id"]].update(kind="function", subject=function)
+    write_json(ledger, history)
+    helper.write_text("def replacement(name): return 1\n")
+    retired = current_units()[function]
+    assert retired["kind"] == "removed" and not retired["approval"]
     print(
         "PASS: independent discovery, separate repairs, prepared boundary, both trace directions, "
         "format-only run, raw correction, rollback, cycle, duplicate producer, unregistered script, "

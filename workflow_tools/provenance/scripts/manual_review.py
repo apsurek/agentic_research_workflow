@@ -1,5 +1,6 @@
 """Human decisions on individually identified limits of a flow-coverage review."""
 
+import unit_evidence
 import ast
 from collections import defaultdict
 from functools import lru_cache
@@ -241,7 +242,7 @@ def review_units(root, report, limits):
             unit = ("scope", "project discovery")
         elif message.split(": ", 1)[0] in exhibits:
             row = exhibits[message.split(": ", 1)[0]]
-            unit = ("exhibit", row["document"] + " / " + (row["label"] or row["site"]))
+            unit = ("exhibit", unit_evidence.exhibit_subject(row, report["publication"]))
         elif "prepared-input boundary" in reason:
             unit = ("dataset", path)
         elif scripts.get(path, {}).get("role") == "test":
@@ -334,7 +335,7 @@ def gate(root, report, project, mounts, files, limits, nodes):
             }
             if kind == "exhibit":
                 for row in report["publication"]:
-                    if row["document"] + " / " + (row["label"] or row["site"]) == subject:
+                    if unit_evidence.exhibit_subject(row, report["publication"]) == subject:
                         seeds.update(row["ids"])
                         relevant.update(row["files"])
                         relevant.add(row["site"].rsplit(":", 1)[0])
@@ -350,7 +351,15 @@ def gate(root, report, project, mounts, files, limits, nodes):
                 relevant.update(ref["path"] for ref in node.get("code", []))
                 if "path" in node:
                     relevant.add((node["mount"] + ":" if "mount" in node else "") + node["path"])
-            if kind in {"function", "script", "diagnostic", "archive", "document", "exhibit"}:
+            parts = (
+                unit_evidence.python_function((root / path).read_text(), subject.split("::")[1])
+                if kind == "function"
+                else None
+            )
+            if (
+                kind in {"function", "script", "diagnostic", "archive", "document", "exhibit"}
+                and parts is None
+            ):
                 # Local helpers can be invoked indirectly from opaque scripts.
                 relevant.update(
                     f for f, entry in report["scripts"].items() if entry["role"] == "shared"
@@ -363,7 +372,61 @@ def gate(root, report, project, mounts, files, limits, nodes):
                 report["scripts"].get(path),
                 project.get("flow_inventory", {}).get("working_directories", {}).get(path),
             ]
-        token = key(["substantive-flow-review-v2", kind, subject, sites, bound])
+        mode = "scope" if kind == "scope" else "conservative file evidence"
+        reasons = sites
+        components = (
+            {"scope": key(scope)}
+            if kind == "scope"
+            else {
+                "registered dependencies": key(ancestors),
+                "configuration": key(bound[2:]),
+                **{"file " + f: digest for f, digest in bound[1]},
+            }
+        )
+        if kind == "function":
+            code_file = subject.split("::")[0]
+            if parts is not None:
+                mode = "Python function and referenced definitions"
+                components.pop("file " + code_file, None)
+                components.update({"definition " + k: key(v) for k, v in parts.items()})
+                reasons = sorted(re.sub(r"^.*?:\d+: ", "", site) for site in sites)
+        elif kind == "exhibit":
+            row = next(
+                r
+                for r in report["publication"]
+                if unit_evidence.exhibit_subject(r, report["publication"]) == subject
+            )
+            main = report["document_targets"][row["document"]]["source"]
+            main_text = (root / main).read_text()
+            main_context = unit_evidence.tex_context(main_text)
+            source = row["site"].rsplit(":", 1)[0]
+            source_context = unit_evidence.tex_context((root / source).read_text())
+            fragment = unit_evidence.tex_fragment(root, row) if main_context is not None else None
+            components["document context"] = (
+                key([main_context, source_context]) if fragment is not None else evidence.get(main)
+            )
+            if fragment is not None:
+                source = row["site"].rsplit(":", 1)[0]
+                mode = "literal exhibit and registered lineage"
+                if source not in row["files"]:
+                    components.pop("file " + source, None)
+                components["exhibit content"] = key(fragment)
+                components["included assets"] = key(row["files"])
+                reasons = [site.split(": ", 1)[-1] for site in sites]
+        elif kind == "dataset":
+            mode = "dataset and registered source"
+        if kind in {"function", "exhibit"} and mode != "conservative file evidence":
+            # Pipeline invocations contain absolute checkout paths. A clone at a
+            # different location executes the same registered relative command.
+            portable = {k: dict(v) for k, v in ancestors.items()}
+            for node in portable.values():
+                if "invocation" in node:
+                    node["invocation"] = node["invocation"].replace(str(root) + "/", "./")
+            components["registered dependencies"] = key(portable)
+        components["review question and evidence"] = key([mode, reasons])
+        token = key(["flow-unit-v3", kind, subject, components])
+        if kind not in {"function", "exhibit"} or (kind == "function" and parts is None):
+            token = key(["substantive-flow-review-v2", kind, subject, sites, bound])
         finding = (
             {
                 "scope": "Confirm discovery scope and the listed external candidates",
@@ -380,14 +443,58 @@ def gate(root, report, project, mounts, files, limits, nodes):
             + subject
         )
         record = approvals.get(token)
+        previous = max(
+            (r for r in approvals.values() if r["finding"] == finding and "components" in r),
+            key=lambda r: r["time"],
+            default=None,
+        )
+        changed = (
+            sorted(
+                k
+                for k in components.keys() | previous["components"].keys()
+                if components.get(k) != previous["components"].get(k)
+            )
+            if previous and not record
+            else []
+        )
         review.append(
             dict(
+                fingerprint_mode=mode,
+                components=components,
+                changed_components=changed,
                 id=token,
                 kind=kind,
                 subject=subject,
                 finding=finding,
                 evidence=sites,
                 approval=record if record and record["finding"] == finding else None,
+            )
+        )
+    # Preserve the review history when a previously approved question vanishes.
+    # Bind the disposition to the last actual approval, so it cannot grant a
+    # future approval if the unit is reintroduced with different evidence.
+    live = {(item["kind"], item["subject"]) for item in review}
+    missing = {}
+    for old_token, record in approvals.items():
+        identity = (record.get("kind"), record.get("subject"))
+        if not all(identity) or identity[0] == "removed" or identity in live:
+            continue
+        if identity not in missing or record["time"] > missing[identity][1]["time"]:
+            missing[identity] = (old_token, record)
+    for (old_kind, subject), (old_token, old_record) in sorted(missing.items()):
+        token = key(["removed-review-unit", old_kind, subject, old_token])
+        finding = f"Confirm retirement or replacement of {old_kind} — {subject}"
+        review.append(
+            dict(
+                id=token,
+                kind="removed",
+                subject=subject,
+                finding=finding,
+                fingerprint_mode="previously approved unit disappeared",
+                evidence=[old_record["finding"]],
+                components={"previous approval": old_token},
+                changed_components=["unit absent from current inventory"],
+                approval=approvals.get(token),
             )
         )
     report["manual_review"] = review
@@ -408,6 +515,9 @@ def approve(root, report, token, reviewer):
     if not sys.stdin.isatty():
         raise ValueError("User approval requires an interactive terminal")
     print(item["finding"])
+    print("Evidence scope:", item["fingerprint_mode"])
+    if item["changed_components"]:
+        print("Changed:", ", ".join(item["changed_components"]))
     print(f"{len(item['evidence'])} evidence entries. Review the full list in FLOW_COVERAGE.json.")
     for site in item["evidence"][:12]:
         print("  ", site)
@@ -423,6 +533,9 @@ def approve(root, report, token, reviewer):
         records = decisions(root)
         records[token] = dict(
             finding=item["finding"],
+            kind=item["kind"],
+            subject=item["subject"],
+            components=item["components"],
             reviewer=reviewer,
             reason=reason,
             time=datetime.datetime.now(datetime.timezone.utc).isoformat(),
