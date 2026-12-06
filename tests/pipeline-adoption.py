@@ -58,8 +58,7 @@ def exercise(repo, tools, reports):
             draft = json.loads((folder / "FLOW_COVERAGE.json").read_text())
             fixture_decisions(
                 draft,
-                lambda i: i["finding"].startswith("Confirm the configured")
-                or "confirm all intended values" in i["finding"],
+                lambda i: i["kind"] in {"scope", "exhibit"},
             )
         cli("inventory", "--strict", "--values", "--out", folder, expect=expected)
         return json.loads((folder / "FLOW_COVERAGE.json").read_text())
@@ -367,7 +366,7 @@ Path("{path}").write_text({template!r}.replace("{{value:.2f}}", format(value,".2
     report = inventory("08-unresolved", 1)
     items = report["manual_review"]
     for term in ("unverified call ingest", "dynamic input expression", "unsupported TeX command"):
-        assert any(term in i["finding"] for i in items), term
+        assert any(any(term in site for site in i["evidence"]) for i in items), term
     for action in ("verify", "validate"):
         assert "blocked" in cli(action, "--target", "paper", expect=1)
     pending = [i for i in items if not i["approval"]]
@@ -382,7 +381,7 @@ Path("{path}").write_text({template!r}.replace("{{value:.2f}}", format(value,".2
     helper.write_text(helper.read_text() + "# changed implementation\n")
     stale = inventory("11-stale", 1)
     assert any(
-        "dynamic input expression" in i["finding"] and not i["approval"] for i in stale["manual_review"]
+        any("dynamic input expression" in site for site in i["evidence"]) and not i["approval"] for i in stale["manual_review"]
     )
     fixture_decisions(stale, lambda i: True)
     exhibit.write_text(exhibit.read_text().replace("0.00", "9.99"))

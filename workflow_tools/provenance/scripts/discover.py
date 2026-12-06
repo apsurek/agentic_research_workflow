@@ -64,6 +64,48 @@ def literal(expr):
     return None
 
 
+def literal_paths(tree):
+    """Resolve simple, unique literal bindings inside their lexical block."""
+    resolved = {}
+    blocks = [
+        tree,
+        *(n for n in ast.walk(tree) if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))),
+    ]
+    for block in blocks:
+        bindings = {}
+        writes = {}
+        for node in ast.walk(block):
+            if isinstance(node, ast.Name) and isinstance(node.ctx, (ast.Store, ast.Del)):
+                writes[node.id] = writes.get(node.id, 0) + 1
+
+        def value(expr):
+            if isinstance(expr, ast.Name):
+                return bindings.get(expr.id)
+            if isinstance(expr, ast.BinOp) and isinstance(expr.op, ast.Div):
+                left, right = value(expr.left), value(expr.right)
+                if left is not None and right is not None:
+                    return str(Path(left) / right)
+            return literal(expr)
+
+        for stmt in block.body:
+            if isinstance(stmt, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+                continue
+            for node in ast.walk(stmt):
+                if isinstance(node, ast.expr):
+                    known = value(node)
+                    if known is not None:
+                        resolved[id(node)] = known
+            if (
+                isinstance(stmt, ast.Assign)
+                and len(stmt.targets) == 1
+                and isinstance(stmt.targets[0], ast.Name)
+            ):
+                name = stmt.targets[0].id
+                if writes[name] == 1:
+                    bindings[name] = value(stmt.value)
+    return resolved
+
+
 def reads(text, suffix):
     if suffix == ".ipynb":
         for cell in json.loads(text)["cells"]:
@@ -76,6 +118,7 @@ def reads(text, suffix):
         except SyntaxError:
             yield 1, None
             return
+        paths = literal_paths(tree)
         for call in ast.walk(tree):
             if not isinstance(call, ast.Call):
                 continue
@@ -96,10 +139,9 @@ def reads(text, suffix):
                 )
             )
             if name == "open":
-                method = (
-                    isinstance(fn, ast.Attribute)
-                    and isinstance(fn.value, ast.Call)
-                    and literal(fn.value) is not None
+                method = isinstance(fn, ast.Attribute) and not (
+                    isinstance(fn.value, ast.Name)
+                    and fn.value.id in {"io", "builtins", "gzip", "bz2", "lzma"}
                 )
                 pos = 0 if method else 1
                 mode = (
@@ -107,13 +149,13 @@ def reads(text, suffix):
                     if len(call.args) > pos
                     else next((k.value for k in call.keywords if k.arg == "mode"), None)
                 )
-                if mode and literal(mode) and any(c in literal(mode) for c in "wax"):
+                if mode and literal(mode) in {"w", "wb", "wt", "a", "ab", "at", "x", "xb", "xt"}:
                     continue
                 if method:
                     arg = fn.value
             if name in {"read_text", "read_bytes"} and isinstance(fn, ast.Attribute):
                 arg = fn.value
-            yield call.lineno, literal(arg)
+            yield call.lineno, paths.get(id(arg), literal(arg))
     else:
         pattern = (
             r"^\s*(?:use|import\s+(?:delimited|excel)|merge\s+.*?\busing)\s+(.+)"
@@ -126,7 +168,51 @@ def reads(text, suffix):
             for match in re.finditer(pattern, s, re.I):
                 token = re.match(r"""["']([^"']+)["']""", match[1])
                 value = token[1] if token and not re.search(r"[`$]", token[1]) else None
+                if value is None and suffix in {".r", ".rmd", ".qmd"}:
+                    joined = re.match(
+                        r"""file\.path\(\s*((?:["'][^"'\\]*["']\s*,\s*)*["'][^"'\\]*["'])\s*\)\s*[,)]""",
+                        match[1],
+                    )
+                    if joined:
+                        pieces = re.findall(r"""["']([^"'\\]*)["']""", joined[1])
+                        value = str(Path(*pieces))
                 yield line, value
+
+
+def referenced_scripts(root, scripts, seeds):
+    """Follow literal local script references and Python imports from active entry points."""
+    from collections import defaultdict
+
+    names = defaultdict(set)
+    for path in scripts:
+        names[Path(path).stem].add(path)
+    visited = set()
+    pending = list(seeds)
+    while pending:
+        path = pending.pop()
+        if path in visited or path not in scripts:
+            continue
+        visited.add(path)
+        file = root / path
+        text = file.read_text()
+        refs = set()
+        if file.suffix.lower() == ".py":
+            try:
+                tree = ast.parse(text)
+            except SyntaxError:
+                continue
+            for node in ast.walk(tree):
+                if isinstance(node, ast.Import):
+                    refs.update(alias.name.split(".")[-1] for alias in node.names)
+                elif isinstance(node, ast.ImportFrom):
+                    refs.add((node.module or "").split(".")[-1])
+                    refs.update(alias.name for alias in node.names)
+        # Conservative for R source(), Stata do, notebook launchers and shell calls.
+        for name in re.findall(r"""["']([^"'\n]+\.(?:py|[rR]|do|sh|ipynb))["']""", text):
+            refs.add(Path(name).stem)
+        for name in refs:
+            pending.extend(names[name] - visited)
+    return visited
 
 
 def mask_definitions(text):
@@ -187,7 +273,9 @@ def manuscript(root, source, output_files, visited=None):
                     issues.append(f"{site}: resolve {cmd} {{{arg}}}")
                     continue
                 path = (main.parent / arg).resolve()
-                suffixes = [".tex"] if cmd in {"input", "include"} else [".pdf", ".png", ".jpg", ".svg"]
+                suffixes = (
+                    [".tex"] if cmd in {"input", "include"} else [".pdf", ".png", ".jpg", ".svg"]
+                )
                 if not path.suffix:
                     path = next(
                         (path.with_suffix(s) for s in suffixes if path.with_suffix(s).is_file()),
@@ -201,6 +289,17 @@ def manuscript(root, source, output_files, visited=None):
                     issues.append(f"{site}: missing {rel}")
                 if current is not None:
                     current["files"].append(rel)
+                elif (
+                    cmd in {"input", "include"}
+                    and path.is_file()
+                    and any(
+                        m[1] in {"input", "include", "includegraphics", "includepdf"}
+                        for m in TEX.finditer(
+                            mask_definitions(re.sub(r"(?<!\\)%[^\n]*", "", path.read_text()))
+                        )
+                    )
+                ):
+                    walk(path, ancestors | {file})
                 elif (
                     rel in output_files
                     or cmd in {"includegraphics", "includepdf"}

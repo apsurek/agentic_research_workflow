@@ -37,7 +37,8 @@ def inventory(root, project, mounts):
             for f in folder.rglob("*"):
                 if (
                     f.is_file()
-                    and f.name not in {manual_review.LEDGER, "FLOW_COVERAGE.md", "FLOW_COVERAGE.json"}
+                    and f.name
+                    not in {manual_review.LEDGER, "FLOW_COVERAGE.md", "FLOW_COVERAGE.json"}
                     and f.resolve().is_relative_to(base)
                     and not any(
                         part.startswith(".") or part == "__pycache__"
@@ -51,8 +52,11 @@ def inventory(root, project, mounts):
         if key not in cfg:
             issues.append(f"Configure {key} in PROJECT.json flow_inventory")
         target.update(scan(cfg.get(key, [])))
+    physical_inputs = inputs.copy()
     for script in sorted(scan(cfg.get("code_roots", ["code"]))):
         suffix = Path(script).suffix.lower()
+        if suffix in {".md", ".txt"} and Path(script).stem.upper() == "README":
+            continue
         if suffix not in discover.CODE:
             limits.add(f"{script}: unsupported file in code roots")
             evidence_files.add(script)
@@ -101,13 +105,25 @@ def inventory(root, project, mounts):
         if f.is_file():
             for line, reason in manual_review.tex_limits(f.read_text()):
                 limits.add(f"{name}:{line}: {reason}")
-    return inputs, outputs, scripts, documents, issues, limits, evidence_files | visited
+    return (
+        inputs,
+        outputs,
+        scripts,
+        documents,
+        issues,
+        limits,
+        evidence_files | visited,
+        physical_inputs,
+        visited,
+    )
 
 
 def reconcile(root, mounts, verify):
     project = json.loads((root / "PROJECT.json").read_text(), object_pairs_hook=prov.unique)
     cfg = project.get("flow_inventory", {})
-    inputs, outputs, scripts, docs, issues, limits, evidence_files = inventory(root, project, mounts)
+    inputs, outputs, scripts, docs, issues, limits, evidence_files, physical_inputs, visited = (
+        inventory(root, project, mounts)
+    )
     nodes, parents, children, cells = {}, {}, {}, {}
     register = root / "PROVENANCE.json"
     roles = dict(cfg.get("source_roles", {}))
@@ -125,7 +141,11 @@ def reconcile(root, mounts, verify):
             if overlay.get("schema_version") == 2:
                 pipeline = json.loads(execution.read_text(), object_pairs_hook=prov.unique)
                 roles.update(
-                    {k: v["role"] for k, v in pipeline["artifacts"].items() if v["role"] != "generated"}
+                    {
+                        k: v["role"]
+                        for k, v in pipeline["artifacts"].items()
+                        if v["role"] != "generated"
+                    }
                 )
         except (ValueError, KeyError, OSError, ValidationError) as exc:
             issues.append(f"Repair invalid register: {exc}")
@@ -136,6 +156,24 @@ def reconcile(root, mounts, verify):
             bypath[(name + ":" if name else "") + n["path"]].add(k)
         for ref in n.get("code", []):
             bycode[ref["path"]].add(k)
+    classes = cfg.get("script_roles", {})
+    reference_inputs = {}
+    active_paths = {f for f in scripts if bycode[f] or classes.get(f) not in {"legacy", "test"}}
+    active_paths.update(p for p in bypath if p in scripts)
+    active_paths = discover.referenced_scripts(root, scripts, active_paths)
+    for file, refs in scripts.items():
+        if file in active_paths or classes.get(file) not in {"legacy", "test"}:
+            continue
+        # An explicitly classified diagnostic or historical entry point is outside
+        # the execution graph. Keep its reads in the scope decision for that file.
+        for line, path in refs:
+            limits.add(
+                f"{file}:{line}: confirm {classes[file]} read outside active flow: {path or 'computed input'}"
+            )
+        reference_inputs[file] = sorted({path for _, path in refs if path})
+        scripts[file] = []
+    active_reads = {path for refs in scripts.values() for _, path in refs}
+    inputs &= physical_inputs | active_reads
     step_gaps = defaultdict(set)
     gaps = set()
     input_rows = []
@@ -205,7 +243,9 @@ def reconcile(root, mounts, verify):
     classes = cfg.get("script_roles", {})
     for file, refs in scripts.items():
         if not bycode[file] and classes.get(file) not in {"legacy", "shared", "test"}:
-            issues.append(f"{file}: unregistered script; classify as legacy, helper, test, or adopt")
+            issues.append(
+                f"{file}: unregistered script; classify as legacy, helper, test, or adopt"
+            )
         for line, path in refs:
             if path is None:
                 problem = f"{file}:{line}: review dynamic input expression"
@@ -213,7 +253,9 @@ def reconcile(root, mounts, verify):
 
     for r in input_rows:
         if "prepared" in r["roles"]:
-            limits.add(f"{r['path']}: accept prepared-input boundary; upstream construction unverified")
+            limits.add(
+                f"{r['path']}: accept prepared-input boundary; upstream construction unverified"
+            )
 
     def output_row(doc, record):
         paths = record["files"]
@@ -251,7 +293,9 @@ def reconcile(root, mounts, verify):
                 f"{doc} {record['site']}: confirm all intended values and graphical elements are covered for {record['label'] or paths}"
             )
         if ids and not mapped:
-            limits.add(f"{doc} {record['site']}: no numerical mappings for {record['label'] or paths}")
+            limits.add(
+                f"{doc} {record['site']}: no numerical mappings for {record['label'] or paths}"
+            )
         failures = []
         if verify:
             for cid, (exhibit, cell) in mapped.items():
@@ -274,7 +318,9 @@ def reconcile(root, mounts, verify):
             roots=roots,
             prepared_boundaries=boundaries,
             trace=(
-                "incomplete" if problems or not roots else "prepared boundary" if boundaries else "raw"
+                "incomplete"
+                if problems or not roots
+                else "prepared boundary" if boundaries else "raw"
             ),
             mapped_cells=sorted(mapped),
             matched_cells=matched,
@@ -285,11 +331,16 @@ def reconcile(root, mounts, verify):
     publication = [output_row(doc, r) for doc, records in docs.items() for r in records]
     published = {f for row in publication for f in row["files"]}
     other = []
-    for name in sorted(outputs - published):
+    for name in sorted(outputs - published - visited):
+        if Path(name).suffix.lower() == ".md" and Path(name).stem.upper() in {"README", "SOURCES"}:
+            limits.add(f"{name}: confirm documentation in output inventory")
+            continue
         ids = bypath[name]
         downstream = prov.reach(children, ids)
         linked = sorted(k for k in downstream if nodes[k]["kind"] == "exhibit")
-        next_action = "" if ids and linked else "Identify producer and consumer, or classify as unused"
+        next_action = (
+            "" if ids and linked else "Identify producer and consumer, or classify as unused"
+        )
         if next_action:
             gaps.add(f"{name}: {next_action}")
         other.append(
@@ -317,7 +368,9 @@ def reconcile(root, mounts, verify):
         other_outputs=other,
         scripts={
             f: dict(
-                steps=sorted(bycode[f]), role="registered" if bycode[f] else classes.get(f, "unresolved")
+                steps=sorted(bycode[f]),
+                role="registered" if bycode[f] else classes.get(f, "unresolved"),
+                reference_inputs=reference_inputs.get(f, []),
             )
             for f in scripts
         },
@@ -326,7 +379,7 @@ def reconcile(root, mounts, verify):
     )
 
     evidence_files.update(cfg.get("review_files", []))
-    manual_review.gate(root, report, project, mounts, evidence_files, limits)
+    manual_review.gate(root, report, project, mounts, evidence_files, limits, nodes)
     return report
 
 
@@ -381,7 +434,9 @@ def save(report, folder):
             if decision
             else "User approval required"
         )
-        lines.append(f"- {state} — {item['finding']} — `{item['id']}`")
+        lines.append(
+            f"- {state} — {item['finding']} ({len(item['evidence'])} evidence entries) — `{item['id']}`"
+        )
     (folder / "FLOW_COVERAGE.md").write_text("\n".join(lines) + "\n")
 
 
