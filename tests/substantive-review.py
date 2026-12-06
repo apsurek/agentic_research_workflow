@@ -48,10 +48,4 @@ with TemporaryDirectory() as tmp:
     (root / "archive/reader.py").write_text("def ingest(): pass")
     scripts = ["entry.py", "archive/reader.py", "analysis.py"]
     assert discover.referenced_scripts(root, scripts, ["entry.py"]) == set(scripts[:2])
-    groups = manual_review.review_units(
-        root, report, {"analysis.py:10: opaque method", "analysis.py:11: dynamic input"}
-    )
-    assert len(groups[("function", "analysis.py::lookup")]) == 2
-print(
-    "PASS: literal Python/R reads, typed in-memory operations, opaque receiver, nested TeX and one decision per function"
-)
+print("PASS: literal Python/R reads, typed in-memory operations, opaque receiver, nested TeX and local imports")

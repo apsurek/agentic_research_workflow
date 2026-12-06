@@ -212,6 +212,14 @@ def replace_outputs(paths):
 
 
 def execute(flow, selected, mounts, run_dir):
+    signatures = {}
+    project = read(flow.root / "PROJECT.json")
+    if inside(flow.root, project.get("approval_units", "APPROVAL_UNITS.json")).is_file():
+        sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "provenance/scripts"))
+        import approval_graph
+        evidence = dict(discovery_review=[], worklist=[])
+        approval_graph.evaluate(flow.root, project, mounts, evidence, set(), check_files=False)
+        signatures = evidence["execution_signatures"]
     run_dir.mkdir(exist_ok=True, parents=True)
     with (run_dir / "lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
@@ -221,6 +229,7 @@ def execute(flow, selected, mounts, run_dir):
             cwd = inside(flow.root, step.get("cwd", "."))
             entry = dict(
                 step=key,
+                approval_graph=signatures.get(key),
                 command=cmd,
                 cwd=str(cwd),
                 started=datetime.now(timezone.utc).isoformat(),
@@ -284,12 +293,16 @@ def main():
     if args.action in {"validate", "verify"}:
         import adopt
 
-        report = adopt.reconcile(f.root, mounts, True)
-        if report["acceptance"]["status"] == "blocked":
+        report = adopt.reconcile(f.root, mounts, True, receipt_dir=args.receipts)
+        wanted = f.targets[args.target] if args.target else f.steps[args.step]["outputs"] if args.step else []
+        blocked = report["acceptance"]["status"] == "blocked"
+        if wanted and "approval_outputs" in report:
+            blocked = bool(report["discovery_review"]) or any(
+                not report["approval_outputs"].get(k, {}).get("trusted") for k in wanted)
+        if blocked:
             location = args.out or f.root / "audit"
             adopt.save(report, location)
             raise ValueError(f"Flow acceptance blocked; see {location/'FLOW_COVERAGE.md'}")
-    if args.action == "validate":
         if args.target:
             for artifact in f.targets[args.target]:
                 producer = f.steps[f.owner[artifact]]
@@ -298,12 +311,13 @@ def main():
                 matches = [r for r in report["publication"] if artifact in r["ids"]]
                 if not matches:
                     raise ValueError(
-                        f"{artifact}: no registered published exhibit for target {args.target}"
+                        f"{artifact}: target blocked; no registered published exhibit for {args.target}"
                     )
                 for row in matches:
                     if row["gaps"] or row["value_errors"]:
                         raise ValueError(f"{artifact}: " + ", ".join(row["gaps"] + row["value_errors"]))
-        print(f"{report['acceptance']['status']}: {len(f.steps)} steps, {len(f.art)} artifacts")
+    if args.action == "validate":
+        print("Approved dependencies and verified outputs" if wanted else report["acceptance"]["status"])
         return 0
     if not (args.step or args.target):
         p.error("select --target or --step")

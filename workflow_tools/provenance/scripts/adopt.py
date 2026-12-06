@@ -118,7 +118,7 @@ def inventory(root, project, mounts):
     )
 
 
-def reconcile(root, mounts, verify):
+def reconcile(root, mounts, verify, receipt_dir=None):
     project = json.loads((root / "PROJECT.json").read_text(), object_pairs_hook=prov.unique)
     cfg = project.get("flow_inventory", {})
     inputs, outputs, scripts, docs, issues, limits, evidence_files, physical_inputs, visited = (
@@ -379,7 +379,20 @@ def reconcile(root, mounts, verify):
     )
 
     evidence_files.update(cfg.get("review_files", []))
-    manual_review.gate(root, report, project, mounts, evidence_files, limits, nodes)
+    import approval_graph
+
+    try:
+        report["proposed_approval_units"] = approval_graph.evaluate(
+            root, project, mounts, report, limits, receipt_dir=receipt_dir
+        )
+    except (ValueError, KeyError, SyntaxError, OSError, TypeError) as exc:
+        report["manual_review"] = []
+        report["acceptance"] = dict(
+            status="blocked",
+            pending=0,
+            approved=0,
+            failures=sorted(set(report["worklist"] + report["discovery_review"] + [str(exc)])),
+        )
     return report
 
 
@@ -427,6 +440,9 @@ def save(report, folder):
         lines.extend(["", "## " + label, ""])
         lines.extend(["- " + s for s in report[key]] or ["- None"])
     lines.extend(["", "## Acceptance", "", report["acceptance"]["status"], ""])
+    for failure in report["acceptance"]["failures"]:
+        lines.append("- " + failure)
+    lines.extend(["", "## Unit approvals", ""])
     for item in report["manual_review"]:
         decision = item["approval"]
         state = (
@@ -439,7 +455,27 @@ def save(report, folder):
         )
         lines.append(f"  Evidence scope: {item['fingerprint_mode']}.")
         if item["changed_components"]:
-            lines.append("  Reopened because these changed: " + ", ".join(item["changed_components"]))
+            lines.append(
+                "  Reopened because these changed: " + ", ".join(item["changed_components"])
+            )
+    lines.extend(["", "## Output dependencies", ""])
+    for out, state in report.get("approval_outputs", {}).items():
+        lines.append(
+            f"- {out} — {state['producer']} — "
+            + (
+                "trusted"
+                if state["trusted"]
+                else (
+                    "rerun: " + ", ".join(state["requires_replay"])
+                    if state["dependencies_approved"]
+                    else "blocked: " + ", ".join(state["pending_units"] + state["problems"])
+                )
+            )
+        )
+    if "proposed_approval_units" in report:
+        (folder / "APPROVAL_UNITS.proposed.json").write_text(
+            json.dumps(report["proposed_approval_units"], indent=2) + "\n"
+        )
     (folder / "FLOW_COVERAGE.md").write_text("\n".join(lines) + "\n")
 
 

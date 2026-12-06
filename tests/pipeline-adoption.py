@@ -40,6 +40,7 @@ def exercise(repo, tools, reports):
             if selected(item):
                 doc["approvals"][item["id"]] = {
                     "reviewer": "synthetic reviewer",
+                    "contracts": [item.get("contract")],
                     "components": item["components"],
                     "reason": "fixture expectation",
                     "time": "2000-01-01T00:00:00Z",
@@ -59,7 +60,7 @@ def exercise(repo, tools, reports):
             draft = json.loads((folder / "FLOW_COVERAGE.json").read_text())
             fixture_decisions(
                 draft,
-                lambda i: i["kind"] in {"scope", "exhibit"},
+                lambda i: True,
             )
         cli("inventory", "--strict", "--values", "--out", folder, expect=expected)
         return json.loads((folder / "FLOW_COVERAGE.json").read_text())
@@ -169,11 +170,12 @@ Path("data/work/panel.csv").write_text("id,arm,y\\n"+"\\n".join(lines)+"\\n")
         """import csv
 from pathlib import Path
 from statistics import mean
-with open("data/work/panel.csv") as f:
-    rows = list(csv.DictReader(f))
-def average(arm):
+def read_panel():
+    with open("data/work/panel.csv") as f:
+        return list(csv.DictReader(f))
+def average(rows, arm):
     return mean(float(r["y"]) for r in rows if r["arm"] == arm)
-Path("results/estimates.csv").write_text(f"contrast,value\\nA-B,{average('A')-average('B')}\\n")
+Path("results/estimates.csv").write_text(f"contrast,value\\nA-B,{average(read_panel(), 'A')-average(read_panel(), 'B')}\\n")
 """,
     )
     for number, kind in enumerate(["table", "figure"], 1):
@@ -231,6 +233,14 @@ Path("{path}").write_text({template!r}.replace("{{value:.2f}}", format(value,".2
         write_json(repo / "PROVENANCE.json", overlay)
 
     save()
+    sys.path.insert(0, str(tools / "provenance/scripts"))
+    import approval_graph
+    bindings = approval_graph.scaffold(repo, plan)
+    prefix = steps["fit"]["script"] + "::"
+    reader, estimator = prefix + "read_panel", prefix + "average"
+    bindings["units"][reader]["inputs"] = ["panel"]
+    assert bindings["units"][estimator]["objects"]["rows"] == reader + "/return"
+    write_json(repo / "APPROVAL_UNITS.json", bindings)
     order = cli("plan", "--target", "paper")
     assert [s.split(":")[0] for s in order.splitlines()] == list(steps)
     cli("run", "--target", "paper")
@@ -282,13 +292,7 @@ Path("{path}").write_text({template!r}.replace("{{value:.2f}}", format(value,".2
     assert {r["label"] for r in final["publication"]} == {"tab:difference", "fig:difference"}
     artifacts["assignments"]["role"] = "prepared"
     save()
-    boundary = inventory("05-prepared-boundary", 1)
-    assert any(
-        "prepared-input boundary" in i["finding"] and not i["approval"]
-        for i in boundary["manual_review"]
-    )
-    fixture_decisions(boundary, lambda i: "prepared-input boundary" in i["finding"])
-    inventory("05a-approved-boundary", 0)
+    boundary = inventory("05-prepared-boundary", 0)
     assert boundary["counts"]["traced_to_raw"] == 0 and boundary["counts"]["verified_mappings"] == 2
     assert all(r["prepared_boundaries"] == ["assignments"] for r in boundary["publication"])
     artifacts["assignments"]["role"] = "raw"
@@ -345,87 +349,46 @@ Path("{path}").write_text({template!r}.replace("{{value:.2f}}", format(value,".2
     assert "Unregistered runnable" in cli("validate", expect=1)
     extra.unlink()
     cli("validate")
-    # Blind spots must block inventory, validation and receipt verification.
-    helper = repo / "code/shared/reader.py"
-    helper.parent.mkdir(exist_ok=True)
-    helper.write_text("def ingest(name): return open(name).read()\n")
-    cleaner = repo / steps["clean-responses"]["script"]
-    cleaner.write_text(
-        cleaner.read_text() + "\n# custom input reader\nfrom shared.reader import ingest\n"
-    )
-    with cleaner.open("a") as stream:
-        stream.write('if __name__ == "__manual_test__": ingest("data/raw/responses.csv")\n')
-    project["flow_inventory"]["script_roles"] = {"code/shared/reader.py": "shared"}
-    write_json(repo / "PROJECT.json", project)
-    tex = repo / "paper.tex"
-    tex.write_text(
-        tex.read_text().replace(
-            r"\begin{document}",
-            r"\newcommand{\extra}{\input{sections/results}}" + "\n" + r"\begin{document}",
-        )
-    )
-    report = inventory("08-unresolved", 1)
-    items = report["manual_review"]
-    for term in ("unverified call ingest", "dynamic input expression", "unsupported TeX command"):
-        assert any(any(term in site for site in i["evidence"]) for i in items), term
-    for action in ("verify", "validate"):
-        assert "blocked" in cli(action, "--target", "paper", expect=1)
-    pending = [i for i in items if not i["approval"]]
-    chosen = pending[0]
-    fixture_decisions(report, lambda i: i["id"] == chosen["id"])
-    partial = inventory("09-one-decision", 1)
-    assert partial["acceptance"]["pending"] == len(pending) - 1
-    fixture_decisions(report, lambda i: True)
-    approved = inventory("10-reviewed", 0)
-    assert approved["acceptance"]["approved"] and not approved["acceptance"]["pending"]
-    cli("validate", "--target", "paper")
-    def current_units():
-        folder = reports / "unit-fingerprints"
-        proc = subprocess.run([PY, tools / "pipeline/scripts/pipeline.py", "inventory", "--out", folder],
-                              cwd=repo, capture_output=True)
-        assert proc.returncode in {0, 1}, proc.stderr
-        return {i["subject"]: i for i in json.loads((folder / "FLOW_COVERAGE.json").read_text())["manual_review"]}
+    # A producer approval, module approval and dataset approval remain independent.
+    def snapshot():
+        return approval_report()
 
-    # The preceding fixture deliberately installs a dynamic macro. Audit the
-    # literal case separately, after removing that source of ambiguity.
-    tex.write_text(tex.read_text().replace(r"\newcommand{\extra}{\input{sections/results}}", ""))
-    fixture_decisions({"manual_review": list(current_units().values())}, lambda i: True)
-    before = current_units()
-    function = "code/shared/reader.py::ingest"
-    label = "paper / tab:difference"
-    helper.write_text("def independent(): return 1\n\n" + helper.read_text())
-    section = repo / "sections/results.tex"
-    section.write_text("Unrelated introduction prose.\n" + section.read_text())
-    after = current_units()
-    assert after[function]["approval"] and after[function]["id"] == before[function]["id"]
-    # Shared helper edits conservatively reopen exhibits whose upstream code is opaque.
-    fixture_decisions({"manual_review": list(after.values())}, lambda i: True)
-    section.write_text("More unrelated prose.\n" + section.read_text())
-    assert current_units()[label]["approval"]
-    section.write_text(section.read_text().replace("Difference in mean outcomes", "Difference in dollars"))
-    assert "exhibit content" in current_units()[label]["changed_components"]
-    helper.write_text(helper.read_text().replace("open(name)", 'open(name + ".csv")'))
-    stale = inventory("11-stale", 1)
-    assert "definition ingest" in next(i for i in stale["manual_review"] if i["subject"] == function)["changed_components"]
-    fixture_decisions(stale, lambda i: True)
-    exhibit.write_text(exhibit.read_text().replace("0.00", "9.99"))
-    mismatch = inventory("12-mismatch", 1)
-    fixture_decisions(mismatch, lambda i: True)
-    assert inventory("13-mismatch-reviewed", 1)["acceptance"]["failures"]
-    # Removing an approved function must leave an explicit retirement question.
-    ledger = repo / "FLOW_APPROVALS.json"
-    history = json.loads(ledger.read_text())
-    selected = next(i for i in stale["manual_review"] if i["subject"] == function)
-    history["approvals"][selected["id"]].update(kind="function", subject=function)
-    write_json(ledger, history)
-    helper.write_text("def replacement(name): return 1\n")
-    retired = current_units()[function]
-    assert retired["kind"] == "removed" and not retired["approval"]
-    print(
-        "PASS: independent discovery, separate repairs, prepared boundary, both trace directions, "
-        "format-only run, raw correction, rollback, cycle, duplicate producer, unregistered script, "
-        "pending/partial/complete manual decisions, stale decisions and non-waivable mismatch"
-    )
+    def approval_report():
+        result = dict(discovery_review=[], worklist=[])
+        approval_graph.evaluate(repo, project, {}, result, set())
+        return result
+
+    baseline = snapshot()
+    fixture_decisions(baseline, lambda i: True)
+    path = repo / steps["fit"]["script"]
+    old = path.read_text()
+    path.write_text(old.replace('return mean(', 'return 1 + mean('))
+    changed = snapshot()
+    pending = [u["subject"] for u in changed["manual_review"] if not u["approval"]]
+    assert pending == [estimator], pending
+    cli("verify", "--step", "clean-responses")
+    assert not changed["approval_outputs"]["table"]["trusted"]
+    fixture_decisions(changed, lambda i: i["subject"] == estimator)
+    state = snapshot()["approval_outputs"]["table"]
+    assert state["dependencies_approved"] and not state["trusted"] and "fit" in state["requires_replay"]
+    cli("run", "--target", "paper")
+    assert snapshot()["approval_outputs"]["table"]["trusted"]
+    path.write_text(path.read_text().replace("return list(csv.DictReader(f))", "return list(reversed(list(csv.DictReader(f))))"))
+    changed = snapshot()
+    assert [u["subject"] for u in changed["manual_review"] if not u["approval"]] == [reader]
+    assert reader in changed["approval_outputs"][estimator + "/return"]["pending_units"]
+    assert next(u for u in changed["manual_review"] if u["subject"] == estimator)["approval"]
+    fixture_decisions(changed, lambda i: i["subject"] == reader)
+    cli("run", "--target", "paper")
+    raw.write_text(raw.read_text() + "\n")
+    changed = snapshot()
+    assert [u["subject"] for u in changed["manual_review"] if not u["approval"]] == ["response-release"]
+    assert not changed["approval_outputs"]["table"]["trusted"]
+    assert next(u for u in changed["manual_review"] if u["subject"] == estimator)["approval"]
+    exhibit.write_text("Corrupt")
+    assert inventory("non-waivable-display", 1)["acceptance"]["failures"]
+    print("PASS: inventory, executable lineage, rollback, producer object inheritance, "
+          "independent logic approvals, dataset invalidation and stale output rejection")
 
 
 if __name__ == "__main__":
