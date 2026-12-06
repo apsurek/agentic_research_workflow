@@ -1,0 +1,22 @@
+---
+name: pipeline
+description: Adopt an existing research flow, inventory missing inputs and exhibit traces, and run or verify numbered empirical steps.
+---
+
+Run from the research repository, using the installed workspace copy of scripts/pipeline.py. Requires Python 3.9+ with jsonschema and a POSIX filesystem.
+
+1. Start with discovery. In PROJECT.json, list flow_inventory.code_roots, input_roots and output_roots as repository-relative directories. Use alias:directory for externally mounted data roots and pass --mount alias=/absolute/path. TeX discovery starts at each tex.targets source. Use working_directories to record non-root working directories by script. Inventory only reads source files. Supply the parent of the intended report files with --out.
+
+       python3 ../workflow_tools/pipeline/scripts/pipeline.py inventory --out audit
+
+2. Review FLOW_COVERAGE.md and its JSON evidence. Walk each published exhibit backward to its rendering step, estimates, analysis inputs and original sources. Walk each source forward to its consuming scripts and exhibits. Inspect the actual code at every uncertain edge. Literal reads in Python, R and Stata and literal TeX includes are discovery evidence. Computed filenames, custom readers, macros and unsupported languages need manual inspection. Record unresolved paths and inputs outside the scan. The denominator covers discovered exhibits in the selected documents. A matched cell verifies that value only.
+3. Add explicitly adopted operations to PIPELINE.json and set PROJECT.json pipeline to its repository-relative path. Follow schema.json. Number each entry point NNN_description within code/00_download_data, 10_process_raw, 20_combine_data, 30_estimate, or 40_exhibits. Use shared/ or tests/ within a managed directory for supporting code. Preserve unrelated legacy folders. Record one producer per generated file and the exact argument vector with one {script} token. Declare the working directory and any post-run validation commands. Steps with acquisition inputs can use a pinned source-release manifest as their root. Represent an existing external panel with role prepared. Register raw source versions by checksum when frozen.
+4. Save full-precision estimates before rendering. In PROVENANCE.json version 2, estimates maps each ID to artifact, label, keys, column, units, sample and method. exhibits maps a generated artifact ID to its cell array in the provenance schema. An empty array records file-level lineage only. For version 1, specify raw or prepared roots in flow_inventory.source_roles keyed by provenance node ID. Use flow_inventory.exhibit_ids to map a TeX label or reported source:line to the exhibit node when multiple floats share a file. Register each inline numerical claim selected for verification explicitly.
+5. Run inventory again with --values. Compare the input and output denominators and review gaps. Use --strict to return status 1 for outstanding work across the complete inventory. A missing mount, unresolved expression, or unregistered legacy script stays visible. Keep analyst decisions and scan scope with the report. Value agreement can coexist with an upstream prepared boundary.
+6. Validate and run the chosen target. plan shows the command in execution order. run rebuilds prerequisites, checks return codes and saves the last receipt per step under .pipeline-runs/ (or --receipts DIR). It restores prior declared outputs on an ordinary step failure. Use a separate workspace per concurrent research run. Only invoke reviewed, trusted project commands. External mounts refer to immutable inputs; configure the research scripts' own data locations as required.
+
+       python3 ../workflow_tools/pipeline/scripts/pipeline.py validate
+       python3 ../workflow_tools/pipeline/scripts/pipeline.py plan --target paper
+       python3 ../workflow_tools/pipeline/scripts/pipeline.py run --target paper
+       python3 ../workflow_tools/pipeline/scripts/pipeline.py run --step make-table --only
+       python3 ../workflow_tools/pipeline/scripts/pipeline.py verify --target paper

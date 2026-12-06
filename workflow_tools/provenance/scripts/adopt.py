@@ -1,0 +1,355 @@
+"""Inventory inputs and published outputs independently, then reconcile their provenance."""
+
+import argparse
+import contextlib
+import hashlib
+from collections import defaultdict
+import io
+import json
+from pathlib import Path
+import sys
+
+from jsonschema.exceptions import ValidationError
+
+import discover
+import provenance as prov
+
+
+def inventory(root, project, mounts):
+    cfg = project.get("flow_inventory", {})
+    issues, inputs, outputs, scripts = [], set(), set(), {}
+
+    def scan(roots):
+        found = set()
+        for name in roots:
+            alias, sep, rel = name.partition(":")
+            if sep and alias not in mounts:
+                issues.append(f"Supply --mount {alias}=DIRECTORY to inventory {name}")
+                continue
+            base = mounts[alias] if sep else root
+            folder = (base / (rel if sep else name)).resolve()
+            if not folder.is_relative_to(base) or not folder.is_dir():
+                issues.append(f"Review missing or external inventory directory {name}")
+                continue
+            for f in folder.rglob("*"):
+                if (
+                    f.is_file()
+                    and f.resolve().is_relative_to(base)
+                    and not any(
+                        part.startswith(".") or part == "__pycache__"
+                        for part in f.relative_to(folder).parts
+                    )
+                ):
+                    found.add((alias + ":" if sep else "") + discover.portable(f, base))
+        return found
+
+    for key, target in [("input_roots", inputs), ("output_roots", outputs)]:
+        if key not in cfg:
+            issues.append(f"Configure {key} in PROJECT.json flow_inventory")
+        target.update(scan(cfg.get(key, [])))
+    for script in sorted(scan(cfg.get("code_roots", ["code"]))):
+        suffix = Path(script).suffix.lower()
+        if suffix not in discover.CODE:
+            continue
+        scripts[script] = []
+        for line, path in discover.reads((root / script).read_text(), suffix):
+            if path is None:
+                scripts[script].append((line, None))
+                continue
+            if Path(path).suffix.lower() not in discover.DATA:
+                continue
+            cwd = cfg.get("working_directories", {}).get(script, ".")
+            resolved = (root / cwd / path).resolve()
+            if resolved.is_relative_to(root):
+                name = discover.portable(resolved, root)
+            else:
+                name = next(
+                    (
+                        k + ":" + discover.portable(resolved, v)
+                        for k, v in mounts.items()
+                        if resolved.is_relative_to(v)
+                    ),
+                    str(resolved),
+                )
+            scripts[script].append((line, name))
+            inputs.add(name)
+    documents = {}
+    for k, doc in project.get("tex", {}).get("targets", {}).items():
+        documents[k], problems = discover.manuscript(root, doc["source"], outputs)
+        issues.extend(problems)
+    if not documents:
+        issues.append("No manuscript targets configured; publication coverage cannot be assessed")
+    return inputs, outputs, scripts, documents, issues
+
+
+def reconcile(root, mounts, verify):
+    project = json.loads((root / "PROJECT.json").read_text(), object_pairs_hook=prov.unique)
+    cfg = project.get("flow_inventory", {})
+    inputs, outputs, scripts, docs, issues = inventory(root, project, mounts)
+    nodes, parents, children, cells = {}, {}, {}, {}
+    register = root / "PROVENANCE.json"
+    roles = dict(cfg.get("source_roles", {}))
+    if register.exists():
+        try:
+            nodes, parents, children, cells = prov.load(register, inventory=True)
+            if json.loads(register.read_text()).get("schema_version") == 2:
+                pipeline = json.loads((root / project["pipeline"]).read_text())
+                roles.update(
+                    {k: v["role"] for k, v in pipeline["artifacts"].items() if v["role"] != "generated"}
+                )
+        except (ValueError, KeyError, OSError, ValidationError) as exc:
+            issues.append(f"Repair invalid register: {exc}")
+    else:
+        issues.append("Create PROVENANCE.json to begin registering these flows")
+    bypath, bycode = defaultdict(set), defaultdict(set)
+    for k, n in nodes.items():
+        if "path" in n:
+            name = n.get("mount", "")
+            bypath[(name + ":" if name else "") + n["path"]].add(k)
+        for ref in n.get("code", []):
+            bycode[ref["path"]].add(k)
+    step_gaps = defaultdict(set)
+    gaps = set()
+    input_rows = []
+    for name in sorted(
+        inputs
+        | {
+            k
+            for k, v in bypath.items()
+            if any(nodes[i]["kind"] == "artifact" and (children[i] or not parents[i]) for i in v)
+        }
+    ):
+        ids = bypath[name]
+        observed = [
+            (file, line) for file, refs in scripts.items() for line, path in refs if path == name
+        ]
+        evidence = [f"{file}:{line}" for file, line in observed]
+        downstream = set()
+        for key in ids:
+            downstream.update(prov.reach(children, [key]))
+        direct = {child for key in ids for child in children[key]}
+        problems = []
+        if not ids:
+            problems.append("Register input and identify its source or producer")
+        edge_problems = []
+        for file, line in observed:
+            if not (bycode[file] & direct):
+                problem = f"{file}:{line}: register the consuming step or input edge for {name}"
+                edge_problems.append(problem)
+                for step in bycode[file]:
+                    step_gaps[step].add(problem)
+        if not direct and ids:
+            problems.append("Identify consumer or document unused input")
+        alias, sep, path = name.partition(":")
+        location = mounts.get(alias) if sep else root
+        if location is None or not (location / (path if sep else name)).is_file():
+            problems.append("Locate input or supply its external mount")
+        elif verify:
+            for key in ids:
+                pinned = nodes[key].get("sha256")
+                if pinned:
+                    with (location / (path if sep else name)).open("rb") as stream:
+                        h = hashlib.sha256()
+                        for chunk in iter(lambda: stream.read(1048576), b""):
+                            h.update(chunk)
+                    if h.hexdigest() != pinned:
+                        problems.append(f"Checksum differs from pinned {key}")
+        for key in ids:
+            if not parents[key] and key not in roles:
+                problems.append(f"Classify root {key} as raw or prepared")
+        for key in ids:
+            step_gaps[key].update(problems)
+        problems.extend(edge_problems)
+        gaps.update(f"{name}: {msg}" for msg in problems)
+        input_rows.append(
+            dict(
+                path=name,
+                ids=sorted(ids),
+                roles=sorted(
+                    {roles.get(k, "unclassified") if not parents[k] else "generated" for k in ids}
+                ),
+                read_sites=evidence,
+                consumers=sorted(direct),
+                downstream_exhibits=sorted(k for k in downstream if nodes[k]["kind"] == "exhibit"),
+                gaps=problems,
+            )
+        )
+    classes = cfg.get("script_roles", {})
+    for file, refs in scripts.items():
+        if not bycode[file] and classes.get(file) not in {"legacy", "shared", "test"}:
+            issues.append(f"{file}: unregistered script; classify as legacy, helper, test, or adopt")
+        for line, path in refs:
+            if path is None:
+                problem = f"{file}:{line}: review dynamic input expression"
+                issues.append(problem)
+                for step in bycode[file]:
+                    step_gaps[step].add(problem)
+
+    def output_row(doc, record):
+        paths = record["files"]
+        ids = set()
+        problems = set()
+        for path in paths:
+            if not (root / path).is_file():
+                problems.add(f"Locate published file {path}")
+            candidates = {k for k in bypath[path] if nodes[k]["kind"] == "exhibit"}
+            # Several floats can live in one TeX file. Require explicit label/site mapping there.
+            same_file = sum(path in other["files"] for other in docs.get(doc, []))
+            override = cfg.get("exhibit_ids", {}).get(record["label"] or record["site"])
+            if override is not None:
+                candidates &= {override}
+            if len(candidates) != 1 or (same_file > 1 and not override):
+                problems.add(f"Identify exhibit and producing step for {path}")
+            else:
+                ids.update(candidates)
+        ancestors = prov.reach(parents, ids)
+        problems.update(msg for k in ancestors for msg in step_gaps[k])
+        roots = sorted(k for k in ancestors if not parents[k])
+        boundaries = [k for k in roots if roles.get(k) == "prepared"]
+        for k in roots:
+            if roles.get(k) not in {"raw", "prepared"}:
+                problems.add(f"Classify root {k} as raw or prepared")
+        for k in ancestors:
+            for ref in nodes[k].get("code", []):
+                code = prov.local(root, ref["path"])
+                if not code.is_file() or ref["anchor"] not in code.read_text():
+                    problems.add(f"Restore code anchor in {ref['path']}")
+        matched = []
+        mapped = {cid: entry for cid, entry in cells.items() if entry[0] in ids}
+        failures = []
+        if verify:
+            for cid, (exhibit, cell) in mapped.items():
+                eid = cell["estimate"]
+                subset = {k: nodes[k] for k in (exhibit, eid, *parents[eid])}
+                try:
+                    with contextlib.redirect_stdout(io.StringIO()):
+                        result = prov.checked_values(subset, {cid: (exhibit, cell)}, root, mounts)
+                    if result:
+                        failures.append(cid + ": unavailable mount")
+                    else:
+                        matched.append(cid)
+                except (ValueError, OSError, ArithmeticError) as exc:
+                    failures.append(str(exc))
+        gaps.update(f"{doc} {record['site']}: {msg}" for msg in problems | set(failures))
+        return dict(
+            document=doc,
+            **record,
+            ids=sorted(ids),
+            roots=roots,
+            prepared_boundaries=boundaries,
+            trace=(
+                "incomplete" if problems or not roots else "prepared boundary" if boundaries else "raw"
+            ),
+            mapped_cells=sorted(mapped),
+            matched_cells=matched,
+            value_errors=failures,
+            gaps=sorted(problems),
+        )
+
+    publication = [output_row(doc, r) for doc, records in docs.items() for r in records]
+    published = {f for row in publication for f in row["files"]}
+    other = []
+    for name in sorted(outputs - published):
+        ids = bypath[name]
+        downstream = prov.reach(children, ids)
+        linked = sorted(k for k in downstream if nodes[k]["kind"] == "exhibit")
+        next_action = "" if ids and linked else "Identify producer and consumer, or classify as unused"
+        if next_action:
+            gaps.add(f"{name}: {next_action}")
+        other.append(
+            dict(path=name, ids=sorted(ids), downstream_exhibits=linked, next_action=next_action)
+        )
+    counts = dict(
+        inputs=len(input_rows),
+        registered_inputs=sum(bool(r["ids"]) for r in input_rows),
+        published_exhibits=len(publication),
+        linked_exhibits=sum(
+            bool(r["ids"]) and not any(m.startswith("Identify exhibit") for m in r["gaps"])
+            for r in publication
+        ),
+        traced_to_raw=sum(r["trace"] == "raw" for r in publication),
+        verified_mappings=sum(len(r["matched_cells"]) for r in publication),
+        total_mappings=sum(len(r["mapped_cells"]) for r in publication),
+        exhibits_with_verified_value=sum(bool(r["matched_cells"]) for r in publication),
+    )
+    return dict(
+        scan_scope={k: cfg.get(k, []) for k in ("code_roots", "input_roots", "output_roots")},
+        document_targets=project.get("tex", {}).get("targets", {}),
+        counts=counts,
+        inputs=input_rows,
+        publication=publication,
+        other_outputs=other,
+        scripts={
+            f: dict(
+                steps=sorted(bycode[f]), role="registered" if bycode[f] else classes.get(f, "unresolved")
+            )
+            for f in scripts
+        },
+        discovery_review=sorted(set(issues)),
+        worklist=sorted(gaps),
+    )
+
+
+def save(report, folder):
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / "FLOW_COVERAGE.json").write_text(json.dumps(report, indent=2) + "\n")
+    c = report["counts"]
+    lines = [
+        "# Flow coverage",
+        "",
+        f"Registered inputs: {c['registered_inputs']}/{c['inputs']}. "
+        f"Published exhibits with producers: {c['linked_exhibits']}/{c['published_exhibits']}. "
+        f"Traced to raw: {c['traced_to_raw']}/{c['published_exhibits']}. "
+        f"Exhibits with a verified value: {c['exhibits_with_verified_value']}/{c['published_exhibits']}. "
+        f"Verified displayed mappings: {c['verified_mappings']}/{c['total_mappings']}.",
+        "",
+        "Counts use distinct input paths and published exhibit occurrences in the scanned targets. Cell counts cover registered mappings only.",
+        "",
+        "## Inputs and consuming steps",
+        "",
+    ]
+    for r in report["inputs"]:
+        lines.append(
+            f"- `{r['path']}` — registered: {', '.join(r['ids']) or 'no'}; "
+            f"consumers: {', '.join(r['consumers']) or 'unknown'}; read sites: {', '.join(r['read_sites']) or 'none discovered'}; reached exhibits: "
+            f"{', '.join(r['downstream_exhibits']) or 'none'}"
+        )
+    lines.extend(["", "## Published outputs", ""])
+    for r in report["publication"]:
+        lines.append(
+            f"- {r['document']} / {r['label'] or r['site']} — {', '.join(r['files'])}; "
+            f"trace: {r['trace']}; roots: {', '.join(r['roots']) or 'unknown'}; "
+            f"prepared: {', '.join(r['prepared_boundaries']) or 'none'}; "
+            f"verified mappings: {len(r['matched_cells'])}/{len(r['mapped_cells'])}"
+        )
+    lines.extend(["", "## Other output files", ""])
+    lines.extend(
+        f"- {r['path']} — {r['next_action'] or ', '.join(r['downstream_exhibits'])}"
+        for r in report["other_outputs"]
+    )
+    for label, key in [
+        ("Discovery requiring review", "discovery_review"),
+        ("Registration and verification worklist", "worklist"),
+    ]:
+        lines.extend(["", "## " + label, ""])
+        lines.extend(["- " + s for s in report[key]] or ["- None"])
+    (folder / "FLOW_COVERAGE.md").write_text("\n".join(lines) + "\n")
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("repo", type=Path)
+    p.add_argument("--out", type=Path, required=True)
+    p.add_argument("--mount", action="append", default=[], metavar="ALIAS=DIR")
+    p.add_argument("--values", action="store_true")
+    p.add_argument("--strict", action="store_true", help="exit 1 on any open inventory or evidence gap")
+    args = p.parse_args()
+    mounts = {k: Path(v).resolve(strict=True) for k, v in (m.split("=", 1) for m in args.mount)}
+    report = reconcile(args.repo.resolve(strict=True), mounts, args.values)
+    save(report, args.out)
+    print(json.dumps(report["counts"]))
+    return int(args.strict and bool(report["worklist"] or report["discovery_review"]))
+
+
+if __name__ == "__main__":
+    sys.exit(main())

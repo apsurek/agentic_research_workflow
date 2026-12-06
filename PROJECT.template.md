@@ -47,3 +47,7 @@ The profile records scope. Each research step still requires its own approval.
 ## Durable project decisions
 
 Record the date, decision, rationale and evidence when a decision changes how someone should conduct or reproduce the research. Keep routine checkpoints in the sibling memory repository.
+
+## Empirical flow adoption
+
+When adopting an empirical flow, record the input roots, manuscript targets, output roots and external mount aliases in PROJECT.json. Record the current register, coverage report, accepted prepared-input boundaries and next untraced output here. For the first inventory a pipeline register is optional.

@@ -7,6 +7,7 @@ import hashlib
 import json
 from pathlib import Path
 import re
+import shlex
 import subprocess
 import sys
 
@@ -43,8 +44,50 @@ def local(root, name):
     return path
 
 
-def load(register):
+def pipeline_nodes(register, overlay, inventory):
+    """Expand an execution register and cell annotations into the existing trace graph."""
+    pipeline_dir = str(Path(__file__).resolve().parents[2] / "pipeline/scripts")
+    if pipeline_dir not in sys.path:
+        sys.path.insert(0, pipeline_dir)
+    from pipeline import Pipeline, STAGES as FOLDERS
+    flow = Pipeline(register.parent, inventory=inventory)
+    if set(overlay) != {"schema_version", "estimates", "exhibits"}:
+        raise ValueError("Expected estimates and exhibits in provenance version 2")
+    nodes = {}
+    for key, step in flow.steps.items():
+        stage = FOLDERS[Path(step["script"]).parts[1]]
+        nodes[key] = dict(kind="step", stage=stage, label=step["purpose"], inputs=list(step["inputs"]),
+                          invocation=shlex.join(flow.command(key)),
+                          code=[dict(path=step["script"], anchor=step["anchor"])])
+    for key, art in flow.art.items():
+        producer = flow.owner.get(key)
+        nodes[key] = dict(kind="artifact", label=key, stage=nodes[producer]["stage"] if producer else "raw",
+                          inputs=[producer] if producer else [], path=art["path"])
+        for field in ("mount", "sha256"):
+            if field in art:
+                nodes[key][field] = art[field]
+    for key, est in overlay["estimates"].items():
+        if key in nodes:
+            raise ValueError(f"Duplicate node {key}")
+        source = est["artifact"]
+        nodes[key] = {k:v for k,v in est.items() if k!="artifact"}
+        nodes[key].update(kind="estimate", stage="estimated", inputs=[source])
+    for key, cells in overlay["exhibits"].items():
+        producer = flow.owner[key]
+        nodes[key].update(kind="exhibit", cells=cells)
+        for cell in cells:
+            eid = cell["estimate"]
+            if overlay["estimates"][eid]["artifact"] not in flow.steps[producer]["inputs"]:
+                raise ValueError(f"{key}: mapped estimate is not a declared rendering input")
+            if eid not in nodes[producer]["inputs"]:
+                nodes[producer]["inputs"].append(eid)
+    return {"schema_version":1, "nodes":nodes}
+
+
+def load(register, *, inventory=False):
     manifest = json.loads(register.read_text(), object_pairs_hook=unique)
+    if manifest.get("schema_version") == 2:
+        manifest = pipeline_nodes(register, manifest, inventory)
     schema = json.loads(SCHEMA.read_text())
     error = next(Draft202012Validator(schema).iter_errors(manifest), None)
     if error:
