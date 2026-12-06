@@ -11,6 +11,7 @@ import sys
 
 from jsonschema.exceptions import ValidationError
 
+import manual_review
 import discover
 import provenance as prov
 
@@ -18,6 +19,8 @@ import provenance as prov
 def inventory(root, project, mounts):
     cfg = project.get("flow_inventory", {})
     issues, inputs, outputs, scripts = [], set(), set(), {}
+
+    limits, evidence_files = set(), set()
 
     def scan(roots):
         found = set()
@@ -34,6 +37,7 @@ def inventory(root, project, mounts):
             for f in folder.rglob("*"):
                 if (
                     f.is_file()
+                    and f.name not in {manual_review.LEDGER, "FLOW_COVERAGE.md", "FLOW_COVERAGE.json"}
                     and f.resolve().is_relative_to(base)
                     and not any(
                         part.startswith(".") or part == "__pycache__"
@@ -50,13 +54,19 @@ def inventory(root, project, mounts):
     for script in sorted(scan(cfg.get("code_roots", ["code"]))):
         suffix = Path(script).suffix.lower()
         if suffix not in discover.CODE:
+            limits.add(f"{script}: unsupported file in code roots")
+            evidence_files.add(script)
             continue
         scripts[script] = []
-        for line, path in discover.reads((root / script).read_text(), suffix):
+        text = (root / script).read_text()
+        for line, reason in manual_review.script_limits(text, suffix, discover.READERS):
+            limits.add(f"{script}:{line}: {reason}")
+        for line, path in discover.reads(text, suffix):
             if path is None:
                 scripts[script].append((line, None))
                 continue
             if Path(path).suffix.lower() not in discover.DATA:
+                limits.add(f"{script}:{line}: inspect input of unsupported type {path}")
                 continue
             cwd = cfg.get("working_directories", {}).get(script, ".")
             resolved = (root / cwd / path).resolve()
@@ -74,18 +84,30 @@ def inventory(root, project, mounts):
             scripts[script].append((line, name))
             inputs.add(name)
     documents = {}
+    visited = set()
     for k, doc in project.get("tex", {}).get("targets", {}).items():
-        documents[k], problems = discover.manuscript(root, doc["source"], outputs)
-        issues.extend(problems)
+        documents[k], problems = discover.manuscript(root, doc["source"], outputs, visited)
+        for msg in problems:
+            if ": resolve " in msg or ": inspect external include " in msg:
+                limits.add(msg)
+            else:
+                issues.append(msg)
     if not documents:
         issues.append("No manuscript targets configured; publication coverage cannot be assessed")
-    return inputs, outputs, scripts, documents, issues
+    for rows in documents.values():
+        visited.update(f for row in rows for f in row["files"] if f.endswith(".tex"))
+    for name in visited:
+        f = root / name
+        if f.is_file():
+            for line, reason in manual_review.tex_limits(f.read_text()):
+                limits.add(f"{name}:{line}: {reason}")
+    return inputs, outputs, scripts, documents, issues, limits, evidence_files | visited
 
 
 def reconcile(root, mounts, verify):
     project = json.loads((root / "PROJECT.json").read_text(), object_pairs_hook=prov.unique)
     cfg = project.get("flow_inventory", {})
-    inputs, outputs, scripts, docs, issues = inventory(root, project, mounts)
+    inputs, outputs, scripts, docs, issues, limits, evidence_files = inventory(root, project, mounts)
     nodes, parents, children, cells = {}, {}, {}, {}
     register = root / "PROVENANCE.json"
     roles = dict(cfg.get("source_roles", {}))
@@ -187,9 +209,11 @@ def reconcile(root, mounts, verify):
         for line, path in refs:
             if path is None:
                 problem = f"{file}:{line}: review dynamic input expression"
-                issues.append(problem)
-                for step in bycode[file]:
-                    step_gaps[step].add(problem)
+                limits.add(problem)
+
+    for r in input_rows:
+        if "prepared" in r["roles"]:
+            limits.add(f"{r['path']}: accept prepared-input boundary; upstream construction unverified")
 
     def output_row(doc, record):
         paths = record["files"]
@@ -222,6 +246,12 @@ def reconcile(root, mounts, verify):
                     problems.add(f"Restore code anchor in {ref['path']}")
         matched = []
         mapped = {cid: entry for cid, entry in cells.items() if entry[0] in ids}
+        if ids and mapped:
+            limits.add(
+                f"{doc} {record['site']}: confirm all intended values and graphical elements are covered for {record['label'] or paths}"
+            )
+        if ids and not mapped:
+            limits.add(f"{doc} {record['site']}: no numerical mappings for {record['label'] or paths}")
         failures = []
         if verify:
             for cid, (exhibit, cell) in mapped.items():
@@ -278,7 +308,7 @@ def reconcile(root, mounts, verify):
         total_mappings=sum(len(r["mapped_cells"]) for r in publication),
         exhibits_with_verified_value=sum(bool(r["matched_cells"]) for r in publication),
     )
-    return dict(
+    report = dict(
         scan_scope={k: cfg.get(k, []) for k in ("code_roots", "input_roots", "output_roots")},
         document_targets=project.get("tex", {}).get("targets", {}),
         counts=counts,
@@ -294,6 +324,10 @@ def reconcile(root, mounts, verify):
         discovery_review=sorted(set(issues)),
         worklist=sorted(gaps),
     )
+
+    evidence_files.update(cfg.get("review_files", []))
+    manual_review.gate(root, report, project, mounts, evidence_files, limits)
+    return report
 
 
 def save(report, folder):
@@ -339,6 +373,15 @@ def save(report, folder):
     ]:
         lines.extend(["", "## " + label, ""])
         lines.extend(["- " + s for s in report[key]] or ["- None"])
+    lines.extend(["", "## Acceptance", "", report["acceptance"]["status"], ""])
+    for item in report["manual_review"]:
+        decision = item["approval"]
+        state = (
+            f"Approved by {decision['reviewer']} ({decision['reason']})"
+            if decision
+            else "User approval required"
+        )
+        lines.append(f"- {state} — {item['finding']} — `{item['id']}`")
     (folder / "FLOW_COVERAGE.md").write_text("\n".join(lines) + "\n")
 
 
@@ -348,13 +391,22 @@ def main():
     p.add_argument("--out", type=Path, required=True)
     p.add_argument("--mount", action="append", default=[], metavar="ALIAS=DIR")
     p.add_argument("--values", action="store_true")
-    p.add_argument("--strict", action="store_true", help="exit 1 on any open inventory or evidence gap")
+    p.add_argument(
+        "--strict", action="store_true", help="compatibility flag; acceptance checks always apply"
+    )
+    p.add_argument("--approve", metavar="FINDING_ID")
+    p.add_argument("--reviewer")
     args = p.parse_args()
     mounts = {k: Path(v).resolve(strict=True) for k, v in (m.split("=", 1) for m in args.mount)}
-    report = reconcile(args.repo.resolve(strict=True), mounts, args.values)
+    root = args.repo.resolve(strict=True)
+    report = reconcile(root, mounts, True)
+    if args.approve:
+        manual_review.approve(root, report, args.approve, args.reviewer or "")
+        report = reconcile(root, mounts, True)
     save(report, args.out)
     print(json.dumps(report["counts"]))
-    return int(args.strict and bool(report["worklist"] or report["discovery_review"]))
+    print(report["acceptance"]["status"], "—", args.out / "FLOW_COVERAGE.md")
+    return int(report["acceptance"]["status"] == "blocked")
 
 
 if __name__ == "__main__":

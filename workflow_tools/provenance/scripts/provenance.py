@@ -223,6 +223,14 @@ def main():
         for spec in args.mount:
             alias, path = spec.split("=", 1)
             mounts[alias] = Path(path).resolve(strict=True)
+        project = register.parent / "PROJECT.json"
+        if (project.exists() and ("flow_inventory" in json.loads(project.read_text())
+                                  or json.loads(register.read_text()).get("schema_version") == 2)):
+            import adopt
+            report = adopt.reconcile(register.parent, mounts, True)
+            print("Flow acceptance:", report["acceptance"]["status"])
+            if report["acceptance"]["status"] == "blocked":
+                return 1
         return checked_values(nodes, cells, register.parent, mounts) if args.values else 0
     graph = children if args.direction == "forward" else parents
     if args.only_stage and not args.stage:

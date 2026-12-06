@@ -29,8 +29,38 @@ def exercise(repo, tools, reports):
         assert result.returncode == expect, (args, result.stdout, result.stderr)
         return result.stdout + result.stderr
 
+    # Only the generated fixture may contain these simulated reviewer decisions.
+    if (repo / "FLOW_APPROVALS.json").exists() or (repo / "PIPELINE.json").exists():
+        raise ValueError("Use a fresh synthetic repository")
+
+    def fixture_decisions(report, selected):
+        ledger = repo / "FLOW_APPROVALS.json"
+        doc = json.loads(ledger.read_text()) if ledger.exists() else {"version": 1, "approvals": {}}
+        for item in report["manual_review"]:
+            if selected(item):
+                doc["approvals"][item["id"]] = {
+                    "reviewer": "synthetic reviewer",
+                    "reason": "fixture expectation",
+                    "time": "2000-01-01T00:00:00Z",
+                    "finding": item["finding"],
+                }
+        write_json(ledger, doc)
+
     def inventory(name, expected):
         folder = reports / name
+        if expected == 0:
+            result = subprocess.run(
+                [PY, tools / "pipeline/scripts/pipeline.py", "inventory", "--out", folder],
+                cwd=repo,
+                capture_output=True,
+            )
+            assert result.returncode in {0, 1}
+            draft = json.loads((folder / "FLOW_COVERAGE.json").read_text())
+            fixture_decisions(
+                draft,
+                lambda i: i["finding"].startswith("Confirm the configured")
+                or "confirm all intended values" in i["finding"],
+            )
         cli("inventory", "--strict", "--values", "--out", folder, expect=expected)
         return json.loads((folder / "FLOW_COVERAGE.json").read_text())
 
@@ -204,6 +234,7 @@ Path("{path}").write_text({template!r}.replace("{{value:.2f}}", format(value,".2
     order = cli("plan", "--target", "paper")
     assert [s.split(":")[0] for s in order.splitlines()] == list(steps)
     cli("run", "--target", "paper")
+    inventory("00-gate-approved-fixture", 0)
     cli("verify", "--target", "paper")
     # Begin adoption from the legacy files on disk, independently of either register.
     (repo / "PROVENANCE.json").unlink()
@@ -239,10 +270,11 @@ Path("{path}").write_text({template!r}.replace("{{value:.2f}}", format(value,".2
     artifacts["table"] = table_output
     plan["targets"]["paper"].append("table")
     save()
+    inventory("04-repaired-fixture-decisions", 0)
     cli("validate", "--target", "paper", "--values")
     paper_cells.pop("table")
     save()
-    assert "no registered published exhibit" in cli("validate", "--target", "paper", expect=1)
+    assert "blocked" in cli("validate", "--target", "paper", expect=1)
     paper_cells["table"] = table
     save()
     final = inventory("04-complete", 0)
@@ -250,7 +282,13 @@ Path("{path}").write_text({template!r}.replace("{{value:.2f}}", format(value,".2
     assert {r["label"] for r in final["publication"]} == {"tab:difference", "fig:difference"}
     artifacts["assignments"]["role"] = "prepared"
     save()
-    boundary = inventory("05-prepared-boundary", 0)
+    boundary = inventory("05-prepared-boundary", 1)
+    assert any(
+        "prepared-input boundary" in i["finding"] and not i["approval"]
+        for i in boundary["manual_review"]
+    )
+    fixture_decisions(boundary, lambda i: "prepared-input boundary" in i["finding"])
+    inventory("05a-approved-boundary", 0)
     assert boundary["counts"]["traced_to_raw"] == 0 and boundary["counts"]["verified_mappings"] == 2
     assert all(r["prepared_boundaries"] == ["assignments"] for r in boundary["publication"])
     artifacts["assignments"]["role"] = "raw"
@@ -307,9 +345,54 @@ Path("{path}").write_text({template!r}.replace("{{value:.2f}}", format(value,".2
     assert "Unregistered runnable" in cli("validate", expect=1)
     extra.unlink()
     cli("validate")
+    # Blind spots must block inventory, validation and receipt verification.
+    helper = repo / "code/shared/reader.py"
+    helper.parent.mkdir(exist_ok=True)
+    helper.write_text("def ingest(name): return open(name).read()\n")
+    cleaner = repo / steps["clean-responses"]["script"]
+    cleaner.write_text(
+        cleaner.read_text() + "\n# custom input reader\nfrom shared.reader import ingest\n"
+    )
+    with cleaner.open("a") as stream:
+        stream.write('if __name__ == "__manual_test__": ingest("data/raw/responses.csv")\n')
+    project["flow_inventory"]["script_roles"] = {"code/shared/reader.py": "shared"}
+    write_json(repo / "PROJECT.json", project)
+    tex = repo / "paper.tex"
+    tex.write_text(
+        tex.read_text().replace(
+            r"\begin{document}",
+            r"\newcommand{\extra}{\input{sections/results}}" + "\n" + r"\begin{document}",
+        )
+    )
+    report = inventory("08-unresolved", 1)
+    items = report["manual_review"]
+    for term in ("unverified call ingest", "dynamic input expression", "unsupported TeX command"):
+        assert any(term in i["finding"] for i in items), term
+    for action in ("verify", "validate"):
+        assert "blocked" in cli(action, "--target", "paper", expect=1)
+    pending = [i for i in items if not i["approval"]]
+    chosen = pending[0]
+    fixture_decisions(report, lambda i: i["id"] == chosen["id"])
+    partial = inventory("09-one-decision", 1)
+    assert partial["acceptance"]["pending"] == len(pending) - 1
+    fixture_decisions(report, lambda i: True)
+    approved = inventory("10-reviewed", 0)
+    assert approved["acceptance"]["approved"] and not approved["acceptance"]["pending"]
+    cli("validate", "--target", "paper")
+    helper.write_text(helper.read_text() + "# changed implementation\n")
+    stale = inventory("11-stale", 1)
+    assert any(
+        "dynamic input expression" in i["finding"] and not i["approval"] for i in stale["manual_review"]
+    )
+    fixture_decisions(stale, lambda i: True)
+    exhibit.write_text(exhibit.read_text().replace("0.00", "9.99"))
+    mismatch = inventory("12-mismatch", 1)
+    fixture_decisions(mismatch, lambda i: True)
+    assert inventory("13-mismatch-reviewed", 1)["acceptance"]["failures"]
     print(
         "PASS: independent discovery, separate repairs, prepared boundary, both trace directions, "
-        "format-only run, raw correction, rollback, cycle, duplicate producer and unregistered script"
+        "format-only run, raw correction, rollback, cycle, duplicate producer, unregistered script, "
+        "pending/partial/complete manual decisions, stale decisions and non-waivable mismatch"
     )
 
 

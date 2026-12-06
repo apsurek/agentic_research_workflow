@@ -129,7 +129,30 @@ def reads(text, suffix):
                 yield line, value
 
 
-def manuscript(root, source, output_files):
+def mask_definitions(text):
+    """Macro declarations are review evidence, not executed TeX includes."""
+    pattern = re.compile(
+        r"\\(?:(?:newcommand|renewcommand|providecommand)\*?\s*(?:\{\s*\\[A-Za-z@]+\s*\}|\\[A-Za-z@]+)(?:\s*\[[^\]]*\])*|(?:def|gdef|edef|xdef)\s*\\[A-Za-z@]+[^{}]*)\s*\{"
+    )
+    pos = 0
+    chunks = []
+    while match := pattern.search(text, pos):
+        chunks.append(text[pos : match.start()])
+        depth = 1
+        end = match.end()
+        while end < len(text) and depth:
+            char = text[end]
+            if char == "\\":
+                end += 2
+                continue
+            depth += int(char == "{") - int(char == "}")
+            end += 1
+        chunks.append(re.sub(r"[^\n]", " ", text[match.start() : end]))
+        pos = end
+    return "".join(chunks) + text[pos:]
+
+
+def manuscript(root, source, output_files, visited=None):
     """Walk literal includes in the main document's working directory. Preserve occurrences."""
     issues, exhibits = [], []
     main = root / source
@@ -141,7 +164,10 @@ def manuscript(root, source, output_files):
         if not file.is_relative_to(root):
             issues.append(f"External TeX input requires review: {file}")
             return
+        if visited is not None:
+            visited.add(portable(file, root))
         text = re.sub(r"(?<!\\)%[^\n]*", "", file.read_text())
+        text = mask_definitions(text)
         current = None
         for match in TEX.finditer(text):
             cmd, arg = match.groups()

@@ -254,7 +254,7 @@ def execute(flow, selected, mounts, run_dir):
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("action", choices=["validate", "plan", "run", "verify", "inventory"])
+    p.add_argument("action", choices=["validate", "plan", "run", "verify", "inventory", "approve"])
     p.add_argument("--repo", type=Path, default=Path.cwd())
     g = p.add_mutually_exclusive_group()
     g.add_argument("--target")
@@ -265,21 +265,32 @@ def main():
     p.add_argument("--out", type=Path)
     p.add_argument("--values", action="store_true")
     p.add_argument("--strict", action="store_true")
+    p.add_argument("--finding")
+    p.add_argument("--reviewer")
     args = p.parse_args()
-    if args.action == "inventory":
+    if args.action in {"inventory", "approve"}:
         tool = Path(__file__).resolve().parents[2] / "provenance/scripts/adopt.py"
         cmd = [sys.executable, tool, args.repo, "--out", args.out or args.repo / "audit"]
+        if args.action == "approve":
+            if not args.finding or not args.reviewer:
+                p.error("approve requires --finding ID and --reviewer NAME")
+            cmd.extend(["--approve", args.finding, "--reviewer", args.reviewer])
         for mount in args.mount:
             cmd.extend(["--mount", mount])
         cmd.extend(flag for flag, on in [("--strict", args.strict), ("--values", args.values)] if on)
         return subprocess.run(cmd).returncode
     f = Pipeline(args.repo)
     mounts = {k: Path(v).resolve(strict=True) for k, v in (s.split("=", 1) for s in args.mount)}
+    if args.action in {"validate", "verify"}:
+        import adopt
+
+        report = adopt.reconcile(f.root, mounts, True)
+        if report["acceptance"]["status"] == "blocked":
+            location = args.out or f.root / "audit"
+            adopt.save(report, location)
+            raise ValueError(f"Flow acceptance blocked; see {location/'FLOW_COVERAGE.md'}")
     if args.action == "validate":
         if args.target:
-            import adopt
-
-            report = adopt.reconcile(f.root, mounts, args.values)
             for artifact in f.targets[args.target]:
                 producer = f.steps[f.owner[artifact]]
                 if Path(producer["script"]).parts[1] != "40_exhibits":
@@ -292,7 +303,7 @@ def main():
                 for row in matches:
                     if row["gaps"] or row["value_errors"]:
                         raise ValueError(f"{artifact}: " + ", ".join(row["gaps"] + row["value_errors"]))
-        print(f"Valid pipeline: {len(f.steps)} steps, {len(f.art)} artifacts")
+        print(f"{report['acceptance']['status']}: {len(f.steps)} steps, {len(f.art)} artifacts")
         return 0
     if not (args.step or args.target):
         p.error("select --target or --step")
