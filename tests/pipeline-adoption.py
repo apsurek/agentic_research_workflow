@@ -207,7 +207,12 @@ Path("{path}").write_text({template!r}.replace("{{value:.2f}}", format(value,".2
     cli("verify", "--target", "paper")
     # Begin adoption from the legacy files on disk, independently of either register.
     (repo / "PROVENANCE.json").unlink()
+    registered_only = inventory("01a-execution-only", 1)
+    assert registered_only["counts"]["registered_inputs"] == registered_only["counts"]["inputs"]
+    assert registered_only["counts"]["linked_exhibits"] == 0
+    (repo / "PIPELINE.json").unlink()
     empty = inventory("01-unregistered", 1)
+    assert empty["counts"]["registered_inputs"] == 0
     assert empty["counts"]["published_exhibits"] == 2 and empty["counts"]["linked_exhibits"] == 0
     # Drop a real raw input and its edge; drop the published table annotation.
     saved = artifacts.pop("assignments")

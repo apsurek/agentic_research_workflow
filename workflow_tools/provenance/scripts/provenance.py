@@ -84,8 +84,9 @@ def pipeline_nodes(register, overlay, inventory):
     return {"schema_version":1, "nodes":nodes}
 
 
-def load(register, *, inventory=False):
-    manifest = json.loads(register.read_text(), object_pairs_hook=unique)
+def load(register, *, inventory=False, manifest=None):
+    if manifest is None:
+        manifest = json.loads(register.read_text(), object_pairs_hook=unique)
     uses_pipeline = manifest.get("schema_version") == 2
     if uses_pipeline:
         manifest = pipeline_nodes(register, manifest, inventory)

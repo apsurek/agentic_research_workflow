@@ -89,18 +89,24 @@ def reconcile(root, mounts, verify):
     nodes, parents, children, cells = {}, {}, {}, {}
     register = root / "PROVENANCE.json"
     roles = dict(cfg.get("source_roles", {}))
-    if register.exists():
+    execution = prov.local(root, project.get("pipeline", "PIPELINE.json"))
+    if not register.exists():
+        issues.append("Create PROVENANCE.json to register published exhibit traces")
+    if register.exists() or execution.is_file():
         try:
-            nodes, parents, children, cells = prov.load(register, inventory=True)
-            if json.loads(register.read_text()).get("schema_version") == 2:
-                pipeline = json.loads((root / project["pipeline"]).read_text())
+            overlay = (
+                json.loads(register.read_text(), object_pairs_hook=prov.unique)
+                if register.exists()
+                else {"schema_version": 2, "estimates": {}, "exhibits": {}}
+            )
+            nodes, parents, children, cells = prov.load(register, inventory=True, manifest=overlay)
+            if overlay.get("schema_version") == 2:
+                pipeline = json.loads(execution.read_text(), object_pairs_hook=prov.unique)
                 roles.update(
                     {k: v["role"] for k, v in pipeline["artifacts"].items() if v["role"] != "generated"}
                 )
         except (ValueError, KeyError, OSError, ValidationError) as exc:
             issues.append(f"Repair invalid register: {exc}")
-    else:
-        issues.append("Create PROVENANCE.json to begin registering these flows")
     bypath, bycode = defaultdict(set), defaultdict(set)
     for k, n in nodes.items():
         if "path" in n:
