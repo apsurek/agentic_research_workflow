@@ -56,7 +56,7 @@ def exercise(tmp, fixture):
                                                                    (SOURCE / "PROJECT.template.md").read_text())}
     fields["tex_target_roles"] = "- manuscript: ICAB draft" if target else "None"
     choices = tmp / "choices.json"
-    choices.write_text(json.dumps(dict(timezone="America/New_York", review="local", fields=fields, targets=target)))
+    choices.write_text(json.dumps(dict(timezone="America/New_York", review="local", fields=fields, targets=target, registration_scope={key: [] for key in target})))
     artifact = tmp / "plan.json"
     # Use a real committed local main release, including in feature-branch CI.
     flow = tmp / "release"

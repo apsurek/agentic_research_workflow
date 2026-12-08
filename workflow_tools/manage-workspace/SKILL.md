@@ -44,3 +44,5 @@ python3 "$installer" verify "$workspace" "$plan" --sha256 "$approved_hash"
 ```
 
 Keep the new plan outside the workspace and canonical checkouts. Inspect the baseline, excluded uncommitted human edits, draft inventory, repository creations and full diff before recording the approved hash. If the researcher commits additional work first, regenerate the plan. The workspace-local `.workflow-install` receipt identifies the approved installation for retries. Verify from the workspace as installed, before subsequent research commits or human acceptance. Return the printed local handoff and record the session closure with the project checkpoint procedure.
+
+For TeX installations include registration_scope in the choices, e.g. {"manuscript":["tab:allocation"],"online":[]}. Use the actual exhibit acceptance scope agreed with the researcher. During legacy adoption, a blocked reference starts the exhibit registration procedure in WORKFLOW.md. Surface the identified code and exhibits for review, preserve the failed status, and replan after acceptance on main.

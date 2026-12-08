@@ -76,6 +76,31 @@ def combine(existing, added):
     return existing.rstrip() + "\n\n" + added if existing.strip() else added
 
 
+def verify_references(human, targets, scope, mounts, resolver):
+    if not targets and not scope:
+        return
+    if not isinstance(scope, dict) or set(scope) != set(targets):
+        raise ValueError("Installation blocked: declare registration_scope for each TeX target in choices. "
+                         "List the exhibit labels to verify, or [] for a target outside this trial. "
+                         "Follow the exhibit registration procedure in WORKFLOW.md.")
+    missing = []
+    for target, labels in scope.items():
+        if not isinstance(labels, list) or any(not isinstance(label, str) or not label.strip() for label in labels):
+            raise ValueError(f"Expected a list of exhibit labels for {target}")
+        for label in labels:
+            command = [sys.executable, str(resolver), "--canonical", str(human),
+                       "--target", target, "--label", label]
+            for alias, location in mounts.items():
+                command.extend(["--mount", f"{alias}={location}"])
+            check = subprocess.run(command, capture_output=True, text=True)
+            if check.returncode:
+                missing.append(f"{target} / {label}: {check.stderr.strip()}")
+    if missing:
+        raise ValueError("Installation blocked pending exhibit registration:\n" + "\n".join(missing)
+                         + "\nFollow the exhibit registration procedure in WORKFLOW.md. "
+                           "After acceptance on canonical main, regenerate the installation plan.")
+
+
 def plan(args, root):
     human, workflow = args.human.resolve(), args.workflow.resolve()
     check_layout(root, human, workflow)
@@ -139,6 +164,13 @@ def plan(args, root):
         config_text = json.dumps(config, indent=2, ensure_ascii=False) + "\n"
         checked_path(view, "PROJECT.json").write_text(config_text)
         registry(view)
+
+    scope = setup.get("registration_scope")
+    mounts = setup.get("inputs", {})
+    with tempfile.TemporaryDirectory() as temp:
+        resolver = Path(temp) / "benchmark.py"
+        resolver.write_bytes(bundle["workflow_tools/provenance/scripts/benchmark.py"])
+        verify_references(human, targets, scope, mounts, resolver)
 
     values = dict(setup.get("fields", {}))
     values.setdefault("project", human.name)
@@ -213,7 +245,8 @@ def plan(args, root):
         inspect.difference(before, text.encode(), rel, rel + " (installed)")
     print("Private retry receipt: .workflow-install (approved plan SHA-256)")
     upgrade.save_plan(root, args.plan, dict(version="fresh-1", workspace=str(root), human=str(human),
-                      workflow=str(workflow), release=release, baseline=baseline, repos=repos, files=files))
+                      workflow=str(workflow), release=release, baseline=baseline, repos=repos, files=files,
+                      registration_scope=scope, input_mounts=mounts))
 
 
 def execute(args, root):
@@ -318,6 +351,9 @@ def execute(args, root):
     tools = root / "workflow_tools"
     subprocess.run([sys.executable, tools / "research_state.py", human, "--check",
                     root / "AGENTS.md", memory / "checkpoint.md"], check=True)
+    targets = json.loads((repo / "PROJECT.json").read_text())["tex"]["targets"]
+    verify_references(human, targets, p.get("registration_scope"), p.get("input_mounts", {}),
+                      tools / "provenance/scripts/benchmark.py")
     for script, arguments in (("check-baseline/scripts/session.py", ["resume", "--human", human]),
                               ("prepare-local-review/scripts/handoff.py", [human])):
         subprocess.run([sys.executable, tools / script, *arguments], cwd=root, check=True)
