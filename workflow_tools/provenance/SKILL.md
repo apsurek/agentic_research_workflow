@@ -76,3 +76,5 @@ Review EXHIBIT_LINKS.proposed.json and any export_confirmations/ records with Gi
 The browser also offers Download proposed register for an existing reference version after checking the chain. Review that candidate before integrating it.
 
 Use --mount before the subcommand for every external alias. Publication remains subject to accepted-main benchmark verification.
+
+For a teaching repository, put its example-specific instructions in LINK_MAP_WALKTHROUGH.txt at the checkout root. The Help dialog shows the example section only when this file contains text. Ordinary installations use the general Help.

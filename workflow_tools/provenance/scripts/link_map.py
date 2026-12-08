@@ -4,6 +4,7 @@ from contextlib import contextmanager
 import argparse
 import fcntl
 import hashlib
+from html import escape
 import json
 import os
 from pathlib import Path
@@ -207,7 +208,7 @@ def directory_lock(root):
 
 
 def serve(mapping, open_browser):
-    page = Path(__file__).with_name("link_map.html").read_bytes()
+    template = Path(__file__).with_name("link_map.html").read_text(encoding="utf-8")
     token = secrets.token_urlsafe(32)
 
     class Handler(BaseHTTPRequestHandler):
@@ -222,7 +223,14 @@ def serve(mapping, open_browser):
         def do_GET(self):
             if self.path != "/" + token:
                 return self.reply(404, b"{}")
-            self.reply(200, page, "text/html; charset=utf-8")
+            example = mapping.repo / "LINK_MAP_WALKTHROUGH.txt"
+            section = ""
+            if example.is_file() and not example.is_symlink():
+                guide = example.read_text(encoding="utf-8").strip()
+                if guide:
+                    section = f'<section><h3>Example walkthrough</h3><p class="guide">{escape(guide)}</p></section>'
+            page = template.replace("<!-- repository walkthrough -->", section)
+            self.reply(200, page.encode("utf-8"), "text/html; charset=utf-8")
 
         def do_POST(self):
             if (

@@ -77,6 +77,15 @@ with tempfile.TemporaryDirectory() as tmp:
         # Browsers may preconnect without sending an HTTP request on that socket.
         with socket.create_connection(("127.0.0.1", int(origin.rsplit(":", 1)[1]))) as idle:
             assert b"Explore dependencies" in urllib.request.urlopen(url, timeout=3).read()
+        def help_page():
+            return urllib.request.urlopen(url, timeout=3).read().decode()
+
+        normal = help_page()
+        assert "How to map a processing step" in normal and "Example walkthrough" not in normal
+        assert "render-receipt.json" not in normal and "mean-table.tex" not in normal
+        (repo / "LINK_MAP_WALKTHROUGH.txt").write_text("Choose the <example> exhibit.")
+        example = help_page()
+        assert "Example walkthrough" in example and "Choose the &lt;example&gt; exhibit." in example
         assert "responses" in api({"action": "state"})["nodes"]
         assert any(
             row.get("file") == "values.csv"
