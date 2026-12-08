@@ -3,21 +3,28 @@
 <title>Research link map</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#f6f5ef;color:#20352f;font:16px/1.45 system-ui,sans-serif}header{border-bottom:1px solid #bbc8bc;padding:20px 4vw;background:#e6ede3}h1,h2{font-family:Georgia,serif;font-weight:500;margin:0}h1{font-size:2.1rem}h2{margin-bottom:16px}main{display:grid;grid-template-columns:minmax(320px,1fr) minmax(360px,1.35fr);gap:32px;padding:24px 4vw}label{display:block;font-size:.88rem;font-weight:600;margin:12px 0 4px}input,select,textarea,button{font:inherit;padding:7px 10px;border:1px solid #9aa99d;border-radius:4px;background:white;color:inherit}input,select,textarea{width:100%}button{cursor:pointer}button:hover{background:#e1ece4}.pair{display:flex;gap:7px}.pair>*{min-width:0}.pair input{flex:1}button.primary{background:#275646;color:white;margin-top:15px}.flow{border-left:2px solid #85a791;padding-left:18px;display:grid;gap:7px}.flow button{text-align:left;overflow-wrap:anywhere}.meta{font-size:.82rem;color:#52695c}.group{margin:18px 0 5px}output{display:block;margin:12px 0;white-space:pre-wrap;overflow-wrap:anywhere}dialog{width:min(580px,90vw);max-height:80vh}#files{display:grid;gap:4px;margin:8px 0}#files button{text-align:left}#replace{width:auto}small{display:block;color:#52695c}@media(max-width:800px){main{grid-template-columns:1fr}}
+header{display:flex;align-items:center;justify-content:space-between;gap:1rem}dialog::backdrop{background:#16291e70}dialog{border:1px solid #85958a;border-radius:8px;padding:22px}dialog h3{margin-bottom:4px}dialog p{margin-top:4px}code{overflow-wrap:anywhere}select:disabled{opacity:.65}
 </style>
-<header><h1>Research link map</h1></header>
-<main><section><h2>Assign an export</h2>
-<form id="form"><label for="target">Manuscript target</label><input id="target" required list="targets"><datalist id="targets"></datalist>
-<label for="label">Exhibit label</label><input id="label" required list="labels"><datalist id="labels"></datalist>
-<label for="input">Input file</label><div class="pair"><input id="input" required><button type="button" data-file="input">Browse</button></div>
-<label for="output">Output it produced</label><div class="pair"><input id="output" required><button type="button" data-file="output">Browse</button></div>
-<label for="kind">Evidence</label><select id="kind"><option value="lead">Candidate link · needs confirmation</option><option value="receipt">Production receipt</option><option value="researcher_confirmation">Researcher confirmation</option></select>
-<div id="receiptBox" hidden><label for="receipt">Receipt file</label><div class="pair"><input id="receipt"><button type="button" data-file="receipt">Browse</button></div></div>
+<header><h1>Research link map</h1><button id="helpButton" aria-haspopup="dialog">Help</button></header>
+<main><section><h2>Map one processing step</h2><p>Choose a table or figure, then identify a file used in one step and the file that step produced.</p>
+<form id="form"><label for="target">Manuscript target</label><select id="target" required><option value="">Choose a manuscript</option></select>
+<label for="label">Exhibit label</label><select id="label" required disabled><option value="">Choose a manuscript first</option></select>
+<label for="input">Which file did this step read?</label><small id="inputHint">For a table, this could be the CSV containing the estimates.</small><div class="pair"><input id="input" required aria-describedby="inputHint"><button type="button" data-file="input">Browse</button></div>
+<label for="output">Which file did this step create?</label><small id="outputHint">For the same step, choose the table file written from those estimates.</small><div class="pair"><input id="output" required aria-describedby="outputHint"><button type="button" data-file="output">Browse</button></div>
+<label for="kind">How do you know these files are linked?</label><select id="kind" aria-describedby="kindHint"><option value="lead">I think this step used this file</option><option value="receipt">I have a saved record of the run</option><option value="researcher_confirmation">A researcher confirms this step</option></select><small id="kindHint">Save a lead to investigate. It stays open during verification.</small>
+<div id="receiptBox" hidden><label for="receipt">Run record (JSON receipt)</label><div class="pair"><input id="receipt"><button type="button" data-file="receipt">Browse</button></div></div>
 <div id="confirmBox" hidden><label for="researcher">Researcher</label><input id="researcher"><label for="operation">What produced or promoted this output?</label><input id="operation"><label for="confirmation">Researcher's confirmation</label><textarea id="confirmation"></textarea></div>
 <label><input id="replace" type="checkbox"> Replace existing draft link for this output</label>
-<button class="primary">Save draft link</button><output id="status" aria-live="polite"></output></form>
+<button class="primary" disabled>Save draft link</button><output id="status" aria-live="polite"></output></form>
 <div id="exportBox" hidden><label for="version">Reference version</label><select id="version"></select><button id="export">Download proposed register</button></div></section>
 <section><h2>Explore dependencies</h2><label for="search">Find a file, step or estimate</label><input id="search" placeholder="Search by name, stage or path">
 <label for="focus">Starting point</label><select id="focus"></select><div id="details"></div><div id="routes"></div><h3>Trace files</h3><label for="traceFile">Explore an exported trace JSON</label><input id="traceFile" type="file" accept=".json"><button id="reset">Return to checkout map</button></section></main>
+<dialog id="help" aria-labelledby="helpTitle"><h2 id="helpTitle">How to map a processing step</h2>
+<h3>Start with the exhibit</h3><p>Choose the document that contains the table or figure. Its exhibit labels appear in the second menu. If a label is missing, check the document’s TeX label and its registration in the project.</p>
+<h3>Follow one step at a time</h3><p>In the walkthrough, choose <b>paper</b> and <b>tab:mean</b>. The estimation step already links <code>inputs.json</code> to <code>values.csv</code>. To map the next step, choose <code>values.csv</code> as the file read and <code>mean-table.tex</code> as the file created. The rendering script is the operation connecting those files.</p>
+<h3>Choose the evidence you have</h3><ul><li><b>Possible link.</b> Save what you know now and investigate later.</li><li><b>Run record.</b> Choose the JSON receipt that records the command and the identities of both files. The walkthrough includes <code>render-receipt.json</code>.</li><li><b>Researcher confirmation.</b> Enter who confirmed the link, the operation they identified, and their actual statement.</li></ul>
+<h3>Review your work</h3><p>Save the draft, then select the file under <b>Explore dependencies</b>. Inputs lead backward and downstream uses lead forward. To add evidence to a saved lead, select the same files, change the evidence and check <b>Replace existing draft link</b>. A complete chain for a registered version can be downloaded for review.</p>
+<form method="dialog"><button>Close help</button></form></dialog>
 <dialog id="picker"><h2>Choose a file</h2><p id="folder"></p><input id="filter" placeholder="Filter this directory" aria-label="Filter this directory"><div id="files"></div><button id="up">Back</button> <button id="cancel">Close</button></dialog>
 <script>
 const el=id=>document.getElementById(id);
@@ -47,9 +54,23 @@ function drawGraph(){
  for(const [t,labels] of Object.entries(data.draft))for(const [l,links] of Object.entries(labels))
    addLinks(Object.values(links),t,l,'Draft');
  const targets=new Set([...Object.keys(data.labels),...Object.keys(data.draft),...Object.keys(data.references)]);
- el('targets').replaceChildren(...Array.from(targets,t=>new Option(t,t)));labels(); choices()
+ populate('target',targets,'Choose a manuscript','No manuscript targets found',el('target').value);
+ labels(el('label').value); choices()
 }
-function labels(){const t=el('target').value;const ls=new Set([...(data.labels[t]||[]),...Object.keys(data.draft[t]||{}),...Object.keys(data.references[t]||{})]);el('labels').replaceChildren(...Array.from(ls,l=>new Option(l,l))); versions()}
+function populate(id,values,prompt,empty,previous){
+ const options=[...values].sort();
+ const menu=el(id);
+ menu.replaceChildren(new Option(options.length?prompt:empty,''),...options.map(v=>new Option(v,v)));
+ menu.value=options.includes(previous)?previous:'';
+ menu.disabled=!options.length
+}
+function labels(previous=''){
+ const t=el('target').value;
+ const options=new Set([...(data.labels[t]||[]),...Object.keys(data.draft[t]||{}),...Object.keys(data.references[t]||{})]);
+ populate('label',options,'Choose a table or figure',t?'No exhibit labels found for this manuscript':'Choose a manuscript first',previous);
+ el('form').querySelector('button.primary').disabled=!el('label').value;
+ versions()
+}
 function versions(){const e=data.references[el('target').value]?.[el('label').value];el('version').replaceChildren(...Object.keys(e?.versions||{}).map(v=>new Option(v,v)));el('exportBox').hidden=!e}
 function choices(){const sel=el('focus'),old=sel.value,q=el('search').value.toLowerCase();sel.replaceChildren();
  for(const [id,n] of nodes)if([id,n.text,n.path,n.stage].join(' ').toLowerCase().includes(q))sel.add(new Option(n.text+' · '+n.stage,id));
@@ -60,7 +81,7 @@ function show(){
  if(!n){r.textContent='No matching links.';return}
  el('details').append(make('small',n.path||id));
  if(n.path)for(const field of ['input','output']){
-   const b=make('button','Use as '+field);b.onclick=()=>el(field).value=n.path;el('details').append(b)
+   const b=make('button',field==='input'?'Use as file read':'Use as file created');b.onclick=()=>el(field).value=n.path;el('details').append(b)
  }
  for(const [name,side,other] of [['Inputs','b','a'],['Downstream uses','a','b']]){
    const heading=make('h3',name);heading.className='group';r.append(heading);
@@ -74,7 +95,8 @@ function show(){
 async function refresh(){data=await api('state');drawGraph()}
 el('form').onsubmit=async e=>{e.preventDefault();try{const v={};for(const k of ['target','label','input','output','kind','receipt','operation','researcher','confirmation'])v[k]=el(k).value;
  await api('assign',{...v,replace:el('replace').checked});el('replace').checked=false;await refresh();el('status').value='Saved in the review draft.'}catch(err){el('status').value=err.message}};
-el('kind').onchange=()=>{el('receiptBox').hidden=el('kind').value!=='receipt';el('confirmBox').hidden=el('kind').value!=='researcher_confirmation'};
+el('helpButton').onclick=()=>el('help').showModal();
+el('kind').onchange=()=>{el('kindHint').textContent={lead:'Save a lead to investigate. It stays open during verification.',receipt:'Choose the JSON receipt that records this command and identifies both files by checksum.',researcher_confirmation:'Record who confirmed this operation and what they said about these two files.'}[el('kind').value];el('receiptBox').hidden=el('kind').value!=='receipt';el('confirmBox').hidden=el('kind').value!=='researcher_confirmation'};
 el('traceFile').onchange=async()=>{try{
  const f=el('traceFile').files[0];if(!f)return;
  const trace=JSON.parse(await f.text());if(!trace.nodes||!Array.isArray(trace.edges)||!['forward','backward'].includes(trace.direction))throw Error('Choose a provenance trace JSON file.');
@@ -83,7 +105,7 @@ el('traceFile').onchange=async()=>{try{
  nodes=selected;edges=links;el('search').value='';choices();el('status').value='Exploring '+f.name
  }catch(e){el('status').value=e.message}};
 el('reset').onclick=()=>{el('traceFile').value='';el('search').value='';drawGraph();el('status').value=''};
-el('label').oninput=versions;
+el('label').onchange=()=>{el('form').querySelector('button.primary').disabled=!el('label').value;el('replace').checked=false;versions()};
 el('export').onclick=async()=>{try{
  const target=el('target').value,label=el('label').value,version=el('version').value;
  const chain=await api('chain',{target,label,version});
@@ -92,7 +114,7 @@ el('export').onclick=async()=>{try{
  const a=document.createElement('a');a.href=url;a.download='EXHIBIT_REFERENCES.proposed.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
  el('status').value='Prepared register for review.'
  }catch(e){el('status').value=e.message}};
-el('focus').onchange=show;el('search').oninput=choices;el('target').oninput=labels;
+el('focus').onchange=show;el('search').oninput=choices;el('target').onchange=()=>{labels();el('replace').checked=false};
 function listFiles(){el('files').replaceChildren();for(const f of files.filter(x=>x.name.toLowerCase().includes(el('filter').value.toLowerCase()))){
  const b=make('button',f.name+(f.file?'':'/')); b.onclick=()=>{if(f.file){el(fileField).value=f.file;el('picker').close()}else openDir(f.prefix)};el('files').append(b)}}
 async function openDir(prefix,add=true){try{files=await api('browse',{prefix});if(add)history.push(prefix);el('folder').textContent=prefix||'Available locations';el('filter').value='';listFiles()}catch(e){el('folder').textContent=e.message}}
