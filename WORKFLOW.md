@@ -283,3 +283,5 @@ For fresh installations with TeX targets, include a registration_scope object in
 4. After researcher acceptance on canonical main, regenerate the plan and rerun apply and verify. A missing, stale or conflicting required reference blocks installation. Display the blocked exhibits and next registration action. Never report that a separate numerical comparison completed installation.
 
 The accepted-reference resolver enforces an ordered, evidence-backed export chain from the included exhibit through its numeric export to its input manifest. An unresolved link blocks scoped installation and the benchmark check. Adoption inventory in a fresh-installed research workspace records the missing link as an exhibit gap. The researcher's confirmed identification and a recorded production receipt are distinct evidence types. See the provenance procedure for record formats.
+
+During registration the researcher can assign export links through the provenance link_map.py browser editor or its assign command. Both write the same review draft. Use the explorer to inspect registered processing steps and follow inputs or downstream uses when tracing an uncertain export.

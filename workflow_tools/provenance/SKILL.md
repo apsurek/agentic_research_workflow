@@ -55,3 +55,24 @@ Pin a manifest identifying the actual input versions. The resolver verifies mani
 Every active reference also requires an export_chain array in reverse production order. Each link has input and output records with path and sha256, plus evidence of the form {"kind":"receipt","record":{"path":"...","sha256":"..."}}. Start with the exact included source bytes, pass through the registered estimates artifact, and end at the input manifest. Include each intermediate rendering or promotion. A receipt is a JSON record naming the same input and output, the operation, and the recorded command array. Preserve recorded evidence; never invent a historical command or receipt. A reviewed manifest can identify multiple input datasets.
 
 At the first unsupported link, present the known downstream file and candidate upstream exports and ask the researcher which export and operation supplied it. A researcher-confirmed link uses kind researcher_confirmation and a pinned JSON record with the exact endpoints, operation, researcher and their actual confirmation. Preserve this attribution during review. Record an answer that only identifies a candidate as a lead; finish resolving its artifact identity before proposing registration. Matching output values are insufficient evidence. Existing entries without a chain require reconciliation on the next check.
+
+### Assign and explore export links
+
+From the writable trial research checkout, launch the local browser editor with Python and the project's normal provenance dependencies. Use the same mount aliases as the research pipeline.
+
+    python3 ../workflow_tools/provenance/scripts/link_map.py --repo . --mount data=/path/to/holdings gui
+
+Choose a manuscript target and exhibit label. Browse to the input and its output, then save a candidate, attach a production receipt, or record the researcher's actual confirmation. A lead stays unresolved. Explore the incoming and outgoing dependencies of a selected step or file. The explorer can also open JSON exported by provenance.py trace, including backward traces. Closing the server with Ctrl-C ends the local session.
+
+The CLI writes the identical review draft:
+
+    python3 ../workflow_tools/provenance/scripts/link_map.py --repo . assign --target manuscript --label tab:allocation --input results/estimates.csv --output tables/allocation.tex
+    python3 ../workflow_tools/provenance/scripts/link_map.py --repo . assign --target manuscript --label tab:allocation --input results/estimates.csv --output tables/allocation.tex --replace --kind receipt --receipt receipts/allocation.json
+
+Review EXHIBIT_LINKS.proposed.json and any export_confirmations/ records with Git. Once the intended reference version and endpoints are defined in the checkout register, use the chain command to emit its evidence-checked export_chain array for the registration review:
+
+    python3 ../workflow_tools/provenance/scripts/link_map.py --repo . chain --target manuscript --label tab:allocation --version corrected
+
+The browser also offers Download proposed register for an existing reference version after checking the chain. Review that candidate before integrating it.
+
+Use --mount before the subcommand for every external alias. Publication remains subject to accepted-main benchmark verification.
