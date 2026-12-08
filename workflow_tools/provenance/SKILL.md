@@ -25,3 +25,29 @@ An estimate family points to a CSV snapshot and declares its key columns, value 
 Validation checks schema and lineage. Add --values to check file availability, registered hashes, code anchors, unique result keys and the displayed values. An unmapped external alias reports unverified and returns nonzero. Re-execute trusted research code separately when reproduction is requested. Report which files, cells or plotted elements were compared and any remaining differences.
 
 For an existing project, first run the pipeline inventory on its registered manuscript targets and data directories. Review both input registration and published-output tracing. Record exact unresolved read sites and prepared-input boundaries before selecting the next flow. See workflow_tools/pipeline/SKILL.md. Version 2 of PROVENANCE.json stores estimate definitions and exhibit cell mappings; it reads executable steps and artifact paths from the PROJECT.json pipeline register. Version 1 remains self-contained.
+
+### Accepted exhibit references
+
+Use benchmark.py before a reproduction run and again with the candidate full-precision CSV after the run. The canonical repository is the human checkout designated by the workspace baseline. Both CSVs must expose the registered keys, fields and selector columns. An empty selector selects the whole file. Numeric fields use explicit absolute tolerances. Preserve the resolution output with the run and confirm the accepted commit is still current before closeout.
+
+    python3 workflow_tools/provenance/scripts/benchmark.py --canonical "$human" --target manuscript --label tab:allocation --mount data="$data"
+    # Repeat with --candidate /path/to/refit.csv to compare.
+
+Track EXHIBIT_REFERENCES.json on accepted main. Key it by document target then exhibit label. Put a matching standalone comment in the included exhibit source, for example `% workflow-reference tab:allocation correction-v2`. Confirm actual document inclusion with the TeX inventory. Example register entry under the two keys:
+
+    {
+      "source": "tables/allocation.tex",
+      "active_reference": "correction-v2",
+      "versions": {
+        "correction-v2": {
+          "producer_commit": "<full research Git commit>",
+          "input_manifest": {"path": "manifests/allocation.json", "sha256": "<digest>"},
+          "estimates": {"path": "data:accepted/allocation.csv", "sha256": "<digest>"},
+          "selector": {"model": "allocation"},
+          "keys": ["programme", "specification", "term"],
+          "fields": {"estimate": 1e-8, "se": 1e-8, "p": 1e-8}
+        }
+      }
+    }
+
+Pin a manifest identifying the actual input versions. The resolver verifies manifest bytes. Verify the underlying datasets against that manifest through the pipeline. For legacy or non-CSV products propose an auditable keyed comparison export and obtain acceptance before using it. Never let a candidate replace its own comparator. Review display changes with the exhibit's registered formatting and cell mappings.

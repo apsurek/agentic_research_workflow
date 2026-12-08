@@ -47,3 +47,5 @@ During installation and upgrade, verify the canonical draft and TeX paths, carry
 For new empirical work and explicitly adopted flows, follow the numbered pipeline and flow-adoption procedure in WORKFLOW.md. Inventory inputs and published outputs independently before registering them. Run the coverage report after each adopted flow and record the next unresolved input or exhibit. Keep unrelated legacy work in the inventory.
 
 A flow passes acceptance only when every detected uncertainty has an explicit, current, item-specific user decision and all deterministic checks pass. Surface the finding IDs and evidence to the researcher. The researcher runs the interactive approval command. Agents must never create, edit, simulate or infer user decisions in a real project. Synthetic approval fixtures belong only in disposable tests.
+
+Before comparing or reproducing a published exhibit, resolve its active reference from accepted canonical main using the benchmark procedure in WORKFLOW.md. Stop on absent, conflicting or changed evidence. Validate the research specification independently.
