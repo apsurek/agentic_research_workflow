@@ -94,7 +94,11 @@ def verify_references(human, targets, scope, mounts, resolver):
                 command.extend(["--mount", f"{alias}={location}"])
             check = subprocess.run(command, capture_output=True, text=True)
             if check.returncode:
-                missing.append(f"{target} / {label}: {check.stderr.strip()}")
+                matches = inspect.git(human, "grep", "-l", "-F", "-e", f"\\label{{{label}}}",
+                                      "main", "--", "*.tex")
+                sources = matches.stdout.decode().strip() or "(no literal label found)"
+                missing.append(f"{target} / {label}: {check.stderr.strip()}\n"
+                               f"Candidate exhibit sources on main (verify inclusion):\n{sources}")
     if missing:
         raise ValueError("Installation blocked pending exhibit registration:\n" + "\n".join(missing)
                          + "\nFollow the exhibit registration procedure in WORKFLOW.md. "
