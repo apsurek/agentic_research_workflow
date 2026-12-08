@@ -20,6 +20,51 @@ def unique(pairs):
     return values
 
 
+def verify_chain(reference, exhibit, content):
+    """Walk backward from the included exhibit to the estimates and prepared input manifest."""
+    stage = exhibit["source"]
+    expected = None
+    seen = set()
+    estimates = reference["estimates"]
+    found_estimates = False
+    links = reference.get("export_chain", [])
+    if not isinstance(links, list):
+        raise ValueError("Expected an ordered export_chain list")
+    for link in links:
+        if stage in seen:
+            raise ValueError(f"Repeated export stage: {stage}")
+        seen.add(stage)
+        if link.get("output", {}).get("path") != stage or (expected and link["output"] != expected):
+            break
+        content(link["output"])
+        upstream = link.get("input")
+        if not isinstance(upstream, dict):
+            break
+        evidence = link.get("evidence", {})
+        kind = evidence.get("kind")
+        if kind not in {"receipt", "researcher_confirmation"} or not evidence.get("record"):
+            break
+        proof = json.loads(content(evidence["record"]), object_pairs_hook=unique)
+        if (proof.get("input") != upstream or proof.get("output") != link["output"]
+                or not isinstance(proof.get("operation"), str) or not proof["operation"].strip()):
+            raise ValueError(f"Evidence does not identify the export operation and its exact endpoints: {stage}")
+        if kind == "researcher_confirmation":
+            if not all(isinstance(proof.get(k), str) and proof[k].strip()
+                       for k in ("researcher", "confirmation")):
+                raise ValueError(f"Missing researcher identification or confirmation for {stage}")
+        elif not isinstance(proof.get("command"), list) or not proof["command"]:
+            raise ValueError(f"Missing recorded producer command for {stage}")
+        content(upstream)
+        found_estimates |= upstream == estimates
+        stage = upstream["path"]
+        expected = upstream
+        if expected == reference["input_manifest"] and found_estimates and len(seen) == len(links):
+            return
+    raise ValueError(f"Export chain unresolved at {stage}. Ask the researcher which input export "
+                     "and writer or promotion step supplied this file. Record the answer before retrying. "
+                     "Attribute any discrepancy to the replay until the canonical chain is established.")
+
+
 def resolve(args):
     def git(*argv):
         return subprocess.check_output(["git", "-C", args.canonical, *argv])
@@ -31,8 +76,15 @@ def resolve(args):
             raise ValueError(f"Expected repository-relative path: {path}")
         return git("show", f"{main}:{path}")
 
+    if subprocess.run(["git", "-C", args.canonical, "cat-file", "-e",
+                       f"{main}:EXHIBIT_REFERENCES.json"], stderr=subprocess.DEVNULL).returncode:
+        raise ValueError(f"Export chain unresolved for {args.target} / {args.label}. "
+                         "Which export and writer supplied the included exhibit? No accepted register exists.")
     register = json.loads(tracked("EXHIBIT_REFERENCES.json"), object_pairs_hook=unique)
-    exhibit = register[args.target][args.label]
+    exhibit = register.get(args.target, {}).get(args.label)
+    if exhibit is None:
+        raise ValueError(f"Export chain unresolved for {args.target} / {args.label}. "
+                         "Which export and writer supplied the included exhibit? No accepted entry exists.")
     active = exhibit["active_reference"]
     reference = exhibit["versions"][active]
     source = tracked(exhibit["source"]).decode()
@@ -62,6 +114,7 @@ def resolve(args):
             raise ValueError(f"Reference checksum mismatch: {path}")
         return data
 
+    verify_chain(reference, exhibit, content)
     content(reference["input_manifest"])
     archived = content(reference["estimates"]).decode("utf-8-sig")
     keys, fields = reference["keys"], reference["fields"]

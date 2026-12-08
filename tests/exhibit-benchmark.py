@@ -28,6 +28,19 @@ with TemporaryDirectory() as tmp:
     reference = dict(producer_commit=git('rev-parse', 'HEAD'), keys=['id'], fields={'b': 1e-8},
                      selector={}, estimates=dict(path='data:results.csv', sha256=digest(csv)),
                      input_manifest=dict(path=manifest.name, sha256=digest(manifest)))
+    def artifact(path):
+        return dict(path=path.name, sha256=digest(path))
+    chain = []
+    for operation, upstream, downstream in [
+        ('render', reference['estimates'], artifact(manuscript)),
+        ('estimate', artifact(manifest), reference['estimates']),
+    ]:
+        receipt = repo / (operation + '.json')
+        receipt.write_text(json.dumps(dict(operation=operation, command=[operation], input=upstream,
+                                           output=downstream)))
+        chain.append(dict(input=upstream, output=downstream, evidence=dict(kind='receipt', record=artifact(receipt))))
+        git('add', receipt.name)
+    reference['export_chain'] = chain
     entry = dict(source=manuscript.name, active_reference='current', versions={'current': reference})
     register = repo / 'EXHIBIT_REFERENCES.json'
     register.write_text(json.dumps({'paper': {'tab:a': entry}}))
@@ -50,6 +63,21 @@ with TemporaryDirectory() as tmp:
     csv.write_text('id,b\nx,0.5\n')
     git('restore', register.name)
     git('switch', '-q', 'main')
+    # Matching bytes and values cannot substitute for the export history.
+    for incomplete in ([], chain[:1], list(reversed(chain))):
+        reference['export_chain'] = incomplete
+        register.write_text(json.dumps({'paper': {'tab:a': entry}}))
+        git('commit', '-qam', 'Incomplete chain')
+        check(1, '--candidate', csv)
+    reference['export_chain'] = chain
+    record = repo / 'researcher.json'
+    record.write_text(json.dumps(dict(operation='render', input=chain[0]['input'], output=chain[0]['output'],
+                                      researcher='Researcher', confirmation='I promoted this export.')))
+    chain[0]['evidence'] = dict(kind='researcher_confirmation', record=artifact(record))
+    register.write_text(json.dumps({'paper': {'tab:a': entry}}))
+    git('add', record.name, register.name)
+    git('commit', '-qm', 'Accept identified promotion')
+    check(0)
     manuscript.write_text(manuscript.read_text().replace('current', 'older'))
     git('commit', '-qam', 'Conflicting manuscript reference')
     check(1)

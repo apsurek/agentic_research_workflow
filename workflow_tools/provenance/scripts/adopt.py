@@ -8,6 +8,7 @@ import io
 import json
 from pathlib import Path
 import sys
+import subprocess
 
 from jsonschema.exceptions import ValidationError
 
@@ -329,6 +330,26 @@ def reconcile(root, mounts, verify, receipt_dir=None):
         )
 
     publication = [output_row(doc, r) for doc, records in docs.items() for r in records]
+    # Installed research clones use the accepted human checkout recorded by the installer.
+    if root.name == "research" and (root.parent / ".workflow-install").is_file():
+        startup = (root.parent / "AGENTS.md").read_text().splitlines()
+        canonical = [line.removeprefix("Canonical human checkout: ") for line in startup
+                     if line.startswith("Canonical human checkout: ")]
+        for row in publication:
+            if len(canonical) != 1 or not row["label"]:
+                problem = "Identify the canonical checkout and stable exhibit label for export registration"
+            else:
+                cmd = [sys.executable, Path(__file__).with_name("benchmark.py"), "--canonical",
+                       canonical[0], "--target", row["document"], "--label", row["label"]]
+                for alias, location in mounts.items():
+                    cmd.extend(["--mount", f"{alias}={location}"])
+                check = subprocess.run(cmd, capture_output=True, text=True)
+                if check.returncode == 0:
+                    continue
+                problem = check.stderr.strip()
+            row["gaps"].append(problem)
+            row["trace"] = "incomplete"
+            gaps.add(f"{row['document']} / {row['label'] or row['site']}: {problem}")
     published = {f for row in publication for f in row["files"]}
     other = []
     for name in sorted(outputs - published - visited):
