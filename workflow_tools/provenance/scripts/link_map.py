@@ -11,7 +11,7 @@ import secrets
 import sys
 import tempfile
 import webbrowser
-from http.server import BaseHTTPRequestHandler, HTTPServer
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from benchmark import unique, verify_chain
 
@@ -250,7 +250,7 @@ def serve(mapping, open_browser):
             except (ValueError, KeyError, OSError, TypeError) as error:
                 self.reply(400, json.dumps(dict(error=str(error))).encode())
 
-    with HTTPServer(("127.0.0.1", 0), Handler) as server:
+    with ThreadingHTTPServer(("127.0.0.1", 0), Handler) as server:
         origin = f"http://127.0.0.1:{server.server_port}"
         url = origin + "/" + token
         print(url, flush=True)

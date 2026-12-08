@@ -4,6 +4,7 @@ import hashlib
 import json
 from pathlib import Path
 import shutil
+import socket
 import subprocess
 import sys
 import tempfile
@@ -73,7 +74,9 @@ with tempfile.TemporaryDirectory() as tmp:
             )
             return json.load(urllib.request.urlopen(req, timeout=5))
 
-        assert b"Explore dependencies" in urllib.request.urlopen(url).read()
+        # Browsers may preconnect without sending an HTTP request on that socket.
+        with socket.create_connection(("127.0.0.1", int(origin.rsplit(":", 1)[1]))) as idle:
+            assert b"Explore dependencies" in urllib.request.urlopen(url, timeout=3).read()
         assert "responses" in api({"action": "state"})["nodes"]
         assert any(
             row.get("file") == "values.csv"
