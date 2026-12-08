@@ -102,7 +102,8 @@ def verify_references(human, targets, scope, mounts, resolver):
     if missing:
         raise ValueError("Installation blocked pending exhibit registration:\n" + "\n".join(missing)
                          + "\nFollow the exhibit registration procedure in WORKFLOW.md. "
-                           "After acceptance on canonical main, regenerate the installation plan.")
+                           "If the export chain is unresolved, ask which estimate export or build command supplied the exhibit. "
+                           "Keep replay findings attributed to that replay. After acceptance on canonical main, regenerate the installation plan.")
 
 
 def plan(args, root):
