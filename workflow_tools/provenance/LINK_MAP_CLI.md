@@ -12,6 +12,7 @@ Use `--repo DIR` to select another checkout. Put global options before the subco
 - `--target` corresponds to **Manuscript target**. Use the document ID registered in PROJECT.json.
 - `--label` corresponds to **Exhibit label**. Use the table or figure's TeX label.
 - `--input` answers **Which file did this step read?**
+- Repeat `--additional-input PATH` for **Additional files read by this step**. The evidence JSON must list these artifacts under `additional_inputs`, sorted by path, each with its path and SHA-256.
 - `--output` answers **Which file did this step create?**
 
 Choose one processing step per assignment. Both files must exist. Use repository-relative paths or mounted paths.
@@ -31,6 +32,8 @@ For **I have a saved record of the run**, supply the JSON record produced by tha
 For **A researcher confirms this step**, supply the actual confirmation:
 
     python3 "$tool" assign --target DOCUMENT --label LABEL --input INPUT --output OUTPUT --replace --kind researcher_confirmation --researcher "NAME" --operation "OPERATION" --confirmation "STATEMENT"
+
+To reuse a **Saved researcher confirmation (JSON)**, pass `--kind researcher_confirmation --receipt FILE`.
 
 Use `--replace` only to change an existing draft assignment for the same output. In the GUI this is **Replace existing draft link for this output**. An incorrect receipt, changed bytes, or a cycle blocks the corresponding check. Both interfaces share the same draft and confirmation records.
 

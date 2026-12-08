@@ -48,6 +48,11 @@ def verify_chain(reference, exhibit, content):
         if (proof.get("input") != upstream or proof.get("output") != link["output"]
                 or not isinstance(proof.get("operation"), str) or not proof["operation"].strip()):
             raise ValueError(f"Evidence does not identify the export operation and its exact endpoints: {stage}")
+        extra = link.get("additional_inputs", [])
+        if not isinstance(extra, list) or proof.get("additional_inputs", []) != extra:
+            raise ValueError(f"Evidence differs for additional inputs: {stage}")
+        for artifact in extra:
+            content(artifact)
         if kind == "researcher_confirmation":
             if not all(isinstance(proof.get(k), str) and proof[k].strip()
                        for k in ("researcher", "confirmation")):

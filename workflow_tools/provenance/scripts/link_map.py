@@ -64,17 +64,26 @@ class Map:
         graph = self.repo / "PROVENANCE.json"
         nodes = {}
         if graph.exists():
-            from provenance import load
+            try:
+                from provenance import load
+            except ModuleNotFoundError as error:
+                raise ValueError(f"Reading PROVENANCE.json requires {error.name} in this Python environment") from error
 
             nodes = load(graph)[0]
         from discover import manuscript
 
         targets = read(self.repo / "PROJECT.json", {}).get("tex", {}).get("targets", {})
         labels = {}
+        exhibit_files = {}
         for target, config in targets.items():
             rows, _ = manuscript(self.repo, config["source"], set())
             labels[target] = sorted({row["label"] for row in rows if row["label"]})
+            exhibit_files[target] = {
+                label: sorted({f for row in rows if row["label"] == label for f in row["files"]})
+                for label in labels[target]
+            }
         return dict(
+            exhibit_files=exhibit_files,
             draft=self.state(),
             nodes=nodes,
             labels=labels,
@@ -113,6 +122,11 @@ class Map:
             raise ValueError("Choose an exhibit and two distinct files")
         source, output = self.artifact(src), self.artifact(dest)
         item = dict(input=source, output=output)
+        extra = values.get("additional_inputs", [])
+        if not isinstance(extra, list) or len(set([src, dest, *extra])) != len(extra) + 2:
+            raise ValueError("Choose distinct additional input files")
+        if extra:
+            item["additional_inputs"] = [self.artifact(path) for path in sorted(extra)]
         mode = values.get("kind", "lead")
         with directory_lock(self.repo):
             draft = self.state()
@@ -121,19 +135,29 @@ class Map:
                 raise ValueError(
                     "This output already has a draft link. Select Replace to change it."
                 )
-            parent = src
-            while parent in links and parent != dest:
-                parent = links[parent]["input"]["path"]
-            if parent == dest:
-                raise ValueError("The link would create a cycle")
-            if mode == "receipt":
+            pending = [src, *extra]
+            visited = set()
+            while pending:
+                parent = pending.pop()
+                if parent == dest:
+                    raise ValueError("The link would create a cycle")
+                if parent in links and parent not in visited:
+                    visited.add(parent)
+                    link = links[parent]
+                    pending.extend(f["path"] for f in [link["input"], *link.get("additional_inputs", [])])
+            if mode == "receipt" or (mode == "researcher_confirmation" and values.get("receipt")):
                 record = self.artifact(values["receipt"])
                 proof = read(self.path(record["path"]))
                 if (
                     proof.get("input") != source
                     or proof.get("output") != output
                     or not proof.get("operation")
-                    or not proof.get("command")
+                    or proof.get("additional_inputs", []) != item.get("additional_inputs", [])
+                    or (mode == "receipt" and not proof.get("command"))
+                    or (mode == "researcher_confirmation" and not all(
+                        isinstance(proof.get(k), str) and proof[k].strip()
+                        for k in ("researcher", "confirmation")
+                    ))
                 ):
                     raise ValueError(
                         "Receipt must identify the operation, command and exact file pair"
@@ -148,7 +172,7 @@ class Map:
                     raise ValueError(
                         "Supply the researcher's name, confirmation and operation"
                     )
-                proof.update(input=source, output=output)
+                proof.update(item)
                 data = (json.dumps(proof, indent=2, ensure_ascii=False) + "\n").encode()
                 digest = hashlib.sha256(data).hexdigest()
                 folder = self.repo / "export_confirmations"
@@ -282,6 +306,8 @@ def main():
     )
     for name in ("receipt", "researcher", "confirmation", "operation"):
         cmd.add_argument("--" + name, default="")
+    cmd.add_argument("--additional-input", action="append", dest="additional_inputs", default=[])
+
     cmd.add_argument("--replace", action="store_true")
     cmd = commands.add_parser(
         "chain", help="Print the verified export_chain array for review"

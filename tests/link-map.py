@@ -142,6 +142,21 @@ with tempfile.TemporaryDirectory() as tmp:
             "receipt.json"
         )
         assert len(json.loads(cli("chain", *args, "--version", "first"))) == 2
+        extra = repo / "controls.csv"
+        extra.write_text("id,x\nx,1\n")
+        args_extra = dict(update, additional_inputs=[extra.name])
+        record = api(args_extra)["evidence"]["record"]["path"]
+        api(dict(args_extra, receipt=record, researcher="", confirmation="", operation=""))
+        verified = json.loads(cli("chain", *args, "--version", "first"))
+        assert verified[0]["additional_inputs"] == [artifact(extra)]
+        try:
+            api(dict(update, receipt=record))
+            raise AssertionError("Accepted evidence for a different input set")
+        except urllib.error.HTTPError as error:
+            assert error.code == 400
+        extra.write_text("changed")
+        cli("chain", *args, "--version", "first", success=False)
+        api(update)
         estimates.write_text("id,b\nx,999\n")
         cli("chain", *args, "--version", "first", success=False)
         assert register.read_text() == original

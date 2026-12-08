@@ -11,10 +11,12 @@ dt{font-weight:650;margin-top:.7em}dd{margin:.15em 0 .6em}
 <main><section><h2>Map one processing step</h2><p>Choose a table or figure, then identify a file used in one step and the file that step produced.</p>
 <form id="form"><label for="target">Manuscript target</label><select id="target" required><option value="">Choose a manuscript</option></select>
 <label for="label">Exhibit label</label><select id="label" required disabled><option value="">Choose a manuscript first</option></select>
-<label for="input">Which file did this step read?</label><small id="inputHint">For a table, this could be the CSV containing the estimates.</small><div class="pair"><input id="input" required aria-describedby="inputHint"><button type="button" data-file="input">Browse</button></div>
-<label for="output">Which file did this step create?</label><small id="outputHint">For the same step, choose the table file written from those estimates.</small><div class="pair"><input id="output" required aria-describedby="outputHint"><button type="button" data-file="output">Browse</button></div>
-<label for="kind">How do you know these files are linked?</label><select id="kind" aria-describedby="kindHint"><option value="lead">I think this step used this file</option><option value="receipt">I have a saved record of the run</option><option value="researcher_confirmation">A researcher confirms this step</option></select><small id="kindHint">Save a lead to investigate. It stays open during verification.</small>
-<div id="receiptBox" hidden><label for="receipt">Run record (JSON receipt)</label><div class="pair"><input id="receipt"><button type="button" data-file="receipt">Browse</button></div></div>
+<label for="output">Which file did this step create?</label><small id="outputHint">Choose the output first to see which files could have produced it.</small><div class="pair"><select id="output" required aria-describedby="outputHint"></select><button type="button" data-file="output">Browse</button></div>
+<label for="input">Which file did this step read?</label><small id="inputHint">For a table, this could be the CSV containing the estimates.</small><div class="pair"><select id="input" required aria-describedby="inputHint"></select><button type="button" data-file="input">Browse</button></div>
+<label for="additional">Additional files read by this step</label><small>Select all other required inputs. Use Browse to add a file.</small><div class="pair"><select id="additional" multiple></select><button type="button" data-file="additional">Browse</button></div>
+<label for="kind">How do you know these files are linked?</label><select id="kind" required aria-describedby="kindHint"><option value="">Choose evidence</option><option value="lead">I think this step used this file</option><option value="receipt">I have a saved record of the run</option><option value="researcher_confirmation">A researcher confirms this step</option></select><small id="kindHint">Save a lead to investigate. It stays open during verification.</small>
+<div id="receiptBox" hidden><label for="receipt">Run record (JSON receipt)</label><div class="pair"><select id="receipt"></select><button type="button" data-file="receipt">Browse</button></div></div>
+<div id="confirmationFileBox" hidden><label for="confirmationFile">Saved researcher confirmation (JSON)</label><div class="pair"><select id="confirmationFile"></select><button type="button" data-file="confirmationFile">Browse</button></div><button id="newConfirmation" type="button">Enter a new confirmation</button></div>
 <div id="confirmBox" hidden><label for="researcher">Researcher</label><input id="researcher"><label for="operation">What produced or promoted this output?</label><input id="operation"><label for="confirmation">Researcher's confirmation</label><textarea id="confirmation"></textarea></div>
 <label><input id="replace" type="checkbox"> Replace existing draft link for this output</label>
 <button class="primary" disabled>Save draft link</button><output id="status" aria-live="polite"></output></form>
@@ -45,7 +47,7 @@ function drawGraph(){
    for(const parent of n.inputs)edge(parent,id,'Registered dependency')
  }
  function addLinks(links,target,label,source){
-   for(const link of links){const ids=[link.input,link.output].map(f=>{
+   for(const link of links)for(const input of [link.input,...link.additional_inputs||[]]){const ids=[input,link.output].map(f=>{
      const id=byPath.get(f.path)||'file:'+f.path;node(id,f.path,'export',f.path);return id
    }); edge(...ids,[target,label,source,link.evidence?.kind||'unconfirmed lead'].join(' · '))}
  }
@@ -61,7 +63,7 @@ function populate(id,values,prompt,empty,previous){
  const options=[...values].sort();
  const menu=el(id);
  menu.replaceChildren(new Option(options.length?prompt:empty,''),...options.map(v=>new Option(v,v)));
- menu.value=options.includes(previous)?previous:'';
+ menu.value=options.includes(previous)?previous:(options.length===1?options[0]:'');
  menu.disabled=!options.length
 }
 function labels(previous=''){
@@ -71,7 +73,103 @@ function labels(previous=''){
  el('form').querySelector('button.primary').disabled=!el('label').value;
  versions()
 }
-function versions(){const e=data.references[el('target').value]?.[el('label').value];el('version').replaceChildren(...Object.keys(e?.versions||{}).map(v=>new Option(v,v)));el('exportBox').hidden=!e}
+function versions(){
+ const entry=data.references[el('target').value]?.[el('label').value];
+ const menu=el('version');
+ menu.replaceChildren(...Object.keys(entry?.versions||{}).map(v=>new Option(v,v)));
+ if(entry)menu.value=entry.active_reference;
+ el('exportBox').hidden=!entry;
+ fillOutputs()
+}
+function scope(){
+ const target=el('target').value,label=el('label').value;
+ const entry=data.references[target]?.[label];
+ const reference=entry?.versions[el('version').value];
+ const links=[...(reference?.export_chain||[]),...Object.values(data.draft[target]?.[label]||{})];
+ return {reference,entry,links,files:data.exhibit_files[target]?.[label]||[]}
+}
+function paths(id,values){
+ populate(id,new Set(values.filter(Boolean)),'Choose a registered file','None identified — Browse','');
+}
+function registeredPath(n){return n?.path && (n.mount?n.mount+':':'')+n.path}
+function predecessors(path){
+ const found=new Set(),visited=new Set();
+ function visit(id){
+   if(visited.has(id))return;
+   visited.add(id);
+   const n=data.nodes[id],file=registeredPath(n);
+   if(file)found.add(file);
+   else for(const parent of n?.inputs||[])visit(parent)
+ }
+ for(const n of Object.values(data.nodes))if(registeredPath(n)===path)
+   for(const parent of n.inputs)visit(parent);
+ return [...found]
+}
+function fillOutputs(){
+ const {entry,reference,links,files}=scope();
+ const outputs=new Set([...files,entry?.source,reference?.estimates?.path,...links.map(l=>l.output.path)].filter(Boolean));
+ // Include intermediate products reachable from the selected exhibit.
+ for(const output of outputs)for(const parent of predecessors(output))
+   if(predecessors(parent).length)outputs.add(parent);
+ paths('output',[...outputs]);
+ fillInputs()
+}
+function fillInputs(){
+ const {entry,reference,links,files}=scope(),out=el('output').value;
+ const matched=links.filter(l=>l.output.path===out);
+ const parents=out?predecessors(out):[];
+ const suggested=out===reference?.estimates?.path?reference?.input_manifest?.path:
+   (out===entry?.source||files.includes(out)?reference?.estimates?.path:null);
+ paths('input',[...matched.map(l=>l.input.path),...parents,...(!parents.length&&!matched.length?[suggested]:[])].filter(p=>p!==out));
+ fillAdditional()
+}
+function fillAdditional(){
+ const out=el('output').value,input=el('input').value;
+ const matched=scope().links.filter(l=>l.output.path===out && l.input.path===input);
+ const options=new Set([...predecessors(out),...matched.flatMap(l=>(l.additional_inputs||[]).map(f=>f.path))]);
+ options.delete(input);
+ const menu=el('additional');
+ menu.replaceChildren(...[...options].sort().map(p=>new Option(p,p,true,true)));
+ if(!options.size)menu.add(new Option('None identified — Browse',''));
+ menu.disabled=!options.size;
+ fillEvidence()
+}
+function selectedExtras(){return [...el('additional').selectedOptions].map(o=>o.value).filter(Boolean).sort()}
+function matchingEvidence(){
+ return scope().links.filter(l=>l.input.path===el('input').value && l.output.path===el('output').value &&
+   JSON.stringify((l.additional_inputs||[]).map(f=>f.path).sort())===JSON.stringify(selectedExtras()))
+}
+function fillEvidence(){
+ const matches=matchingEvidence(), kinds=new Set(matches.map(l=>l.evidence?.kind||'lead'));
+ el('kind').value=kinds.size===1?[...kinds][0]:(kinds.size?'':'lead');
+ for(const id of ['researcher','operation','confirmation'])el(id).value='';
+ el('replace').checked=false;
+ evidenceFields();
+}
+function evidenceFields(){
+ const kind=el('kind').value;
+ for(const [id,k] of [['receipt','receipt'],['confirmationFile','researcher_confirmation']])
+   paths(id,matchingEvidence().filter(l=>l.evidence?.kind===k).map(l=>l.evidence.record?.path));
+ el('kindHint').textContent={lead:'Save a lead to investigate. It stays open during verification.',receipt:'Choose the JSON receipt that records this command and identifies both files by checksum.',researcher_confirmation:'Choose a saved confirmation or enter a new statement.'}[kind]||'Choose the evidence for this step.';
+ el('receiptBox').hidden=kind!=='receipt';
+ el('confirmationFileBox').hidden=kind!=='researcher_confirmation';
+ el('confirmBox').hidden=true
+}
+function chooseFile(id,path){
+ const menu=el(id);
+ if(id==='additional'&&menu.disabled)menu.replaceChildren();
+ menu.disabled=false;
+ let option=[...menu.options].find(o=>o.value===path);
+ if(!option){option=new Option(path,path);menu.add(option)}
+ if(id==='additional')option.selected=true;else menu.value=path;
+ menu.dispatchEvent(new Event('change'))
+}
+el('output').onchange=fillInputs;
+el('input').onchange=fillAdditional;
+el('additional').onchange=fillEvidence;
+el('version').onchange=fillOutputs;
+el('confirmationFile').onchange=()=>el('confirmBox').hidden=true;
+el('newConfirmation').onclick=()=>{el('confirmationFile').value='';el('confirmBox').hidden=false};
 function choices(){const sel=el('focus'),old=sel.value,q=el('search').value.toLowerCase();sel.replaceChildren();
  for(const [id,n] of nodes)if([id,n.text,n.path,n.stage].join(' ').toLowerCase().includes(q))sel.add(new Option(n.text+' · '+n.stage,id));
  if([...sel.options].some(o=>o.value===old))sel.value=old;show()
@@ -81,7 +179,7 @@ function show(){
  if(!n){r.textContent='No matching links.';return}
  el('details').append(make('small',n.path||id));
  if(n.path)for(const field of ['input','output']){
-   const b=make('button',field==='input'?actionNames.read:actionNames.create);b.onclick=()=>el(field).value=n.path;el('details').append(b)
+   const b=make('button',field==='input'?actionNames.read:actionNames.create);b.onclick=()=>chooseFile(field,n.path);el('details').append(b)
  }
  for(const [name,side,other] of [[actionNames.inputs,'b','a'],[actionNames.uses,'a','b']]){
    const heading=make('h3',name);heading.className='group';r.append(heading);
@@ -94,15 +192,20 @@ function show(){
 }
 async function refresh(){data=await api('state');drawGraph()}
 el('form').onsubmit=async e=>{e.preventDefault();try{const v={};for(const k of ['target','label','input','output','kind','receipt','operation','researcher','confirmation'])v[k]=el(k).value;
- await api('assign',{...v,replace:el('replace').checked});el('replace').checked=false;await refresh();el('status').value='Saved in the review draft.'}catch(err){el('status').value=err.message}};
+ v.additional_inputs=selectedExtras();
+ if(v.kind==='researcher_confirmation')v.receipt=el('confirmationFile').value;
+ await api('assign',{...v,replace:el('replace').checked});el('replace').checked=false;await refresh();chooseFile('output',v.output);chooseFile('input',v.input);el('status').value='Saved in the review draft.'}catch(err){el('status').value=err.message}};
 // Use the controls themselves as the glossary headings, including punctuation.
 const actionNames = {read:'Use as file read',create:'Use as file created',inputs:'Inputs',uses:'Downstream uses',empty:'None recorded'};
 const guideGroups = [
  ['Map one processing step', [
   ['@target','Choose the document containing the table or figure.'],
   ['@label','Choose its TeX label. Changing the manuscript clears this selection. If a label is missing, check the document registration and its TeX includes.'],
-  ['@input','Select the data or file consumed by this step. For example, a table writer reads estimates.'],
-  ['@output','Select the file written by the same step. Map a later rendering or copy operation as another link.'],
+  ['@additional','Other inputs registered for this step are selected together. Adjust the selection or use Browse. Evidence must identify every selected input.'],
+  ['@confirmationFile','Choose a saved JSON statement for this exact set of files.'],
+  ['#newConfirmation','Use this when the researcher is giving a new statement.'],
+  ['@input','After selecting the output, select the data or file consumed by this step. For example, a table writer reads estimates.'],
+  ['@output','Choose the file written by this step first. A sole registered choice is selected automatically. Browse can override it. Map a later rendering or copy operation as another link.'],
   ['@kind','Choose the evidence available for this pair of files.'],
   ['#kind option[value="lead"]','Records a possible link. It remains unresolved during verification.'],
   ['#kind option[value="receipt"]','Use when a run produced a JSON receipt for this exact input and output.'],
@@ -128,8 +231,8 @@ const guideGroups = [
   ['$inputs','Select a predecessor to follow the chain backward.'],
   ['$uses','Select a consumer to follow the chain forward.'],
   ['$empty','The map has no recorded neighbor in this direction.'],
-  ['$read','Put the selected file in the first file field.'],
-  ['$create','Put the selected file in the second file field.'],
+  ['$read','Use the selected file as the input.'],
+  ['$create','Use the selected file as the output.'],
   ['@traceFile','Open a JSON file exported by provenance.py trace. Its connections replace the current view.'],
   ['#reset','Switch back to the registered dependencies and draft links in this checkout.']
  ]],
@@ -147,7 +250,7 @@ for(const [group,items] of guideGroups){
  section.append(list);el('controlGuide').append(section)
 }
 el('helpButton').onclick=()=>el('help').showModal();
-el('kind').onchange=()=>{el('kindHint').textContent={lead:'Save a lead to investigate. It stays open during verification.',receipt:'Choose the JSON receipt that records this command and identifies both files by checksum.',researcher_confirmation:'Record who confirmed this operation and what they said about these two files.'}[el('kind').value];el('receiptBox').hidden=el('kind').value!=='receipt';el('confirmBox').hidden=el('kind').value!=='researcher_confirmation'};
+el('kind').onchange=evidenceFields;
 el('traceFile').onchange=async()=>{try{
  const f=el('traceFile').files[0];if(!f)return;
  const trace=JSON.parse(await f.text());if(!trace.nodes||!Array.isArray(trace.edges)||!['forward','backward'].includes(trace.direction))throw Error('Choose a provenance trace JSON file.');
@@ -167,7 +270,7 @@ el('export').onclick=async()=>{try{
  }catch(e){el('status').value=e.message}};
 el('focus').onchange=show;el('search').oninput=choices;el('target').onchange=()=>{labels();el('replace').checked=false};
 function listFiles(){el('files').replaceChildren();for(const f of files.filter(x=>x.name.toLowerCase().includes(el('filter').value.toLowerCase()))){
- const b=make('button',f.name+(f.file?'':'/')); b.onclick=()=>{if(f.file){el(fileField).value=f.file;el('picker').close()}else openDir(f.prefix)};el('files').append(b)}}
+ const b=make('button',f.name+(f.file?'':'/')); b.onclick=()=>{if(f.file){chooseFile(fileField,f.file);el('picker').close()}else openDir(f.prefix)};el('files').append(b)}}
 async function openDir(prefix,add=true){try{files=await api('browse',{prefix});if(add)history.push(prefix);el('folder').textContent=prefix||'Available locations';el('filter').value='';listFiles()}catch(e){el('folder').textContent=e.message}}
 for(const b of document.querySelectorAll('[data-file]'))b.onclick=()=>{fileField=b.dataset.file;history=[];el('picker').showModal();openDir('')};
 el('up').onclick=()=>{if(history.length>1){history.pop();openDir(history.at(-1),false)}};el('filter').oninput=listFiles;el('cancel').onclick=()=>el('picker').close();
