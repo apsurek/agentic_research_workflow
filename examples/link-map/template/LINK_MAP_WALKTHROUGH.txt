@@ -1,7 +1,7 @@
-In Manuscript target choose paper. In Exhibit label choose tab:mean. The three observations in inputs.json are 2, 4 and 6. The estimation step has already written their mean, 4.0, to values.csv.
+Under Manuscript target choose paper. Both tracks use the same observations, 2, 4 and 6, and the same estimate, 4.0.
 
-For Which file did this step create? choose mean-table.tex. Which file did this step read? fills with values.csv. Under How do you know these files are linked? choose I think this step used this file and click Save draft link. Download proposed register should report that the link is unresolved.
+Run receipt. Under Exhibit label choose tab:mean. Under Which file did this step create? choose mean-table.tex. The input fills with values.csv. How do you know these files are linked? shows I have a saved record of the run. Run record (JSON receipt) shows render-receipt.json.
 
-Now choose I have a saved record of the run. Under Run record (JSON receipt) click Browse, open Research checkout and choose render-receipt.json. Select Replace existing draft link for this output and click Save draft link. Under Reference version choose demo and click Download proposed register. The proposal should contain the estimation and rendering links.
+Researcher confirmation. Choose tab:captioned and captioned-table.tex. The renderer reads values.csv and caption.txt. Look under Additional files read by this step for caption.txt. The evidence shows A researcher confirms this step and the saved JSON statement. The named researcher and statement are fictional training data.
 
-In Explore dependencies, use Find a file, step or estimate to find mean-table.tex. Under Starting point select it and follow Inputs back through values.csv to inputs.json.
+For either track, Download proposed register checks the complete chain. To practice recovering an unresolved link, open the run receipt track, choose I think this step used this file, select Replace existing draft link for this output and click Save draft link. Verification now fails. Choose I have a saved record of the run, click Browse beside Run record (JSON receipt), open Research checkout and choose render-receipt.json. Select Replace existing draft link for this output and save again. Verification succeeds.

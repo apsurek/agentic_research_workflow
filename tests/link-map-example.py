@@ -20,8 +20,7 @@ cli_help = (root / "workflow_tools/provenance/LINK_MAP_CLI.md").read_text()
 walkthrough = (root / "examples/link-map/template/LINK_MAP_WALKTHROUGH.txt").read_text()
 for value, wording in evidence_options:
     assert f'#kind option[value="{value}"]' in page and wording in cli_help
-    if value != "researcher_confirmation":
-        assert wording in walkthrough
+    assert wording in walkthrough
 
 with tempfile.TemporaryDirectory() as directory:
     repo = Path(directory) / "practice"
@@ -48,7 +47,19 @@ with tempfile.TemporaryDirectory() as directory:
         "mean-table.tex",
     ]
     chain = ["./links", "chain", *scope, "--version", "demo"]
-    run(*assign)
+    assert json.loads(run(*chain))[0]["evidence"]["kind"] == "receipt"
+    second = ["./links", "chain", "--target", "paper", "--label", "tab:captioned", "--version", "demo"]
+    confirmed = json.loads(run(*second))
+    assert [edge["evidence"]["kind"] for edge in confirmed] == ["researcher_confirmation", "receipt"]
+    assert [f["path"] for f in confirmed[0]["additional_inputs"]] == ["caption.txt"]
+    caption = repo / "caption.txt"
+    original = caption.read_bytes()
+    caption.write_text("changed")
+    run(*second, ok=False)
+    run(*chain)
+    caption.write_bytes(original)
+    run(*second)
+    run(*assign, "--replace")
     run(*chain, ok=False)
     run(*assign, "--replace", "--kind", "receipt", "--receipt", "render-receipt.json")
     links = json.loads(run(*chain))

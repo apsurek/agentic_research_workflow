@@ -34,8 +34,19 @@ def build(operation):
             + row["value"]
             + "\\\\\n\\end{tabular}\n\\end{table}\n"
         )
+    elif operation == "render-captioned":
+        with Path("values.csv").open() as stream:
+            (row,) = csv.DictReader(stream)
+        caption = Path("caption.txt").read_text().strip()
+        Path("captioned-table.tex").write_text(
+            "% workflow-reference tab:captioned demo\n"
+            f"\\begin{{table}}\n\\caption{{{caption}}}\\label{{tab:captioned}}\n"
+            f"\\begin{{tabular}}{{lr}}Mean & {row['value']}\\\\\n"
+            "\\end{tabular}\n\\end{table}\n"
+        )
+        return
     else:
-        raise ValueError("Choose estimate or render")
+        raise ValueError("Choose estimate, render or render-captioned")
     save(
         operation + "-receipt.json",
         {

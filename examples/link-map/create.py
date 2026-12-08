@@ -29,6 +29,7 @@ def save(name, value):
 run("git", "init", "-q", "-b", "main")
 run("git", "config", "example.linkmap", str(tool))
 run("git", "config", "example.python", sys.executable)
+(repo / "caption.txt").write_text("Mean of the practice observations\n")
 save("inputs.json", {"observations": [2, 4, 6]})
 save(
     "PROJECT.json",
@@ -41,7 +42,7 @@ save(
     },
 )
 (repo / "paper.tex").write_text(
-    "\\documentclass{article}\n\\begin{document}\n\\input{mean-table}\n\\end{document}\n"
+    "\\documentclass{article}\n\\begin{document}\n\\input{mean-table}\n\\input{captioned-table}\n\\end{document}\n"
 )
 
 
@@ -61,7 +62,7 @@ def commit(message):
 
 commit("Add example inputs and producing code")
 producer = run("git", "rev-parse", "HEAD")
-for action in ("estimate", "render"):
+for action in ("estimate", "render", "render-captioned"):
     run(sys.executable, "build.py", action)
 receipt = json.loads((repo / "estimate-receipt.json").read_text())
 reference = {
@@ -72,33 +73,24 @@ reference = {
     "fields": {"value": 0},
     "selector": {},
 }
-save(
-    "EXHIBIT_REFERENCES.json",
-    {
-        "paper": {
-            "tab:mean": {
-                "source": "mean-table.tex",
-                "active_reference": "demo",
-                "versions": {"demo": reference},
-            }
-        }
-    },
-)
-run(
-    str(repo / "links"),
-    "assign",
-    "--target",
-    "paper",
-    "--label",
-    "tab:mean",
-    "--input",
-    "inputs.json",
-    "--output",
-    "values.csv",
-    "--kind",
-    "receipt",
-    "--receipt",
-    "estimate-receipt.json",
-)
-commit("Seed the estimation link and leave the rendering link for practice")
+exhibits = {}
+links = str(repo / "links")
+for label, output in [("tab:mean", "mean-table.tex"), ("tab:captioned", "captioned-table.tex")]:
+    scope = ["--target", "paper", "--label", label]
+    run(links, "assign", *scope, "--input", "inputs.json", "--output", "values.csv",
+        "--kind", "receipt", "--receipt", "estimate-receipt.json")
+    if label == "tab:mean":
+        evidence = ["--kind", "receipt", "--receipt", "render-receipt.json"]
+    else:
+        evidence = [
+            "--additional-input", "caption.txt", "--kind", "researcher_confirmation",
+            "--researcher", "Fictional example researcher",
+            "--operation", "python3 build.py render-captioned",
+            "--confirmation", "Synthetic training statement: the renderer read values.csv and caption.txt to write captioned-table.tex.",
+        ]
+    run(links, "assign", *scope, "--input", "values.csv", "--output", output, *evidence)
+    exhibits[label] = {"source": output, "active_reference": "demo", "versions": {"demo": reference}}
+
+save("EXHIBIT_REFERENCES.json", {"paper": exhibits})
+commit("Seed receipt-backed and researcher-confirmed exhibit chains")
 print(f"Created {repo}\nRun ./links help or ./links gui from that directory.")
