@@ -1,0 +1,4 @@
+#!/bin/sh
+set -eu
+cd "$(dirname "$0")"
+exec "$(git config --get example.python)" "$(git config --get example.linkmap)" --repo . "$@"

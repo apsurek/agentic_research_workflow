@@ -1,0 +1,7 @@
+In Manuscript target choose paper. In Exhibit label choose tab:mean. The three observations in inputs.json are 2, 4 and 6. The estimation step has already written their mean, 4.0, to values.csv.
+
+For Which file did this step read? choose values.csv. For Which file did this step create? choose mean-table.tex. Under How do you know these files are linked? choose I think this step used this file and click Save draft link. Download proposed register should report that the link is unresolved.
+
+Now choose I have a saved record of the run. Under Run record (JSON receipt) choose render-receipt.json. Select Replace existing draft link for this output and click Save draft link. Under Reference version choose demo and click Download proposed register. The proposal should contain the estimation and rendering links.
+
+In Explore dependencies, use Find a file, step or estimate to find mean-table.tex. Under Starting point select it and follow Inputs back through values.csv to inputs.json.

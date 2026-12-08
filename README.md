@@ -186,3 +186,14 @@ At the next session, read the previous closing checkpoint. It should identify th
 8. **Review the code together.** Take one substantive section at a time. The agent shows one code step, its inputs and its result, then waits for your decision before moving on.
 9. **Supply your section text.** Give the agent your approved wording. Your prose appears in black. The agent marks its proposed revisions in red.
 10. **Check the finished claims.** The agent traces your prose to the tables and figures, regenerates the exhibits, and independently reproduces estimates in another language where feasible. You receive the discrepancies and any items that remain unverified before deciding on corrections.
+
+### Try the research link map
+
+Create a standalone practice Git repository in a new directory:
+
+    python3 examples/link-map/create.py ../link-map-practice
+    cd ../link-map-practice
+    ./links help
+    ./links gui
+
+The example uses three local observations, creates real estimates and receipts, and leaves one export link for you to identify. The launcher uses the Python interpreter and workflow checkout that created it. The general [CLI guide](workflow_tools/provenance/LINK_MAP_CLI.md) also applies to installed research workspaces.

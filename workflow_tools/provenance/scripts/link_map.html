@@ -5,6 +5,7 @@
 *{box-sizing:border-box}body{margin:0;background:#f6f5ef;color:#20352f;font:16px/1.45 system-ui,sans-serif}header{border-bottom:1px solid #bbc8bc;padding:20px 4vw;background:#e6ede3}h1,h2{font-family:Georgia,serif;font-weight:500;margin:0}h1{font-size:2.1rem}h2{margin-bottom:16px}main{display:grid;grid-template-columns:minmax(320px,1fr) minmax(360px,1.35fr);gap:32px;padding:24px 4vw}label{display:block;font-size:.88rem;font-weight:600;margin:12px 0 4px}input,select,textarea,button{font:inherit;padding:7px 10px;border:1px solid #9aa99d;border-radius:4px;background:white;color:inherit}input,select,textarea{width:100%}button{cursor:pointer}button:hover{background:#e1ece4}.pair{display:flex;gap:7px}.pair>*{min-width:0}.pair input{flex:1}button.primary{background:#275646;color:white;margin-top:15px}.flow{border-left:2px solid #85a791;padding-left:18px;display:grid;gap:7px}.flow button{text-align:left;overflow-wrap:anywhere}.meta{font-size:.82rem;color:#52695c}.group{margin:18px 0 5px}output{display:block;margin:12px 0;white-space:pre-wrap;overflow-wrap:anywhere}dialog{width:min(580px,90vw);max-height:80vh}#files{display:grid;gap:4px;margin:8px 0}#files button{text-align:left}#replace{width:auto}small{display:block;color:#52695c}@media(max-width:800px){main{grid-template-columns:1fr}}
 header{display:flex;align-items:center;justify-content:space-between;gap:1rem}dialog::backdrop{background:#16291e70}dialog{border:1px solid #85958a;border-radius:8px;padding:22px}dialog h3{margin-bottom:4px}dialog p{margin-top:4px}code{overflow-wrap:anywhere}select:disabled{opacity:.65}
 .guide{white-space:pre-line}
+dt{font-weight:650;margin-top:.7em}dd{margin:.15em 0 .6em}
 </style>
 <header><h1>Research link map</h1><button id="helpButton" aria-haspopup="dialog">Help</button></header>
 <main><section><h2>Map one processing step</h2><p>Choose a table or figure, then identify a file used in one step and the file that step produced.</p>
@@ -21,10 +22,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:1rem}di
 <section><h2>Explore dependencies</h2><label for="search">Find a file, step or estimate</label><input id="search" placeholder="Search by name, stage or path">
 <label for="focus">Starting point</label><select id="focus"></select><div id="details"></div><div id="routes"></div><h3>Trace files</h3><label for="traceFile">Explore an exported trace JSON</label><input id="traceFile" type="file" accept=".json"><button id="reset">Return to checkout map</button></section></main>
 <dialog id="help" aria-labelledby="helpTitle"><h2 id="helpTitle">How to map a processing step</h2>
-<h3>Start with the exhibit</h3><p>Choose the document that contains the table or figure. Its exhibit labels appear in the second menu. If a label is missing, check the document’s TeX label and its registration in the project.</p>
-<h3>Follow one step at a time</h3><p>Choose a file the step read and the file it created. If another script processed that output before it reached the manuscript, add a separate link for that step.</p>
-<h3>Choose the evidence you have</h3><ul><li><b>Possible link.</b> Save what you know now and investigate later.</li><li><b>Run record.</b> Choose the JSON receipt that records the command and the identities of both files.</li><li><b>Researcher confirmation.</b> Enter who confirmed the link, the operation they identified, and their actual statement.</li></ul>
-<h3>Review your work</h3><p>Save the draft, then select the file under <b>Explore dependencies</b>. Inputs lead backward and downstream uses lead forward. To add evidence to a saved lead, select the same files, change the evidence and check <b>Replace existing draft link</b>. A complete chain for a registered version can be downloaded for review.</p>
+<div id="controlGuide"></div>
 <!-- repository walkthrough -->
 <form method="dialog"><button>Close help</button></form></dialog>
 <dialog id="picker"><h2>Choose a file</h2><p id="folder"></p><input id="filter" placeholder="Filter this directory" aria-label="Filter this directory"><div id="files"></div><button id="up">Back</button> <button id="cancel">Close</button></dialog>
@@ -83,13 +81,13 @@ function show(){
  if(!n){r.textContent='No matching links.';return}
  el('details').append(make('small',n.path||id));
  if(n.path)for(const field of ['input','output']){
-   const b=make('button',field==='input'?'Use as file read':'Use as file created');b.onclick=()=>el(field).value=n.path;el('details').append(b)
+   const b=make('button',field==='input'?actionNames.read:actionNames.create);b.onclick=()=>el(field).value=n.path;el('details').append(b)
  }
- for(const [name,side,other] of [['Inputs','b','a'],['Downstream uses','a','b']]){
+ for(const [name,side,other] of [[actionNames.inputs,'b','a'],[actionNames.uses,'a','b']]){
    const heading=make('h3',name);heading.className='group';r.append(heading);
    const group=make('div','');group.className='flow';r.append(group);
    const near=edges.filter(e=>e[side]===id);
-   if(!near.length)group.append(make('small','None recorded'));
+   if(!near.length)group.append(make('small',actionNames.empty));
    for(const e of near){const key=e[other],b=make('button',nodes.get(key)?.text||key);
      b.append(make('small',e.note));b.onclick=()=>{el('search').value='';choices();el('focus').value=key;show()};group.append(b)}
  }
@@ -97,6 +95,57 @@ function show(){
 async function refresh(){data=await api('state');drawGraph()}
 el('form').onsubmit=async e=>{e.preventDefault();try{const v={};for(const k of ['target','label','input','output','kind','receipt','operation','researcher','confirmation'])v[k]=el(k).value;
  await api('assign',{...v,replace:el('replace').checked});el('replace').checked=false;await refresh();el('status').value='Saved in the review draft.'}catch(err){el('status').value=err.message}};
+// Use the controls themselves as the glossary headings, including punctuation.
+const actionNames = {read:'Use as file read',create:'Use as file created',inputs:'Inputs',uses:'Downstream uses',empty:'None recorded'};
+const guideGroups = [
+ ['Map one processing step', [
+  ['@target','Choose the document containing the table or figure.'],
+  ['@label','Choose its TeX label. Changing the manuscript clears this selection. If a label is missing, check the document registration and its TeX includes.'],
+  ['@input','Select the data or file consumed by this step. For example, a table writer reads estimates.'],
+  ['@output','Select the file written by the same step. Map a later rendering or copy operation as another link.'],
+  ['@kind','Choose the evidence available for this pair of files.'],
+  ['#kind option[value="lead"]','Records a possible link. It remains unresolved during verification.'],
+  ['#kind option[value="receipt"]','Use when a run produced a JSON receipt for this exact input and output.'],
+  ['@receipt','Select the receipt containing the command, operation, paths and checksums.'],
+  ['#kind option[value="researcher_confirmation"]','Use when a researcher has identified the operation and both files.'],
+  ['@researcher','Enter the name of the researcher who confirmed the operation.'],
+  ['@operation','Describe how the input became the output, including any copy into the manuscript.'],
+  ['@confirmation','Record the researcher’s actual statement.'],
+  ['@replace','Select this to revise the link or its evidence for an output already in the review draft.'],
+  ['#form .primary','Write this assignment to EXHIBIT_LINKS.proposed.json. A saved link is still subject to review.'],
+  ['@version','Choose the registered version whose chain you want to check. This control appears for registered exhibits.'],
+  ['#export','Check the complete chain and download a proposed register. Missing evidence or changed files block the download.']
+ ]],
+ ['Choose a file', [
+  ['[data-file="input"]','Open the picker for the adjacent field. Start at Research checkout or a configured external data directory. Select folders to enter them and select a file to fill the field.'],
+  ['#filter','Narrow the list in the current directory by name.'],
+  ['#up','Return to the previous directory.'],
+  ['#cancel','Dismiss the picker without selecting a file.']
+ ]],
+ ['Explore dependencies', [
+  ['@search','Filter the starting points by name, stage or path.'],
+  ['@focus','Choose a file, step or estimate to see its recorded connections.'],
+  ['$inputs','Select a predecessor to follow the chain backward.'],
+  ['$uses','Select a consumer to follow the chain forward.'],
+  ['$empty','The map has no recorded neighbor in this direction.'],
+  ['$read','Put the selected file in the first file field.'],
+  ['$create','Put the selected file in the second file field.'],
+  ['@traceFile','Open a JSON file exported by provenance.py trace. Its connections replace the current view.'],
+  ['#reset','Switch back to the registered dependencies and draft links in this checkout.']
+ ]],
+ ['Help', [['#helpButton','Open this guide. Example repositories can supply an additional walkthrough.'],['#help button','Return to your work with your selections preserved.']]]
+];
+function guideTitle(key){
+ if(key.startsWith('$')) return actionNames[key.slice(1)];
+ const control=key.startsWith('@')?el(key.slice(1)).labels[0]:document.querySelector(key);
+ return (control.textContent.trim()||control.getAttribute('aria-label')).trim()
+}
+for(const [group,items] of guideGroups){
+ const section=make('section','');section.append(make('h3',group));
+ const list=make('dl','');
+ for(const [key,description] of items){list.append(make('dt',guideTitle(key)),make('dd',description))}
+ section.append(list);el('controlGuide').append(section)
+}
 el('helpButton').onclick=()=>el('help').showModal();
 el('kind').onchange=()=>{el('kindHint').textContent={lead:'Save a lead to investigate. It stays open during verification.',receipt:'Choose the JSON receipt that records this command and identifies both files by checksum.',researcher_confirmation:'Record who confirmed this operation and what they said about these two files.'}[el('kind').value];el('receiptBox').hidden=el('kind').value!=='receipt';el('confirmBox').hidden=el('kind').value!=='researcher_confirmation'};
 el('traceFile').onchange=async()=>{try{

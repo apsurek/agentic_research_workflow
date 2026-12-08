@@ -272,6 +272,7 @@ def main():
     parser.add_argument("--repo", type=Path, default=Path.cwd())
     parser.add_argument("--mount", action="append", default=[], metavar="ALIAS=DIR")
     commands = parser.add_subparsers(dest="command", required=True)
+    commands.add_parser("help", help="Read the CLI guide and any example walkthrough")
     commands.add_parser("gui").add_argument("--no-open", action="store_true")
     cmd = commands.add_parser("assign")
     for name in ("target", "label", "input", "output"):
@@ -288,6 +289,12 @@ def main():
     for name in ("target", "label", "version"):
         cmd.add_argument("--" + name, required=True)
     args = parser.parse_args()
+    if args.command == "help":
+        print((Path(__file__).resolve().parents[1] / "LINK_MAP_CLI.md").read_text())
+        example = args.repo / "LINK_MAP_CLI_WALKTHROUGH.md"
+        if example.is_file() and not example.is_symlink():
+            print(example.read_text())
+        return
     mounts = {
         k: Path(v).resolve(strict=True)
         for k, v in unique(x.split("=", 1) for x in args.mount).items()

@@ -1,0 +1,5 @@
+# Sample mean link map
+
+Run `./links gui` to open the editor. Choose **Help** and scroll to **Example walkthrough**. For a terminal walkthrough, run `./links help` or read LINK_MAP_CLI_WALKTHROUGH.md.
+
+The observations are 2, 4 and 6. Rebuild the CSV with `python3 build.py estimate` and the TeX table with `python3 build.py render`. These commands regenerate their corresponding receipts. The starting Git commit history preserves the example and the initial draft, so you can inspect your trial with `git diff`.

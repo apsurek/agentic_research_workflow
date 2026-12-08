@@ -78,3 +78,5 @@ The browser also offers Download proposed register for an existing reference ver
 Use --mount before the subcommand for every external alias. Publication remains subject to accepted-main benchmark verification.
 
 For a teaching repository, put its example-specific instructions in LINK_MAP_WALKTHROUGH.txt at the checkout root. The Help dialog shows the example section only when this file contains text. Ordinary installations use the general Help.
+
+Run link_map.py help for the full CLI guide. An example checkout can append a command walkthrough using LINK_MAP_CLI_WALKTHROUGH.md. The release README includes a standalone practice repository generator.
