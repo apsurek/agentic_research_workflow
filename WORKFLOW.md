@@ -285,3 +285,22 @@ For fresh installations with TeX targets, include a registration_scope object in
 The accepted-reference resolver enforces an ordered, evidence-backed export chain from the included exhibit through its numeric export to its input manifest. An unresolved link blocks scoped installation and the benchmark check. Adoption inventory in a fresh-installed research workspace records the missing link as an exhibit gap. The researcher's confirmed identification and a recorded production receipt are distinct evidence types. See the provenance procedure for record formats.
 
 During registration the researcher can assign export links through the provenance link_map.py browser editor or its assign command. Both write the same review draft. Use the explorer to inspect registered processing steps and follow inputs or downstream uses when tracing an uncertain export.
+
+## Populate the project literature wiki
+
+Literature Mapper maintains the shared raw collection, flat extracts, citation registers
+and full paper notes. Record its library root in the research checkout's PROJECT.json
+under `literature.shared_root` (for example, `~/local_documents/literature`).
+When adopting the literature workflow, refreshing project relevance or incorporating
+updated citation registers, run this command from the workspace's research checkout:
+
+    python3 ../workflow_tools/literature/project_wiki.py
+
+Use the Python environment containing literature_mapper with project-wiki support.
+For an independent mapper source checkout, add `--mapper-checkout /path/to/literature_mapper`.
+The command always selects the mapper's project view and writes to the sibling wiki.
+The first run creates wiki/literature_relevance.csv if needed. Populate it with the
+project's reviewed decisions or proposed model decisions and rerun. An empty CSV
+produces an empty index. Preserve the human fields when updating model judgments.
+Keep the CSV, index, and paper stubs outside research/. If the shared registers
+are missing, report which mapper build is needed. The shared build is a separate task.

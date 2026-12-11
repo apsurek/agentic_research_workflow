@@ -49,3 +49,7 @@ For new empirical work and explicitly adopted flows, follow the numbered pipelin
 A flow passes acceptance only when every detected uncertainty has an explicit, current, item-specific user decision and all deterministic checks pass. Surface the finding IDs and evidence to the researcher. The researcher runs the interactive approval command. Agents must never create, edit, simulate or infer user decisions in a real project. Synthetic approval fixtures belong only in disposable tests.
 
 Before comparing or reproducing a published exhibit, resolve its active reference from accepted canonical main using the benchmark procedure in WORKFLOW.md. Stop on absent, conflicting or changed evidence. Validate the research specification independently.
+
+For project literature, follow “Populate the project literature wiki” in WORKFLOW.md.
+Use the project-wiki command after changes to project relevance or shared citation
+registers. Keep full paper notes in the shared Literature Mapper vault.
