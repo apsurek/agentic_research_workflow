@@ -304,3 +304,7 @@ project's reviewed decisions or proposed model decisions and rerun. An empty CSV
 produces an empty index. Preserve the human fields when updating model judgments.
 Keep the CSV, index, and paper stubs outside research/. If the shared registers
 are missing, report which mapper build is needed. The shared build is a separate task.
+
+Invoke the `build-project-wiki` skill for this procedure. Supply newly identified
+locations with `--shared-root` and, for a source checkout, `--mapper-checkout`.
+The command records them and the sibling relevance CSV path in PROJECT.json.

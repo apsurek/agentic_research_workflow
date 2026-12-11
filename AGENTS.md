@@ -53,3 +53,4 @@ Before comparing or reproducing a published exhibit, resolve its active referenc
 For project literature, follow “Populate the project literature wiki” in WORKFLOW.md.
 Use the project-wiki command after changes to project relevance or shared citation
 registers. Keep full paper notes in the shared Literature Mapper vault.
+Invoke the build-project-wiki skill in workflow_tools/build-project-wiki/ for project wiki creation, updates, and registration of canonical literature locations.
