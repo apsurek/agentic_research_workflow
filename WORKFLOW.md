@@ -14,6 +14,7 @@ For local Git installation from an available human checkout, run the manage-work
 |---|---|
 | `AGENTS.md` | Create or integrate the local startup instructions. Name the human source, review mode, check command and the three files to read: research/AGENTS.md, research/PROJECT.md and memory/checkpoint.md. Include both accepted baseline lines. |
 | `workflow_tools/research_state.py` | Copy the helper from the pinned release. Invoke it from the workspace root. |
+| `test_space/` | Create or preserve this ordinary writable directory outside Git. |
 | `tex-build/` | Create this writable sibling directory outside all working trees, including for projects with no registered TeX targets. |
 | `workflow_tools/` (default) | Install manage-workspace, build-tex, check-baseline, prepare-local-review and provenance with their bundled resources from the pinned release. Record the installed paths in workspace AGENTS.md. Preserve unrelated project skills. |
 | `research/PROJECT.json` | Initialize from PROJECT.template.json. Register the agreed targets and record each ID and role in PROJECT.md. Preserve other project settings when integrating existing configuration. |
@@ -308,3 +309,21 @@ are missing, report which mapper build is needed. The shared build is a separate
 Invoke the `build-project-wiki` skill for this procedure. Supply newly identified
 locations with `--shared-root` and, for a source checkout, `--mapper-checkout`.
 The command records them and the sibling relevance CSV path in PROJECT.json.
+
+## Empirical trials
+
+From the workspace root, use the installed tools directory:
+
+```sh
+python3 workflow_tools/new-trial.py alternative-control --question "Does replacing the control change the estimate?" --benchmark "Table 2, column 3 at the recorded research revision"
+```
+
+Read authorized holdings in place through registered aliases. Write numbered scripts
+under the trial's code/, new downloads and trial-derived data under data/, and
+outputs under results/. Record download URLs, dates and checksums. Document the
+commands and baseline reproduction in report.md. Record differences in estimates
+and samples separately. At close, record adopt, retain for follow-up, or reject
+and link the report and finding from memory/checkpoint.md. To adopt a result,
+promote its scripts and register inputs and outputs in the production pipeline.
+Reproduce it from registered inputs before using it in a manuscript. Production
+steps must never depend on test_space/. Preserve existing trials on upgrade.

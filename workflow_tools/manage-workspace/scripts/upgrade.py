@@ -42,7 +42,7 @@ def make_plan(args):
     root = args.workspace.resolve(strict=True)
     repo = args.workflow.resolve(strict=True)
     skill = inspect.installed_skill_dir(root, args.skills_dir)
-    if not skill.parts or skill.parts[0] in {"research", "memory", "wiki", ".git", "tex-build"}:
+    if not skill.parts or skill.parts[0] in {"research", "memory", "wiki", ".git", "tex-build", "test_space"}:
         raise ValueError("Expected a dedicated workspace skill directory")
     profile = checked_path(root, "research/PROJECT.md").read_text()
     pins = re.findall(r"(?im)^\|\s*Workflow source[^|]*\|[^|\n]*?`([0-9a-f]{7,64})`", profile)
@@ -77,6 +77,9 @@ def make_plan(args):
               ("AGENTS.md", "research/PROJECT.md", "research/PROJECT.json")}
     plan = {"version": 1, "workspace": str(root), "checkout": checkout(root),
             "installed": old, "release": new, "guards": guards, "files": entries}
+    trial = inspect.trial_directory(root)
+    print("Preserve test_space/" if trial.exists() else "Create test_space/")
+    plan["trial_directory"] = True
     save_plan(root, args.plan, plan)
 
 
@@ -135,6 +138,9 @@ def apply_entries(root, plan, verify_only):
     for rel, expected in plan["guards"].items():
         if inspect.digest(state(checked_path(root, rel))) != expected:
             raise ValueError(f"Project record changed since planning: {rel}")
+    trial = inspect.trial_directory(root) if plan.get("trial_directory") else None
+    if trial is not None and verify_only and not trial.is_dir():
+        raise ValueError("Missing test_space directory")
     changes = []
     for rel, entry in plan["files"].items():
         path = checked_path(root, rel)
@@ -159,6 +165,8 @@ def apply_entries(root, plan, verify_only):
         for rel, entry in plan["files"].items():
             if inspect.digest(state(checked_path(root, rel))) != entry["after"]:
                 raise ValueError(f"Verification failed for {rel}")
+        if trial is not None and not verify_only:
+            trial.mkdir(exist_ok=True)
     except (OSError, ValueError):
         for path, original, mode in reversed(done):
             replace(path, original, mode)

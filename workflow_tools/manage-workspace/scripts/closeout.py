@@ -43,6 +43,8 @@ def checks(root, human, pending):
             raise ValueError(f"Expected independent {folder} checkout")
     if not (root / "tex-build").is_dir():
         raise ValueError("Missing tex-build directory")
+    if not inspect.trial_directory(root).is_dir():
+        raise ValueError("Missing test_space directory")
     baseline = research_state.snapshot(human)
     for path in (root / STARTUP, root / "memory/checkpoint.md"):
         if research_state.recorded(path) != baseline:

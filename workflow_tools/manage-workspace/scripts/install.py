@@ -44,6 +44,7 @@ def check_layout(root, human, workflow):
         folder = root / name
         if folder.resolve() != folder or folder.exists() and not folder.is_dir():
             raise ValueError(f"Unexpected workspace path: {folder}")
+    inspect.trial_directory(root)
     build = root / "tex-build"
     if build.exists() and inspect.git(build, "rev-parse", "--git-dir", stderr=subprocess.DEVNULL).returncode == 0:
         raise ValueError("tex-build must be outside Git working trees")
@@ -119,7 +120,7 @@ def plan(args, root):
     repos = repo_state(root)
     for name, info in repos.items():
         print(f"{'Use prepared' if info else 'Create'} {name}/", info or "")
-    print("Create or use tex-build/ outside all repositories")
+    print("Create or use test_space/ and tex-build/ outside all repositories")
     repo = root / "research"
     if repos["research"]:
         if repos["research"]["head"] != base or git(repo, "status", "--porcelain"):
@@ -324,8 +325,9 @@ def execute(args, root):
                         os.replace(staged, root / name)
             if git(repo, "branch", "--show-current") != BRANCH:
                 git(repo, "switch", "-c", BRANCH, base)
+            inspect.trial_directory(root).mkdir(exist_ok=True)
             (root / "tex-build").mkdir(exist_ok=True)
-        elif not all(current.values()) or not (root / "tex-build").is_dir():
+        elif not all(current.values()) or not all((root / d).is_dir() for d in ("tex-build", "test_space")):
             raise ValueError("Incomplete workspace")
         changed = 0
         for rel, record in p["files"].items():

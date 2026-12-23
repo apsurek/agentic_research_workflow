@@ -178,6 +178,16 @@ def destination(root, skill_dir, source):
     return path
 
 
+def trial_directory(root):
+    path = root / "test_space"
+    if path.resolve() != path or path.is_symlink() or (path.exists() and not path.is_dir()):
+        raise ValueError("Expected an ordinary workspace test_space directory")
+    probe = path if path.exists() else root
+    if (path / ".git").exists() or git(probe, "rev-parse", "--git-dir", stderr=subprocess.DEVNULL).returncode == 0:
+        raise ValueError("test_space must be outside Git repositories")
+    return path
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("workspace", type=Path)
@@ -209,6 +219,7 @@ def main():
             print(f"{folder}: missing independent Git root")
             continue
         print(folder, git(directory, "status", "--short", "--branch", check=True).stdout.decode().rstrip())
+    print("test_space/:", "present" if trial_directory(root).exists() else "missing")
     print("tex-build/:", "present" if (root / "tex-build").is_dir() else "missing")
     old = files(repo, old_rev) if old_rev else {}
     new = files(repo, new_rev)

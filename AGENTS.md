@@ -54,3 +54,5 @@ For project literature, follow “Populate the project literature wiki” in WOR
 Use the project-wiki command after changes to project relevance or shared citation
 registers. Keep full paper notes in the shared Literature Mapper vault.
 Invoke the build-project-wiki skill in workflow_tools/build-project-wiki/ for project wiki creation, updates, and registration of canonical literature locations.
+
+Use the workspace new-trial.py script and the Empirical trials procedure in WORKFLOW.md for exploratory code, downloads and reports in sibling test_space/.
