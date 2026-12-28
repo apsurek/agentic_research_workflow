@@ -6,6 +6,8 @@ import json
 import os
 from pathlib import Path
 import sys
+import subprocess
+import source_units
 import tempfile
 
 import workspace
@@ -51,8 +53,8 @@ def files(root):
 
 
 def inventory(ws, spec):
-    require(set(spec) == {"version", "outputs", "operations", "other"} and spec["version"] == 1,
-            "Expected operation register version 1 with outputs, operations and other")
+    require(set(spec) == {"version", "outputs", "operations", "other", "units", "final_outputs"} and spec["version"] == 2,
+            "Migrate operation register to version 2 with units and final_outputs")
     operations, other = spec["operations"], spec["other"]
     require(isinstance(operations, dict) and isinstance(other, dict)
             and all(isinstance(v, str) and v.strip() for v in other.values()), "Invalid register")
@@ -83,6 +85,11 @@ def inventory(ws, spec):
         required.update(a["path"] for a in flow["artifacts"].values() if a["role"] == "generated")
         code.update(step["script"] for step in flow["steps"].values())
     declared = names(spec["outputs"])
+    finals = names(spec["final_outputs"])
+    require(finals <= declared, "Unknown final outputs")
+    units = spec["units"]
+    require(isinstance(units, dict), "Expected a logical unit mapping")
+    assigned = {}
     producers, owners, hashes, graph = {}, {}, {}, {}
     missing = set()
 
@@ -105,25 +112,42 @@ def inventory(ws, spec):
                 and components.keys() <= ROLES, f"Missing implementation or unknown role for {op}")
         for role, paths in components.items():
             for name in names(paths):
-                record(name)
-                if role != "input":
-                    owners.setdefault(name, []).append(op)
-        require(entry["outputs"], f"Missing outputs for {op}")
+                if role == "input":
+                    record(name)
+                    continue
+                require(name in units, f"Unknown unit {name}")
+                assigned.setdefault(name, set()).add(op)
+                for path in units[name]:
+                    owners.setdefault(path, set()).add(op)
         for name in names(entry["outputs"]):
             if ":" in name:
                 ws.external(name, write=True)
             record(name)
             producers.setdefault(name, []).append(op)
-    list(TopologicalSorter(graph).static_order())
+    order = list(TopologicalSorter(graph).static_order())
+    live = {op for name in finals for op in producers.get(name, [])}
+    for op in reversed(order):
+        if op in live:
+            live.update(graph[op])
+    owners = {path: sorted(ids) for path, ids in owners.items()}
     for name in declared | required:
         record(name)
-    for name in code:
+    sources, errors = {}, {}
+    for name in sorted(code | {p for mapping in units.values() for p in mapping}):
         record(name)
+        if name in hashes:
+            try:
+                sources[name] = source_units.extract(locate(name), hashes[name])
+            except (SyntaxError, ValueError, KeyError, OSError, subprocess.TimeoutExpired) as exc:
+                errors[name] = str(exc)
     for name in other:
         require(name in discovered and name not in hashes,
                 f"Invalid exclusion {name}")
     used = set(hashes) - set(other)
     issues = {
+        "unreachable_operations": sorted(operations.keys() - live),
+        "source_errors": errors,
+        "missing_selectors": [],
         "unassigned_code": sorted(code - owners.keys()),
         "unclassified": sorted(discovered - used - other.keys() - code),
         "missing_files": sorted(missing),
@@ -134,7 +158,8 @@ def inventory(ws, spec):
             for name in entry["components"].get("input", []) for producer in producers.get(name, [])
             if producer not in graph[op]),
     }
-    return dict(pipeline_sha256=fingerprint(pipeline) if pipeline.exists() else None,
+    records = source_units.reconcile(units, assigned, sources, issues)
+    return dict(units=records, fragments=sources, pipeline_sha256=fingerprint(pipeline) if pipeline.exists() else None,
                 register=spec, sha256=hashes, code=sorted(code), producers=producers,
                 owners=owners, issues=issues, complete=bool(operations) and not any(issues.values()))
 
@@ -148,7 +173,7 @@ def main():
     register = ws.record("inventory", "operations/register.json")
     snapshot = ws.record("inventory", "operations/snapshot.json")
     if args.action == "scan" and not register.exists():
-        spec = dict(version=1, operations={}, outputs=[], other={})
+        spec = dict(version=2, operations={}, outputs=[], other={}, units={}, final_outputs=[])
     else:
         spec = json.loads(register.read_bytes(), object_pairs_hook=workspace.unique)
     result = inventory(ws, spec)
@@ -159,6 +184,7 @@ def main():
         matched = prior == result
         old, new = prior["sha256"], result["sha256"]
         result["changed_files"] = sorted(k for k in old.keys() | new.keys() if old.get(k) != new.get(k))
+        result["unit_changes"] = source_units.changes(prior.get("units", {}), result["units"])
         result["matches_snapshot"] = matched
     if args.action == "snapshot" and result["complete"]:
         snapshot.parent.mkdir(parents=True, exist_ok=True)

@@ -50,18 +50,20 @@ under the configured inventory directory. Use the following structure.
 
 ```json
 {
-  "version": 1,
+  "version": 2,
   "outputs": ["tables/model.tex"],
+  "final_outputs": ["tables/model.tex"],
+  "units": {
+    "fit": {"code/fit.py": ["import:math", "binding:RATE", "definition:estimate", "statement"]},
+    "settings": {"spec.json": ["file"]}
+  },
   "other": {"README.md": "Project documentation"},
   "operations": {
     "estimate": {
       "description": "Estimate the main regression family",
       "components": {
-        "implementation": ["code/fit.R"],
-        "helper": ["code/shared.R"],
-        "invocation": ["code/run.sh"],
-        "configuration": ["spec.json"],
-        "dependency": ["renv.lock"],
+        "implementation": ["fit"],
+        "configuration": ["settings"],
         "input": ["data:panel.csv"]
       },
       "outputs": ["tables/model.tex"],
@@ -71,11 +73,28 @@ under the configured inventory directory. Use the following structure.
 }
 ```
 
-Inventory project outputs independently, including external output files.
-Use research-relative paths or registered alias paths. Declare each generated
-input's producer in depends_on. Reuse shared paths across operations. Hashing
-covers whole files, including comments and whitespace. Split distinct steps into
-separate scripts where possible. Multiple functions in one file share its hash.
+Migrate v1 operation registers explicitly. Keep the prior register in memory Git.
+Scan before creating the replacement, map paths to stable unit IDs and select
+every reported fragment exactly once. All roles except input reference unit IDs.
+Reuse an ID across consumers. Group related imports, settings, definitions and
+calls in a single unit or assign a shared setting its own ID. A standalone
+Python import declaration gets automatic declaration approval only. Package
+versions, execution and scientific results remain separate review questions.
+
+Python and R use top-level statement boundaries (R requires Rscript). Nested
+functions belong to their enclosing definition. Notebook selectors use unique
+code cell IDs and hash decoded UTF-8 cell source. R Markdown and Quarto use
+fenced chunks. Review ordinal selectors after insertion or reordering. For
+other formats use a standalone file or explicit lines such as `# unit: clean`
+to start each block. Include intervening text, comments and whitespace.
+Keep exact file hashes alongside fragment hashes and logical unit digests.
+Review moves separately from modified content. Resolve parser errors before
+snapshotting. Never infer scientific approval from an unchanged hash.
+
+Inventory outputs independently. Declare final deliverables in final_outputs.
+Every operation must produce a final output or feed one through depends_on.
+Use research-relative paths or registered aliases. Declare each generated
+input's producer in depends_on. Check actual usage against the declared graph.
 Keep independent operation IDs stable. Use other only for non-code, non-output
 files and explain each decision. Include unsupported code in configured code_roots.
 Review unclassified files, private pipeline entries, output_roots and external

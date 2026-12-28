@@ -25,7 +25,12 @@ with tempfile.TemporaryDirectory() as tmp:
                helper=["helper.py"]), outputs=["panel.csv"], depends_on=[]),
                draw=dict(description="Draw", components=dict(implementation=["render.py"],
                helper=["helper.py"], input=["panel.csv"]), outputs=["fig.pdf"], depends_on=["clean"]))
-    spec = dict(version=1, operations=ops, outputs=["panel.csv", "fig.pdf"], other={"README":"notes"})
+    (repo / "helper.py").write_bytes(b"import math\nRATE = 1\ndef one():\n    return RATE\ndef two():\n    return 2\n")
+    units = {"helper.py": {"helper.py": ["definition:one", "binding:RATE"]},
+             "imports": {"helper.py": ["import:math"]}, "second": {"helper.py": ["definition:two"]},
+             "clean.R": {"clean.R": ["statement"]}, "render.py": {"render.py": ["statement"]}}
+    ops["draw"]["components"]["helper"].extend(["imports", "second"])
+    spec = dict(version=2, units=units, final_outputs=["fig.pdf"], operations=ops, outputs=["panel.csv", "fig.pdf"], other={"README":"notes"})
 
     def run(action, expected=0):
         (folder / "register.json").write_text(json.dumps(spec))
@@ -36,8 +41,26 @@ with tempfile.TemporaryDirectory() as tmp:
 
     assert sorted(run("snapshot")["owners"]["helper.py"]) == ["clean", "draw"]
     assert run("check")["matches_snapshot"]
-    (repo / "helper.py").write_text("helper.py ")
-    assert run("check", 1)["changed_files"] == ["helper.py"]
+    assert run("check")["units"]["imports"]["declaration_auto_approved"]
+    spec["final_outputs"] = ["panel.csv"]
+    assert run("scan", 1)["issues"]["unreachable_operations"] == ["draw"]
+    spec["final_outputs"] = ["fig.pdf"]
+    helper = repo / "helper.py"
+    initial = helper.read_bytes()
+    helper.write_bytes(initial.replace(b"return RATE", b"return RATE "))
+    drift = run("check", 1)
+    assert drift["changed_files"] == ["helper.py"]
+    assert drift["unit_changes"]["modified"] == ["helper.py"]
+    helper.write_bytes(initial.replace(b"return RATE", b"# note\n    return RATE"))
+    shift = run("check", 1)["unit_changes"]
+    assert shift["modified"] == ["helper.py"] and "second" in shift["moved"]
+    helper.write_bytes(initial + b"extra = 2\n")
+    assert run("scan", 1)["issues"]["unclaimed_fragments"] == [["helper.py", "binding:extra"]]
+    helper.write_bytes(initial)
+    units["new"] = units.pop("second")
+    ops["draw"]["components"]["helper"][-1] = "new"
+    diff = run("check", 1)["unit_changes"]
+    assert diff["added"] == ["new"] and diff["removed"] == ["second"]
     (repo / "extra.do").touch()
     (repo / "unlisted").touch()
     ops["clean"]["outputs"].append("fig.pdf")
