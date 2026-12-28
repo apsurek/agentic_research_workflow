@@ -9,7 +9,7 @@ import subprocess
 import sys
 
 sys.dont_write_bytecode = True
-from build_tex import target_paths
+from build_tex import Workspace, target_paths
 
 
 PRODUCTS = (".aux", ".log", ".toc", ".out", ".nav", ".snm", ".synctex.gz",
@@ -78,13 +78,10 @@ def inventory(root, accepted, pending, *, private_targets=None):
         targets = private_targets
         roles, drafts, by_target = "", set(), {}
     else:
-        registry = root / "PROJECT.json"
-        if registry.is_symlink():
-            raise ValueError("Review the symlinked PROJECT.json before inspection")
-        targets = target_paths(root, registry.read_text()) if registry.exists() else {}
-        print("Working-tree registry:", ("registered targets" if targets else "explicitly empty")
-              if registry.exists() else "absent (legacy inventory)")
-        roles, drafts, by_target = project_records(root)
+        ws = Workspace.open(root.parent, repo=root)
+        targets = target_paths(root, ws.profiles["PROJECT.json"].read_text())
+        print("Workspace registry:", "registered targets" if targets else "explicitly empty")
+        roles, drafts, by_target = project_records(ws.root)
     print("Working-tree PROJECT.md target roles:", roles or "unspecified", sep="\n")
     labels = defaultdict(list)
     stems = defaultdict(list)

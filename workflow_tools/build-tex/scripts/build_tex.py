@@ -11,6 +11,10 @@ import subprocess
 import sys
 import tempfile
 
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from workspace import Workspace
+
 
 UNRESOLVED = re.compile(
     r"(?:citation|reference).*?undefined|undefined (?:citations?|references?)"
@@ -39,8 +43,8 @@ def project_path(root, name, suffix):
 
 def target_paths(root, profile):
     config = json.loads(profile, object_pairs_hook=unique_fields)
-    if not isinstance(config, dict) or type(config.get("schema_version")) is not int or config["schema_version"] != 1:
-        raise ValueError("Expected PROJECT.json schema_version 1")
+    if not isinstance(config, dict) or type(config.get("schema_version")) is not int or config["schema_version"] != 2:
+        raise ValueError("Expected workspace schema 2, migrate first")
     tex = config.get("tex")
     if not isinstance(tex, dict) or tex.get("build_profile") != "latexmk-pdf":
         raise ValueError("Expected shared tex.build_profile latexmk-pdf")
@@ -61,7 +65,8 @@ def target_paths(root, profile):
 
 
 def registry(root):
-    targets = target_paths(root, (root / "PROJECT.json").read_text())
+    ws = Workspace.open(root.parent, repo=root)
+    targets = target_paths(root, json.dumps(ws.config))
     for name, (source, pdf) in targets.items():
         if not source.is_file() or pdf.is_dir():
             raise ValueError(f"Missing source or invalid PDF destination for {name}")

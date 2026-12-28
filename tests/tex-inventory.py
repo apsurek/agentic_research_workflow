@@ -27,11 +27,19 @@ def inspect(repo, accepted, pending):
 
 
 def synthetic(repo):
+    repo.mkdir()
     def git(*args):
         subprocess.run(["git", "-C", repo, *args], check=True, stdout=subprocess.DEVNULL)
     git("init", "-q", "-b", "main")
     git("config", "user.name", "Inventory test")
     git("config", "user.email", "test@example.invalid")
+    ws = repo.parent
+    for folder in ("wiki", "memory"):
+        subprocess.run(["git", "init", "-q", ws / folder], check=True)
+    for folder in ("test_space", "tex-build", "workflow_tools"):
+        (ws / folder).mkdir()
+    for name in ("AGENTS.md", "WORKFLOW.md"):
+        (ws / name).write_text("fixture")
     targets = {}
     for name in ["manuscript", "appendix"]:
         (repo / name).mkdir()
@@ -39,10 +47,12 @@ def synthetic(repo):
         (repo / source).write_text("source")
         targets[name] = dict(source=source, pdf=name + "/draft.pdf")
     (repo / "paper.docx").write_bytes(b"word fixture")
-    (repo / "PROJECT.md").write_text("## TeX targets\n| Target ID | Role | Authoritative draft |\n"
+    (ws / "PROJECT.md").write_text("## TeX targets\n| Target ID | Role | Authoritative draft |\n"
                                     "| manuscript | Paper | paper.docx |\n| appendix | Supplement | appendix/draft.tex |\n")
-    config = {"schema_version": 1, "tex": {"build_profile": "latexmk-pdf", "targets": targets}}
-    profile = repo / "PROJECT.json"
+    config = json.loads((SCRIPT.parents[3] / "PROJECT.template.json").read_text())
+    config["tex"]["targets"] = targets
+    profile = ws / "PROJECT.json"
+    (repo / "PROJECT.json").write_text("unrelated")
     profile.write_text(json.dumps(config))
     (repo / "manuscript/draft.aux").write_bytes(b"\\relax\n")
     (repo / "appendix/draft.log").write_text("research log")
@@ -66,10 +76,11 @@ def synthetic(repo):
     profile.write_text(json.dumps(config))
     assert "explicitly empty" in inspect(repo, "main", "pending")
     profile.unlink()
-    assert "absent (legacy inventory)" in inspect(repo, "main", "pending")
+    result = subprocess.run(["python3", SCRIPT, repo, "--accepted", "main"], capture_output=True)
+    assert result.returncode and b"workspace profile" in result.stderr
 
 
 if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as directory:
-        synthetic(Path(directory))
+        synthetic(Path(directory).resolve() / "research")
     print("Synthetic inventory and read-only checks passed")

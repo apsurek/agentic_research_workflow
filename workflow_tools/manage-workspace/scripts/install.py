@@ -60,8 +60,7 @@ def fingerprint(repo):
 
 
 def registrations(repo, config):
-    # Reuse the original target validator until portable build profiles land.
-    paths = target_paths(repo, json.dumps(dict(schema_version=1, tex=config["tex"])))
+    paths = target_paths(repo, json.dumps(config))
     for name, (source, pdf) in paths.items():
         if not source.is_file() or pdf.is_dir():
             raise ValueError(f"Missing source or invalid PDF destination for {name}")
@@ -180,7 +179,7 @@ def plan(args, root):
                 for name in workspace.PROFILES}
     if "Research workspace SHA-256:" in existing["AGENTS.md"]:
         raise ValueError("Existing startup baseline, use migration")
-    defaults = json.loads(bundle.get("workflow_tools/PROJECT.v2.template.json", b"{}"))
+    defaults = json.loads(bundle.get("PROJECT.template.json", b"{}"))
     if defaults.get("schema_version") != 2:
         raise ValueError("Select a release supporting private workspace installation")
     config = json.loads(existing["PROJECT.json"] or "{}", object_pairs_hook=unique_fields)

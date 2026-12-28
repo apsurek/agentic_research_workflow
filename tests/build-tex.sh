@@ -6,7 +6,13 @@ trial=$(mktemp -d)
 trap 'rm -rf "$trial"' EXIT
 cd "$trial"
 git init -q -b main research
+git init -q -b checkpoints memory
+git init -q -b main wiki
+mkdir test_space
+cp "$release/AGENTS.md" "$release/WORKFLOW.md" .
+cp "$release/PROJECT.template.md" PROJECT.md
 mkdir -p workflow_tools tex-build research/manuscript research/appendix
+cp "$release/workflow_tools/workspace.py" workflow_tools/
 cp -R "$release/workflow_tools/build-tex" workflow_tools/
 script=workflow_tools/build-tex/scripts/build_tex.py
 python3 - "$release/PROJECT.template.json" <<'PY'
@@ -19,7 +25,7 @@ for target in ["manuscript", "appendix"]:
         "source": f"{target}/draft.tex",
         "pdf": f"{target}/draft.pdf",
     }
-Path("research/PROJECT.json").write_text(json.dumps(config))
+Path("PROJECT.json").write_text(json.dumps(config))
 PY
 
 write_tex() {

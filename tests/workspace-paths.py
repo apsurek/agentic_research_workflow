@@ -30,7 +30,7 @@ class Paths(unittest.TestCase):
         for name in PROFILES:
             (self.root / name).write_text("private")
             (self.repo / name).write_text("unrelated")
-        self.config = json.loads((TOOLS / "PROJECT.v2.template.json").read_text())
+        self.config = json.loads((TOOLS.parent / "PROJECT.template.json").read_text())
         self.path = self.root / "PROJECT.json"
         self.save()
 
