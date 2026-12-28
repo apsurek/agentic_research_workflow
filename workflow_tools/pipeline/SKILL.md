@@ -151,3 +151,28 @@ per-item hashes and flags. Commit both in private memory. To revisit a decision,
 document the revision in the assessment and present a fresh packet. Never edit
 a receipt. A stale packet must be regenerated. Use the legacy finding procedure
 separately where required until propagation is implemented.
+
+## Propagate review decisions
+
+From the workspace root run `python3 workflow_tools/verification.py status`.
+A nonzero status indicates missing evidence or unresolved verification.
+Read operations for reasons and final_review for affected final outputs.
+Register externally versioned data as input aliases. Register dependency
+implementations or version evidence as dependency units used by the run.
+Inspect how the environment loads the declared dependency before rerunning.
+
+For changed dependency-only units first run `python3 workflow_tools/verification.py retest`
+within authorized execution scope. This executes registered pipeline commands
+and replaces outputs. Use matching operation and pipeline step IDs, scripts,
+inputs, prerequisites and generated files. It rebuilds affected consumers
+and prerequisites, retaining comparisons in validation/comparisons. Automatic
+renewal requires complete coverage and successful byte-identical evidence
+for the entire comparison. If execution is unavailable, fails, or differs,
+report why and keep verification pending. An ordinary status check never
+executes the project. Do not infer package identity from a declaration alone.
+
+For a table, figure or other file use
+`python3 workflow_tools/verification.py report --mode work-in-progress --output results/plot.pdf`.
+Repeat --output for a group. Use draft, work-in-progress or working-paper
+for provisional reports. Use fully-verified to request a strict check that fails
+on unresolved evidence. Present the report and remaining issues in the handoff.

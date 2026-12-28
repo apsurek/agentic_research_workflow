@@ -380,3 +380,24 @@ through chat or a terminal. Preserve the exact packet and receipt in private
 memory. A decision applies to the evidence shown. Keep unresolved project
 coverage visible during scoped review. Do not convert a decision into a legacy
 flow approval, execution receipt, publication clearance or permission to merge.
+
+### Provisional deliverables and verification
+
+Drafts support internal work. Work in progress supports preliminary discussion.
+For a working paper, present the verification report and review outstanding
+issues with the researcher before circulation. Use the fully verified designation
+only after the strict report passes and applicable execution, numerical,
+benchmark and claim checks are complete. The operation checker evaluates
+registered evidence only. It does not independently replicate scientific claims.
+
+An authorized preliminary run or build can proceed with incomplete scientific
+approvals. Preserve technical checks on file paths, frozen inputs and build errors.
+Keep status and uncertainty private, with no automatic changes to manuscript
+text or watermarks. Researcher authorization for circulation is separate from
+approval of the underlying results. Generating a report never authorizes sending.
+
+Use the installed verification.py and the pipeline skill. Preserve each report
+and comparison in private memory. Record changed input hashes and affected
+outputs. An external data refresh requires no human decision on the data.
+Recheck dependent results and obtain renewed human approval for affected
+final manuscripts, tables and figures, including byte-identical final files.

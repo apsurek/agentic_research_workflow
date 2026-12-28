@@ -57,3 +57,10 @@ registers. Keep full paper notes in the shared Literature Mapper vault.
 Invoke the build-project-wiki skill in workflow_tools/build-project-wiki/ for project wiki creation, updates, and registration of canonical literature locations.
 
 Use the workspace new-trial.py script and the Empirical trials procedure in WORKFLOW.md for exploratory code, downloads and reports in sibling test_space/.
+
+Produce authorized drafts, work in progress and working papers even when scientific
+review is incomplete. Attach the private verification report to the handoff, keep
+workflow metadata out of research deliverables and disclose outstanding gaps.
+Only the researcher authorizes external circulation. Before requesting renewed
+dependency approval, run the authorized comparison procedure in the pipeline
+skill. Preserve failed evidence and unresolved results.

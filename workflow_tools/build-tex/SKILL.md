@@ -16,3 +16,9 @@ python3 workflow_tools/build-tex/scripts/build_tex.py manuscript online-appendix
 ```
 
 Report the exit status and the printed paths. On status 1, give the researcher the intermediate PDF and warning for each affected target. On status 2, identify failed targets, logs and any published paths. Review subsequent fixes through another build. The script handles publication and leaves staging and committing to the research workflow.
+
+Use --mode draft (default), work-in-progress or working-paper. For example,
+`python3 workflow_tools/build-tex/scripts/build_tex.py --mode working-paper manuscript`.
+Successful builds record a private report under validation/deliverables.
+Report the path and unresolved issues. Publication here means local PDF creation.
+External circulation requires the researcher's explicit decision.

@@ -12,7 +12,7 @@ mkdir test_space
 cp "$release/AGENTS.md" "$release/WORKFLOW.md" .
 cp "$release/PROJECT.template.md" PROJECT.md
 mkdir -p workflow_tools tex-build research/manuscript research/appendix
-cp "$release/workflow_tools/workspace.py" workflow_tools/
+cp "$release"/workflow_tools/*.py workflow_tools/
 cp -R "$release/workflow_tools/build-tex" workflow_tools/
 script=workflow_tools/build-tex/scripts/build_tex.py
 python3 - "$release/PROJECT.template.json" <<'PY'

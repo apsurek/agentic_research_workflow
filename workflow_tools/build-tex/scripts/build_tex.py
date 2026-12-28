@@ -125,6 +125,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("targets", nargs="*")
     parser.add_argument("--all", action="store_true")
+    parser.add_argument("--mode", choices=("draft", "work-in-progress", "working-paper"), default="draft")
     args = parser.parse_args()
     if args.all == bool(args.targets):
         parser.error("select one or more target IDs, or --all")
@@ -152,6 +153,9 @@ def main():
             status = max(status, code)
         if status == 0:
             publish(candidates)
+            from verification import report_for
+            report_for(Workspace.open(root.parent), args.mode,
+                       [str(dest.relative_to(root)) for _, dest in candidates])
         else:
             print(f"Publication withheld for this selection. Build files: {run}")
         return status
