@@ -41,3 +41,49 @@ The approval record stores the logic identity and the reviewed direct interface 
 Inventory reports the whole project's acceptance. Scoped validate and verify check the requested outputs and their dependency chains. Unrelated pending unit approvals do not block those outputs. Unresolved discovery errors can still prevent scoped verification.
 
 In same-file Python calls, an inline comparison, slice or simple comprehension over caller-local values belongs to the authored caller. The reserved binding caller:expression requires an observed expression at that call site. The report lists the caller, callee, argument, expression, source line and available local assignments. Reuse the callee's existing logic approval and the approvals of its imports. Review a changed comparison or field selection in the caller. Each invocation inherits its caller's dependencies; a generic return shared by several such callers uses conservative combined trust.
+
+## Operation inventory
+
+Run `python3 ../workflow_tools/operations.py scan` from research before and after
+registration. Keep the register at memory/inventory/operations/register.json
+under the configured inventory directory. Use the following structure.
+
+```json
+{
+  "version": 1,
+  "outputs": ["tables/model.tex"],
+  "other": {"README.md": "Project documentation"},
+  "operations": {
+    "estimate": {
+      "description": "Estimate the main regression family",
+      "components": {
+        "implementation": ["code/fit.R"],
+        "helper": ["code/shared.R"],
+        "invocation": ["code/run.sh"],
+        "configuration": ["spec.json"],
+        "dependency": ["renv.lock"],
+        "input": ["data:panel.csv"]
+      },
+      "outputs": ["tables/model.tex"],
+      "depends_on": []
+    }
+  }
+}
+```
+
+Inventory project outputs independently, including external output files.
+Use research-relative paths or registered alias paths. Declare each generated
+input's producer in depends_on. Reuse shared paths across operations. Hashing
+covers whole files, including comments and whitespace. Split distinct steps into
+separate scripts where possible. Multiple functions in one file share its hash.
+Keep independent operation IDs stable. Use other only for non-code, non-output
+files and explain each decision. Include unsupported code in configured code_roots.
+Review unclassified files, private pipeline entries, output_roots and external
+locations for omissions. Discovery cannot infer all dynamically generated or
+external outputs or establish that a declared dependency list is truthful.
+
+Run the same command with snapshot to save a complete inventory to snapshot.json.
+Review and commit the register and snapshot in memory before replacing the baseline.
+Use check to compare against that snapshot. A nonzero exit indicates drift,
+incomplete coverage or an error. Snapshotting grants no approval. Never invent
+operations to clear a coverage gap.
