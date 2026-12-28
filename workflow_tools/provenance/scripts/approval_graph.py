@@ -8,7 +8,7 @@ import re
 import subprocess
 from functools import lru_cache
 
-from manual_review import decisions, file_hash, key
+from manual_review import Records, decisions, file_hash, key
 
 
 def local(root, path):
@@ -367,13 +367,14 @@ def scaffold(root, pipeline, sites=None):
 
 
 def evaluate(root, project, mounts, report, limits, *, check_files=True, receipt_dir=None):
-    pipeline_path = local(root, project.get("pipeline", "PIPELINE.json"))
+    storage = Records(root)
+    pipeline_path = storage.path("pipeline", project)
     if not pipeline_path.is_file():
         raise ValueError("Register the execution pipeline before reviewing units")
     pipeline = read(pipeline_path)
     sites = []
     default = scaffold(root, pipeline, sites)
-    config = local(root, project.get("approval_units", "APPROVAL_UNITS.json"))
+    config = storage.path("units", project)
     register = read(config) if config.exists() else default
     issues = []
     if not config.exists():
@@ -596,7 +597,7 @@ def evaluate(root, project, mounts, report, limits, *, check_files=True, receipt
     signatures = {step: identities[name] for name, step in entrypoints.items()}
     report["execution_signatures"] = signatures
     if check_files:
-        receipts = receipt_dir or root / ".pipeline-runs"
+        receipts = storage.path("runs", override=receipt_dir)
         stale = {}
         for name in order:
             stale[name] = set().union(*(stale[p] for p in graphs[name]))

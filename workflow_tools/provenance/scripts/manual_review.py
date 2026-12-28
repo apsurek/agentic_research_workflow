@@ -9,6 +9,10 @@ import sys
 import tempfile
 from pathlib import Path
 
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from scientific_records import Records
+
 LEDGER = "FLOW_APPROVALS.json"
 # Calls outside the literal-file parser and these routine operations need review.
 KNOWN = set(
@@ -181,7 +185,7 @@ def file_hash(path):
 
 
 def decisions(root):
-    path = root / LEDGER
+    path = Records(root).path("ledger")
     if not path.exists():
         return {}
     doc = json.loads(path.read_text())
@@ -216,7 +220,9 @@ def approve(root, report, token, reviewer):
         raise ValueError("A review reason is required")
     import fcntl
 
-    with (root / ".flow-approval.lock").open("a") as lock:
+    ledger = Records(root).path("ledger")
+    ledger.parent.mkdir(parents=True, exist_ok=True)
+    with (ledger.parent / ".flow-approval.lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
         records = decisions(root)
         contracts = set(records.get(token, {}).get("contracts", []))
@@ -231,7 +237,7 @@ def approve(root, report, token, reviewer):
             reason=reason,
             time=datetime.datetime.now(datetime.timezone.utc).isoformat(),
         )
-        with tempfile.NamedTemporaryFile(mode="w", dir=root, delete=False) as f:
+        with tempfile.NamedTemporaryFile(mode="w", dir=ledger.parent, delete=False) as f:
             json.dump(dict(version=1, approvals=records), f, indent=2)
             f.write("\n")
-        Path(f.name).replace(root / LEDGER)
+        Path(f.name).replace(ledger)

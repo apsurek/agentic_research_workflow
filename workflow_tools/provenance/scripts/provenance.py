@@ -13,7 +13,8 @@ import sys
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-from workspace import project_path
+from workspace import project_path, Workspace, below
+from scientific_records import Records
 
 from jsonschema import Draft202012Validator
 
@@ -48,13 +49,13 @@ def local(root, name):
     return path
 
 
-def pipeline_nodes(register, overlay, inventory):
+def pipeline_nodes(research, overlay, inventory):
     """Expand an execution register and cell annotations into the existing trace graph."""
     pipeline_dir = str(Path(__file__).resolve().parents[2] / "pipeline/scripts")
     if pipeline_dir not in sys.path:
         sys.path.insert(0, pipeline_dir)
     from pipeline import Pipeline, STAGES as FOLDERS
-    flow = Pipeline(register.parent, inventory=inventory)
+    flow = Pipeline(research, inventory=inventory)
     if set(overlay) != {"schema_version", "estimates", "exhibits"}:
         raise ValueError("Expected estimates and exhibits in provenance version 2")
     nodes = {}
@@ -88,12 +89,12 @@ def pipeline_nodes(register, overlay, inventory):
     return {"schema_version":1, "nodes":nodes}
 
 
-def load(register, *, inventory=False, manifest=None):
+def load(register, *, inventory=False, manifest=None, research=None):
     if manifest is None:
         manifest = json.loads(register.read_text(), object_pairs_hook=unique)
     uses_pipeline = manifest.get("schema_version") == 2
     if uses_pipeline:
-        manifest = pipeline_nodes(register, manifest, inventory)
+        manifest = pipeline_nodes(research or register.parent, manifest, inventory)
     schema = json.loads(SCHEMA.read_text())
     error = next(Draft202012Validator(schema).iter_errors(manifest), None)
     if error:
@@ -220,22 +221,32 @@ def main():
                 cmd.add_argument("--svg", type=Path, help="write an SVG with Graphviz; default prints DOT")
     args = parser.parse_args()
     register = args.register.resolve()
-    nodes, parents, children, cells = load(register)
+    research = register.parent
+    for parent in register.parents:
+        if (parent / "memory").is_dir() and (parent / "research").is_dir() and (parent / "wiki").is_dir():
+            ws = Workspace.open(parent)
+            if register != ws.record("provenance", "PROVENANCE.json"):
+                raise ValueError("Use the installed private provenance register")
+            research = ws.research
+            if getattr(args, "svg", None):
+                args.svg = below(ws.records["provenance"], args.svg.absolute().relative_to(ws.records["provenance"]))
+            break
+    nodes, parents, children, cells = load(register, research=research)
     if args.action == "validate":
         print(f"Valid graph: {len(nodes)} nodes, {len(cells)} exhibit mappings")
         mounts = {}
         for spec in args.mount:
             alias, path = spec.split("=", 1)
             mounts[alias] = Path(path).resolve(strict=True)
-        project = project_path(register.parent)
+        project = project_path(research)
         if (project.exists() and ("flow_inventory" in json.loads(project.read_text())
                                   or json.loads(register.read_text()).get("schema_version") == 2)):
             import adopt
-            report = adopt.reconcile(register.parent, mounts, True)
+            report = adopt.reconcile(research, mounts, True)
             print("Flow acceptance:", report["acceptance"]["status"])
             if report["acceptance"]["status"] == "blocked":
                 return 1
-        return checked_values(nodes, cells, register.parent, mounts) if args.values else 0
+        return checked_values(nodes, cells, research, mounts) if args.values else 0
     graph = children if args.direction == "forward" else parents
     if args.only_stage and not args.stage:
         parser.error("--only-stage requires a stage selector")

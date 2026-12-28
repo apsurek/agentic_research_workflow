@@ -3,19 +3,19 @@ name: provenance
 description: Register and trace empirical dependencies from raw inputs through research code and keyed estimates to exhibits. Generate stage-specific diagrams and check displayed numbers.
 ---
 
-Keep PROVENANCE.json at the research repository root. Follow schema.json and the worked register in the workflow source at tests/fixtures/provenance/PROVENANCE.json. Register steps using stable IDs, exact code paths and anchors (function names or notebook cell IDs), and the invocation. For manual steps, describe the action and provide manual_evidence. Every root is a raw source. Record restricted paths relative to an external mount alias. Bind external versions with SHA-256 when available. Check the code before adding an edge; distinguish an in-memory result from its CSV snapshot. Keep claim and approval records separate from this dependency register.
+Keep PROVENANCE.json in the configured private provenance directory. Follow schema.json and the worked register in the workflow source at tests/fixtures/provenance/PROVENANCE.json. Register steps using stable IDs, exact code paths and anchors (function names or notebook cell IDs), and the invocation. For manual steps, describe the action and provide manual_evidence. Every root is a raw source. Record restricted paths relative to an external mount alias. Bind external versions with SHA-256 when available. Check the code before adding an edge; distinguish an in-memory result from its CSV snapshot. Keep claim and approval records separate from this dependency register.
 
 Use Python 3.9+ with jsonschema supporting Draft 2020-12. Graphviz dot is needed for SVG. From the workspace root:
 
 ```sh
 tool=workflow_tools/provenance/scripts/provenance.py
-reg=research/PROVENANCE.json
+reg=memory/provenance/PROVENANCE.json
 python3 "$tool" validate "$reg"
 python3 "$tool" validate "$reg" --values --mount data="$data"
 python3 "$tool" trace "$reg" --id "$cell_id" --direction backward
 python3 "$tool" trace "$reg" --code "$script_path" --direction forward
-python3 "$tool" render "$reg" --from-processed --direction backward --svg processed-inputs.svg
-python3 "$tool" render "$reg" --from-processed --direction forward --only-stage --svg processed-only.svg
+python3 "$tool" render "$reg" --from-processed --direction backward --svg memory/provenance/processed-inputs.svg
+python3 "$tool" render "$reg" --from-processed --direction forward --only-stage --svg memory/provenance/processed-only.svg
 ```
 
 Both trace and render accept --from-raw (acquire/import), --from-cleaned (clean), --from-processed (process), --from-combined (combine), --from-estimated (estimate/test), and --from-exhibit (produce exhibits). A stage selects all its nodes as starting points. Forward follows consumers; backward follows inputs and reverses diagram arrows. Add --only-stage to keep only the chosen stage and its internal edges. Use --id to restrict a trace to a single node or cell. JSON traces and DOT or SVG diagrams derive from the same edges.
@@ -69,7 +69,7 @@ The CLI writes the identical review draft:
     python3 ../workflow_tools/provenance/scripts/link_map.py --repo . assign --target manuscript --label tab:allocation --input results/estimates.csv --output tables/allocation.tex
     python3 ../workflow_tools/provenance/scripts/link_map.py --repo . assign --target manuscript --label tab:allocation --input results/estimates.csv --output tables/allocation.tex --replace --kind receipt --receipt receipts/allocation.json
 
-Review EXHIBIT_LINKS.proposed.json and any export_confirmations/ records with Git. Once the intended reference version and endpoints are defined in the checkout register, use the chain command to emit its evidence-checked export_chain array for the registration review:
+Review proposals/EXHIBIT_LINKS.proposed.json and export_confirmations/ in the private provenance directory. Once the intended reference version and endpoints are defined in the checkout register, use the chain command to emit its evidence-checked export_chain array for the registration review:
 
     python3 ../workflow_tools/provenance/scripts/link_map.py --repo . chain --target manuscript --label tab:allocation --version corrected
 

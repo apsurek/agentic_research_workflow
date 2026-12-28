@@ -13,7 +13,8 @@ import sys
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-from workspace import project_path
+from workspace import project_path, below
+from scientific_records import Records
 import tempfile
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -40,9 +41,12 @@ class Map:
     def __init__(self, repo, mounts):
         self.repo = repo.resolve(strict=True)
         self.mounts = mounts
-        self.draft = self.repo / DRAFT
+        self.storage = Records(self.repo)
+        self.draft = self.storage.path("links")
 
     def path(self, name):
+        if self.storage.ws and name.startswith("confirmation:"):
+            return below(self.storage.path("confirmations"), name.split(":", 1)[1])
         alias, sep, rel = name.partition(":")
         base = self.mounts[alias] if sep else self.repo
         part = Path(rel if sep else name)
@@ -65,7 +69,7 @@ class Map:
         return read(self.draft, {})
 
     def entries(self):
-        graph = self.repo / "PROVENANCE.json"
+        graph = self.storage.path("graph")
         nodes = {}
         if graph.exists():
             try:
@@ -73,7 +77,7 @@ class Map:
             except ModuleNotFoundError as error:
                 raise ValueError(f"Reading PROVENANCE.json requires {error.name} in this Python environment") from error
 
-            nodes = load(graph)[0]
+            nodes = load(graph, research=self.repo)[0]
         from discover import manuscript
 
         targets = read(project_path(self.repo), {}).get("tex", {}).get("targets", {})
@@ -91,7 +95,7 @@ class Map:
             draft=self.state(),
             nodes=nodes,
             labels=labels,
-            references=read(self.repo / "EXHIBIT_REFERENCES.json", {}),
+            references=read(self.storage.path("references"), {}),
         )
 
     def browse(self, prefix):
@@ -132,7 +136,8 @@ class Map:
         if extra:
             item["additional_inputs"] = [self.artifact(path) for path in sorted(extra)]
         mode = values.get("kind", "lead")
-        with directory_lock(self.repo):
+        self.draft.parent.mkdir(parents=True, exist_ok=True)
+        with directory_lock(self.draft.parent):
             draft = self.state()
             links = draft.setdefault(target, {}).setdefault(label, {})
             if dest in links and not values.get("replace"):
@@ -179,10 +184,10 @@ class Map:
                 proof.update(item)
                 data = (json.dumps(proof, indent=2, ensure_ascii=False) + "\n").encode()
                 digest = hashlib.sha256(data).hexdigest()
-                folder = self.repo / "export_confirmations"
+                folder = self.storage.path("confirmations")
                 if folder.is_symlink():
                     raise ValueError("Unexpected confirmation directory symlink")
-                folder.mkdir(exist_ok=True)
+                folder.mkdir(parents=True, exist_ok=True)
                 path = folder / (digest + ".json")
                 if not path.exists():
                     write(path, proof)
@@ -193,7 +198,7 @@ class Map:
                     raise ValueError("Confirmation record differs")
                 item["evidence"] = dict(
                     kind=mode,
-                    record=dict(path=str(path.relative_to(self.repo)), sha256=digest),
+                    record=dict(path="confirmation:" + path.name if self.storage.ws else str(path.relative_to(self.repo)), sha256=digest),
                 )
             elif mode != "lead":
                 raise ValueError("Unknown evidence type")
@@ -202,7 +207,7 @@ class Map:
         return item
 
     def chain(self, target, label, version):
-        exhibit = read(self.repo / "EXHIBIT_REFERENCES.json")[target][label]
+        exhibit = read(self.storage.path("references"))[target][label]
         reference = exhibit["versions"][version].copy()
         links = self.state()[target][label]
         path = exhibit["source"]

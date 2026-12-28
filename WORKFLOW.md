@@ -161,7 +161,7 @@ Use the project’s existing language and conventions. The names below are examp
 | Estimate or test | Define the estimand and sample, then run each regression or test. Save machine-readable results. | Specification, contrast direction, units, observations, independent assignment or sampling units, uncertainty method, and applicable weights, degrees of freedom and seed. |
 | Produce exhibits | Generate tables and visualizations from saved estimates or declared plotting data. | Script and input, labels and units, denominator, intervals, manuscript exhibit ID and output file. Check signs, scale, rounding and notes against the underlying values. |
 
-For a registered empirical flow, track PROVENANCE.json in the research repository. Use the provenance skill in the installed tool directory to validate it, trace a cell back to its raw sources, trace a changed input or script forward to registered exhibits, and generate full or stage-specific diagrams. Assign each node to the corresponding stage above. Document actual dependencies when a script combines multiple stages or skips one. Keep the register with research documentation; generate the visualization from it. Record the extent of registration and numerical verification for each exhibit.
+For a registered empirical flow, track PROVENANCE.json in the private provenance directory. Use the provenance skill in the installed tool directory to validate it, trace a cell back to its raw sources, trace a changed input or script forward to registered exhibits, and generate full or stage-specific diagrams. Assign each node to the corresponding stage above. Document actual dependencies when a script combines multiple stages or skips one. Keep the register in memory; generate the visualization from it. Record the extent of registration and numerical verification for each exhibit.
 
 For reproduction, first run the original specification against its documented inputs when available. Preserve its output. Compare it with the proposed revision on the same sample, then isolate sample changes. If a discrepancy remains, trace it through the earliest differing stage. Record whether the check passed, failed, or could not be run, and why. A table that compiles still needs a numerical check.
 
@@ -331,3 +331,42 @@ and link the report and finding from memory/checkpoint.md. To adopt a result,
 promote its scripts and register inputs and outputs in the production pipeline.
 Reproduce it from registered inputs before using it in a manuscript. Production
 steps must never depend on test_space/. Preserve existing trials on upgrade.
+
+## Private scientific records
+
+Use the inventory, validation and provenance directories configured under memory.
+Keep PIPELINE.json and audit reports in inventory, APPROVAL_UNITS.json, approvals
+and run receipts in validation, and PROVENANCE.json, proposals and export
+confirmations in provenance. Artifact paths still describe research or external
+mounts. The legacy publication benchmark retains its own reference procedure
+until its replacement. Never infer verification from a directory or an import.
+
+During upgrade, inspect candidate metadata. Repeat --import-record with each
+selected research-relative path when planning. Review the plan and hashes before
+applying. Preserve originals in place. The private scientific-history/<plan SHA>
+archive contains original bytes under originals/ and a manifest recording the
+baseline, checkout, hashes and sizes. Historical records confer no active trust.
+
+Keep data origins, summary statistics, main results, tables, figures and complete
+full-precision results for reported models (including suppressed coefficients)
+in research. Store datasets and additional unpublished results externally.
+For external data keep only metadata and hashes in memory.
+
+### Review requirements for subsequent automation
+
+Define one operation per natural step, such as cleaning one database, constructing
+a structurally similar variable family, a multi-merge, one figure or table, or a
+regression family. Reconcile the union of operation outputs to all project outputs
+with one producer each. Assign every code file to at least one operation.
+Record exact hashes separately for implementation, helpers, invocation,
+configuration and dependencies. Keep separate approval flags and propagate
+dependency decisions to consumers. Present every item in full in the agent's
+research review for chat or CLI, including grouped approvals. Human approval
+covers implementation correctness, scientific appropriateness given current
+knowledge and trust in outputs.
+
+For changed dependencies first rerun affected work. Automatic renewal requires
+evidence of byte-identical outputs. Record external data changes and trace all
+affected results without requiring approval of the data itself. Require human
+review of dependent final manuscripts, tables and figures. These rules describe
+the intended review process. Storage alone does not enforce them.

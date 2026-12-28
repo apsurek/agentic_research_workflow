@@ -16,6 +16,7 @@ import sys
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from workspace import project_path
+from scientific_records import Records
 import tempfile
 from datetime import datetime, timezone
 
@@ -67,7 +68,7 @@ class Pipeline:
     def __init__(self, repo, *, inventory=False):
         self.root = repo.resolve()
         project = read(project_path(self.root))
-        self.doc = read(inside(self.root, project.get("pipeline", "PIPELINE.json")))
+        self.doc = read(Records(self.root).path("pipeline", project))
         validate(self.doc, read(Path(__file__).resolve().parents[1] / "schema.json"))
         self.art = self.doc["artifacts"]
         self.steps = self.doc["steps"]
@@ -218,7 +219,7 @@ def replace_outputs(paths):
 def execute(flow, selected, mounts, run_dir):
     signatures = {}
     project = read(project_path(flow.root))
-    if inside(flow.root, project.get("approval_units", "APPROVAL_UNITS.json")).is_file():
+    if Records(flow.root).path("units", project).is_file():
         sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "provenance/scripts"))
         import approval_graph
         evidence = dict(discovery_review=[], worklist=[])
@@ -281,9 +282,12 @@ def main():
     p.add_argument("--finding")
     p.add_argument("--reviewer")
     args = p.parse_args()
+    records = Records(args.repo)
+    args.out = records.path("coverage", override=args.out)
+    args.receipts = records.path("runs", override=args.receipts)
     if args.action in {"inventory", "approve"}:
         tool = Path(__file__).resolve().parents[2] / "provenance/scripts/adopt.py"
-        cmd = [sys.executable, tool, args.repo, "--out", args.out or args.repo / "audit"]
+        cmd = [sys.executable, tool, args.repo, "--out", args.out]
         if args.action == "approve":
             if not args.finding or not args.reviewer:
                 p.error("approve requires --finding ID and --reviewer NAME")
@@ -304,7 +308,7 @@ def main():
             blocked = bool(report["discovery_review"]) or any(
                 not report["approval_outputs"].get(k, {}).get("trusted") for k in wanted)
         if blocked:
-            location = args.out or f.root / "audit"
+            location = args.out
             adopt.save(report, location)
             raise ValueError(f"Flow acceptance blocked; see {location/'FLOW_COVERAGE.md'}")
         if args.target:
@@ -326,7 +330,7 @@ def main():
     if not (args.step or args.target):
         p.error("select --target or --step")
     selected = f.select(args.target, args.step, args.only)
-    receipts = args.receipts or f.root / ".pipeline-runs"
+    receipts = args.receipts
     for k in selected:
         s = f.steps[k]
         print(

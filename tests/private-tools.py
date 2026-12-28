@@ -63,6 +63,17 @@ def exercise(tmp):
     (repo / "ignored").write_text("prior")
     (repo / "code/new").write_text("pending")
     research, inputs, software = tree(repo), tree(library), tree(mapper)
+    graph = root / "memory/provenance/PROVENANCE.json"
+    graph.parent.mkdir(parents=True)
+    shutil.copyfile(SOURCE / "tests/fixtures/provenance/PROVENANCE.json", graph)
+    trace = [sys.executable, tools / "provenance/scripts/provenance.py", "validate"]
+    assert "Valid graph" in run(*trace, graph, cwd=repo)
+    pipeline = [sys.executable, tools / "pipeline/scripts/pipeline.py", "inventory"]
+    run(*pipeline, cwd=repo / "code", error="research root")
+    run(*pipeline, "--out", repo / "audit", cwd=repo, error="relative")
+    result = subprocess.run(pipeline, cwd=repo, capture_output=True, text=True)
+    assert (root / "memory/inventory/audit/FLOW_COVERAGE.json").is_file(), result
+    assert tree(repo) == research
     opts = ["--question", "Test?", "--benchmark", "baseline"]
     for name, cwd, extra in [("nested", repo / "code", []), ("outside", tmp, ["--workspace", root])]:
         dest = Path(run(*trial, name, *opts, *extra, cwd=cwd))

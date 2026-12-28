@@ -126,9 +126,10 @@ def reconcile(root, mounts, verify, receipt_dir=None):
         inventory(root, project, mounts)
     )
     nodes, parents, children, cells = {}, {}, {}, {}
-    register = root / "PROVENANCE.json"
+    storage = prov.Records(root)
+    register = storage.path("graph")
     roles = dict(cfg.get("source_roles", {}))
-    execution = prov.local(root, project.get("pipeline", "PIPELINE.json"))
+    execution = storage.path("pipeline", project)
     if not register.exists():
         issues.append("Create PROVENANCE.json to register published exhibit traces")
     if register.exists() or execution.is_file():
@@ -138,7 +139,7 @@ def reconcile(root, mounts, verify, receipt_dir=None):
                 if register.exists()
                 else {"schema_version": 2, "estimates": {}, "exhibits": {}}
             )
-            nodes, parents, children, cells = prov.load(register, inventory=True, manifest=overlay)
+            nodes, parents, children, cells = prov.load(register, research=root, inventory=True, manifest=overlay)
             if overlay.get("schema_version") == 2:
                 pipeline = json.loads(execution.read_text(), object_pairs_hook=prov.unique)
                 roles.update(
@@ -418,6 +419,9 @@ def reconcile(root, mounts, verify, receipt_dir=None):
 
 
 def save(report, folder):
+    folder = folder.absolute()
+    for name in ("FLOW_COVERAGE.json", "FLOW_COVERAGE.md", "APPROVAL_UNITS.proposed.json"):
+        prov.below(folder, name)
     folder.mkdir(parents=True, exist_ok=True)
     (folder / "FLOW_COVERAGE.json").write_text(json.dumps(report, indent=2) + "\n")
     c = report["counts"]
@@ -519,6 +523,7 @@ def main():
     args = p.parse_args()
     mounts = {k: Path(v).resolve(strict=True) for k, v in (m.split("=", 1) for m in args.mount)}
     root = args.repo.resolve(strict=True)
+    args.out = prov.Records(root).path("coverage", override=args.out)
     report = reconcile(root, mounts, True)
     if args.approve:
         manual_review.approve(root, report, args.approve, args.reviewer or "")

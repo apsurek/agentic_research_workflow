@@ -40,6 +40,10 @@ class Records:
     def __init__(self, repo):
         self.repo = Path(repo).resolve()
         self.ws = workspace.installed_workspace(self.repo)
+        if not self.ws:
+            for parent in (self.repo, *self.repo.parents):
+                if all((parent / child).is_dir() for child in ("research", "memory", "wiki")):
+                    raise ValueError("Specify the installed research root with --repo")
 
     def path(self, key, project=None, override=None):
         kind, name, legacy = LOCATIONS[key]
@@ -61,6 +65,8 @@ def legacy_files(repo, cfg):
         if key in SETTINGS:
             legacy = cfg.get(SETTINGS[key], legacy)
         path = workspace.below(repo, legacy)
+        if key in SETTINGS and path.suffix != ".json":
+            continue
         if key in DIRECTORIES:
             paths = (path / n for n in ("FLOW_COVERAGE.json", "FLOW_COVERAGE.md",
                      "APPROVAL_UNITS.proposed.json")) if key == "coverage" else path.glob("*.json")

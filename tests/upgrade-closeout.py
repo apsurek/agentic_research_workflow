@@ -100,8 +100,12 @@ def exercise(tmp):
     assert not plan.exists()
     profile = repo / "PROJECT.md"
     profile.write_text(profile.read_text() + "| Review destination | local | researcher |\n")
+    evidence = b'{"fixture": true}\n'
+    (repo / "FLOW_APPROVALS.json").write_bytes(evidence)
+    (repo / "EXHIBIT_REFERENCES.json").write_bytes(evidence)
+    propose("--legacy", "--import-record", "ignored", error="Unknown scientific record")
     original = snapshot()
-    report = propose("--legacy")
+    report = propose("--legacy", "--import-record", "FLOW_APPROVALS.json")
     assert "# Upgrade plan" in report and "# Migration plan" in report
     assert "mixed release and local content" in report and "exact release match" in report
     sha = report.split()[-1]
@@ -124,6 +128,12 @@ def exercise(tmp):
     assert "Files written: 0" in execute()
     execute("verify")
     assert snapshot() == original
+    history = root / "memory/scientific-history" / sha
+    records = json.loads((history / "manifest.json").read_text())["records"]
+    assert list(records) == ["FLOW_APPROVALS.json"]
+    assert records["FLOW_APPROVALS.json"]["status"] == "historical-unverified"
+    assert (history / "originals/FLOW_APPROVALS.json").read_bytes() == evidence
+    assert not (root / "memory/validation/approvals/FLOW_APPROVALS.json").exists()
     assert (root / "wiki/note").read_text() == "retain"
     assert (root / "memory/checkpoint.md").read_text() == baseline
     assert (root / "workflow_tools/custom").read_text() == "local"
