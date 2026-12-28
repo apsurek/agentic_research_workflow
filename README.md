@@ -119,7 +119,7 @@ The [agent installation procedure](WORKFLOW.md#install-a-new-workspace) lists th
 
 If the agent previously worked directly inside a clone, leave that clone at its current path. Create a new workspace using section 2 and start the agent at the **new workspace root**. An existing sibling workspace can be upgraded in place. Give the agent this prompt:
 
-> Upgrade from [workflow source]. The existing installation is [path]. My canonical research repository is [path or URL]. Follow the upgrade procedure in WORKFLOW.md. Identify custom instructions, private notes, uncommitted work and outstanding review branches. Show what you will copy, preserve and change. After approval, migrate the workspace, verify the copied notes and baseline, and return the research-only proposal using our existing review method.
+> Upgrade from [workflow source]. The existing installation is [path]. My canonical research repository is [path or URL]. Follow the upgrade procedure in WORKFLOW.md. Identify custom instructions, private notes, uncommitted work and outstanding review branches. Show what you will copy, preserve and change. After approval, migrate the workspace, verify the copied notes and baseline, and show the private verification receipt. Include mandatory schema migration in the plan I approve in chat.
 
 Keep the old clone available until outstanding reviews and unpublished work are resolved. Review the [migration and verification steps](WORKFLOW.md#upgrade-an-existing-installation) before retiring it.
 
