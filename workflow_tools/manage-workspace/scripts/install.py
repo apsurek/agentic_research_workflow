@@ -260,8 +260,8 @@ def plan(args, root):
     for key in missing:
         values[key] = "Pending onboarding (dependent work blocked)"
     profile = re.sub(r"{{(\w+)}}", lambda m: str(values[m[1]]), profile)
-    pins = re.findall(r"(?im)^\|\s*Workflow source[^|]*\|[^|\n]*?`([0-9a-f]{7,64})`", profile)
-    if pins != [release] or base not in profile or "{{" in profile:
+    release_pins = re.findall(r"(?im)^\|\s*Workflow source[^|]*\|[^|\n]*?`([0-9a-f]{7,64})`", profile)
+    if release_pins != [release] or base not in profile or "{{" in profile:
         raise ValueError("Integrated profile must identify the unique workflow pin and research base")
     roles = re.search(r"^## TeX targets\s*$([\s\S]*?)(?=^## |\Z)", profile, re.M)
     for name in targets:
