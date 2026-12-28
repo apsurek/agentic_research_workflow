@@ -6,21 +6,20 @@ import subprocess
 import sys
 from tempfile import TemporaryDirectory
 
+sys.dont_write_bytecode = True
+from workspace import Workspace
+
 
 def create(root, name, question, benchmark):
     if not re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", name):
         raise ValueError("Use a lowercase trial name with words separated by hyphens")
     if not question.strip() or not benchmark.strip():
         raise ValueError("Supply a research question and comparison benchmark")
-    root = root.resolve(strict=True)
-    space, research = root / "test_space", root / "research"
-    if not space.is_dir() or space.resolve() != space or (space / ".git").exists():
-        raise ValueError("Expected an ordinary installed test_space directory")
-    if subprocess.run(["git", "-C", str(space), "rev-parse", "--git-dir"],
-                      capture_output=True).returncode == 0:
-        raise ValueError("test_space must be outside Git working trees")
+    ws = Workspace.open(root)
+    space, research = ws.trials, ws.research
+
     def git(*args):
-        return subprocess.check_output(["git", "-C", str(research), *args], text=True).strip()
+        return subprocess.check_output(["git", "--no-optional-locks", "-C", str(research), *args], text=True).strip()
     if Path(git("rev-parse", "--show-toplevel")) != research:
         raise ValueError("Expected an independent research checkout")
     head = git("rev-parse", "HEAD")
@@ -60,7 +59,7 @@ if __name__ == "__main__":
     parser.add_argument("name")
     parser.add_argument("--question", required=True)
     parser.add_argument("--benchmark", required=True)
-    parser.add_argument("--workspace", type=Path, default=Path.cwd())
+    parser.add_argument("--workspace", type=Path)
     args = parser.parse_args()
     try:
         print(create(args.workspace, args.name, args.question, args.benchmark))
