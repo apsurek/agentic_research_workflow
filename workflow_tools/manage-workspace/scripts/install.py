@@ -1,6 +1,7 @@
 """Plan, apply and verify a fresh local research workspace from a pinned release."""
 import argparse
 from datetime import datetime
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -20,10 +21,51 @@ sys.path.insert(0, str(TOOLS))
 sys.path.insert(0, str(TOOLS / "build-tex/scripts"))
 import research_state
 import inventory_tex
-from build_tex import registry, unique_fields
+from build_tex import target_paths, unique_fields
+import workspace
 
-SHARED = ("AGENTS.md", "WORKFLOW.md", "PROJECT.md", "PROJECT.json")
-BRANCH = "session/workspace-install"
+DIRECTORIES = (".codex", "test_space", "tex-build", "memory/inventory",
+               "memory/validation", "memory/provenance")
+
+
+def fingerprint(repo):
+    """Include ignored files, empty directories, symlink targets, index and refs."""
+    digest = hashlib.sha256()
+    def add(data):
+        digest.update(len(data).to_bytes(8, "big"))
+        digest.update(data)
+    for args in (("ls-files", "--stage", "-z"), ("for-each-ref", "--format=%(refname) %(objectname)"),
+                 ("symbolic-ref", "HEAD"), ("rev-parse", "HEAD")):
+        add(inspect.git(repo, *args, check=True).stdout)
+    def walk(folder):
+        for path in sorted(folder.iterdir()):
+            if path == repo / ".git":
+                continue
+            add(os.fsencode(path.relative_to(repo)))
+            add(str(path.lstat().st_mode).encode())
+            if path.is_symlink():
+                add(os.fsencode(os.readlink(path)))
+            elif path.is_dir():
+                walk(path)
+            elif path.is_file():
+                content = hashlib.sha256()
+                with path.open("rb") as stream:
+                    for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+                        content.update(chunk)
+                add(content.digest())
+            else:
+                raise ValueError(f"Unsupported research entry: {path}")
+    walk(repo)
+    return digest.hexdigest()
+
+
+def registrations(repo, config):
+    # Reuse the original target validator until portable build profiles land.
+    paths = target_paths(repo, json.dumps(dict(schema_version=1, tex=config["tex"])))
+    for name, (source, pdf) in paths.items():
+        if not source.is_file() or pdf.is_dir():
+            raise ValueError(f"Missing source or invalid PDF destination for {name}")
+    return paths
 
 
 def git(path, *args):
@@ -38,9 +80,9 @@ def check_layout(root, human, workflow):
     for source in (human, workflow):
         if root == source or root in source.parents or source in root.parents:
             raise ValueError("Separate the workspace and source checkouts")
-    if inspect.git(root, "rev-parse", "--git-dir", stderr=subprocess.DEVNULL).returncode == 0:
+    if os.path.lexists(root / ".git") or inspect.git(root, "rev-parse", "--git-dir", stderr=subprocess.DEVNULL).returncode == 0:
         raise ValueError("Workspace must be outside Git working trees")
-    for name in ("research", "memory", "wiki", "tex-build", "workflow_tools"):
+    for name in ("research", "memory", "wiki", "workflow_tools", *DIRECTORIES):
         folder = root / name
         if folder.resolve() != folder or folder.exists() and not folder.is_dir():
             raise ValueError(f"Unexpected workspace path: {folder}")
@@ -50,10 +92,12 @@ def check_layout(root, human, workflow):
         raise ValueError("tex-build must be outside Git working trees")
     for folder in (root / name for name in ("research", "memory", "wiki")):
         if folder.exists() and any(folder.iterdir()):
-            if (not (folder / ".git").is_dir() or (folder / ".git").is_symlink()
+            if (not (folder / ".git").is_dir() or (folder / ".git").is_symlink() or (folder / ".git/objects/info/alternates").exists()
                     or Path(git(folder, "rev-parse", "--show-toplevel")) != folder
                     or (folder / git(folder, "rev-parse", "--git-common-dir")).resolve() != folder / ".git"):
                 raise ValueError(f"Expected independent repository: {folder}")
+    if Path(git(workflow, "rev-parse", "--show-toplevel")) != workflow:
+        raise ValueError("Expected the workflow checkout root")
     if Path(git(human, "rev-parse", "--show-toplevel")) != human:
         raise ValueError("Expected the canonical checkout root")
 
@@ -65,12 +109,6 @@ def repo_state(root):
         result[name] = ({"branch": git(folder, "branch", "--show-current"), "head": head(folder)}
                         if (folder / ".git").exists() else None)
     return result
-
-
-def content_at(repo, commit, path):
-    if not git(repo, "ls-tree", commit, "--", path):
-        return None
-    return inspect.git(repo, "show", f"{commit}:{path}", check=True).stdout
 
 
 def combine(existing, added):
@@ -120,13 +158,11 @@ def plan(args, root):
     repos = repo_state(root)
     for name, info in repos.items():
         print(f"{'Use prepared' if info else 'Create'} {name}/", info or "")
-    print("Create or use test_space/ and tex-build/ outside all repositories")
+    print("Create or preserve private directories:", ", ".join(DIRECTORIES))
     repo = root / "research"
     if repos["research"]:
         if repos["research"]["head"] != base or git(repo, "status", "--porcelain"):
             raise ValueError("Prepared research checkout must be clean at the accepted commit")
-        if inspect.resolve(repo, "refs/heads/" + BRANCH):
-            raise ValueError("Installation branch already exists; inspect existing installation")
     if repos["memory"] and repos["memory"]["branch"] != "checkpoints":
         raise ValueError("Select checkpoints in the prepared memory repository")
     if repos["memory"] and git(root / "memory", "status", "--porcelain", "--", "checkpoint.md"):
@@ -138,41 +174,50 @@ def plan(args, root):
         raise ValueError("Select local or both for local handoff; use the hosted procedure for a hosted-only installation")
     zone = ZoneInfo(setup["timezone"])
     bundle = inspect.files(workflow, release)
-    previous = {name: content_at(human, base, name) for name in SHARED}
-    existing = {name: (data or b"").decode() for name, data in previous.items()}
-    startup = checked_path(root, "AGENTS.md")
-    if (checked_path(root, ".workflow-install").exists() or re.search(r"(?im)^\|\s*Workflow source[^|]*\|[^\n]*`[0-9a-f]{7,64}`", existing["PROJECT.md"])
-            or startup.exists() and "Research workspace SHA-256:" in startup.read_text()):
-        raise ValueError("Existing workflow installation detected; use the upgrade procedure")
-
+    if checked_path(root, ".workflow-install").exists():
+        raise ValueError("Existing installation, use upgrade or resume with its approved plan")
+    existing = {name: (state(checked_path(root, name)) or b"").decode()
+                for name in workspace.PROFILES}
+    if "Research workspace SHA-256:" in existing["AGENTS.md"]:
+        raise ValueError("Existing startup baseline, use migration")
+    defaults = json.loads(bundle.get("workflow_tools/PROJECT.v2.template.json", b"{}"))
+    if defaults.get("schema_version") != 2:
+        raise ValueError("Select a release supporting private workspace installation")
+    config = json.loads(existing["PROJECT.json"] or "{}", object_pairs_hook=unique_fields)
+    if not isinstance(config, dict):
+        raise ValueError("Expected a private configuration object")
+    for key, value in defaults.items():
+        config.setdefault(key, value)
+    tex = config["tex"]
+    if not isinstance(tex, dict):
+        raise ValueError("Expected private TeX settings")
+    if "targets" not in setup and not tex.get("targets"):
+        raise ValueError("Choose targets explicitly, use {} for no TeX")
+    tex.setdefault("build_profile", defaults["tex"]["build_profile"])
+    targets = tex.setdefault("targets", {})
+    for name, target in setup.get("targets", {}).items():
+        if name in targets and targets[name] != target:
+            raise ValueError(f"Resolve competing target registration: {name}")
+        targets[name] = target
+    for alias, location in setup.get("inputs", {}).items():
+        spec = dict(path=location, access="input")
+        if config["external"].setdefault(alias, spec) != spec:
+            raise ValueError(f"Conflicting input: {alias}")
+    workspace.validate_config(root, config)
+    config_text = json.dumps(config, indent=2, ensure_ascii=False) + "\n"
     with tempfile.TemporaryDirectory() as tmp:
         view = Path(tmp).resolve() / "research"
-        git(root, "clone", "--quiet", "--no-local", str(human), str(view))
-        git(view, "checkout", "--quiet", "--detach", base)
-        for name in SHARED:
-            checked_path(view, name)
-        # A pre-workflow JSON file can contain only project-specific settings.
-        if existing["PROJECT.json"] and "tex" not in json.loads(existing["PROJECT.json"]):
-            (view / "PROJECT.json").unlink()
-        inventory_tex.inventory(view, base, [])
-        if "targets" not in setup and "tex" not in json.loads(existing["PROJECT.json"] or "{}"):
-            raise ValueError("Choose targets explicitly; use {} for a project with no TeX")
-        config = json.loads(existing["PROJECT.json"] or "{}", object_pairs_hook=unique_fields)
-        defaults = json.loads(bundle["PROJECT.template.json"])
-        config.setdefault("schema_version", defaults["schema_version"])
-        tex = config.setdefault("tex", defaults["tex"].copy())
-        tex.setdefault("build_profile", defaults["tex"]["build_profile"])
-        targets = tex.setdefault("targets", {})
-        for name, target in setup.get("targets", {}).items():
-            if name in targets and targets[name] != target:
-                raise ValueError(f"Resolve competing target registration: {name}")
-            targets[name] = target
-        config_text = json.dumps(config, indent=2, ensure_ascii=False) + "\n"
-        checked_path(view, "PROJECT.json").write_text(config_text)
-        registry(view)
+        git(root, "clone", "--quiet", "--no-local", "--branch", "main", str(human), str(view))
+        if head(view) != base:
+            raise ValueError("Source baseline changed")
+        inventory_tex.inventory(view, base, [], private_targets=registrations(view, config))
+        for item in (*workspace.PROFILES, "README", "README.md", "README.txt"):
+            if os.path.lexists(view / item):
+                print("Preserve research-owned file:", item)
+        expected = fingerprint(repo if repos["research"] else view)
 
     scope = setup.get("registration_scope")
-    mounts = setup.get("inputs", {})
+    mounts = {k: v["path"] for k, v in config["external"].items() if v["access"] == "input"}
     with tempfile.TemporaryDirectory() as temp:
         resolver = Path(temp) / "benchmark.py"
         resolver.write_bytes(bundle["workflow_tools/provenance/scripts/benchmark.py"])
@@ -182,7 +227,7 @@ def plan(args, root):
     values.setdefault("project", human.name)
     values.setdefault("project_source", "Canonical repository directory")
     values.setdefault("review_methods", ("Local Git" if method == "local" else "Local Git and GitHub") +
-                      ". Canonical local main is the installation review destination.")
+                      ". Canonical local main is the research review destination.")
     values.setdefault("review_methods_source", "Approved installation choices")
     values.setdefault("local_review_layout", "research/ to review/<session> in the canonical checkout")
     values.setdefault("layout_source", "Local Git installation layout")
@@ -195,7 +240,10 @@ def plan(args, root):
                   timezone=zone.key)
     profile = existing["PROJECT.md"]
     if args.profile:
-        profile = args.profile.read_text()
+        merged = args.profile.read_text()
+        if profile.strip() and profile.strip() not in merged:
+            raise ValueError("Preserve existing private PROJECT.md decisions in the supplied profile")
+        profile = merged
     else:
         profile = combine(profile, bundle["PROJECT.template.md"].decode())
     missing = sorted({k for k in re.findall(r"{{(\w+)}}", profile) if not str(values.get(k, "")).strip()})
@@ -211,21 +259,15 @@ def plan(args, root):
             raise ValueError(f"Missing project role for {name}")
 
     stamp = datetime.now(zone).isoformat(timespec="seconds")
-    objective = "Install the reviewed workflow and submit the research branch for local review."
-    criterion = "Verify pinned tools, project records, independent repositories and the local handoff."
-    event = dict(branch=BRANCH, base=base, head=base, kind="start", time=stamp, dependencies=[],
-                 opening=dict(branch=BRANCH, base=base, objective=objective, criterion=criterion,
-                              dependencies=[], zone=zone.key))
     lines = "\n".join(baseline)
-    start = (f"Read research/AGENTS.md, research/PROJECT.md and memory/checkpoint.md.\n"
+    start = (f"Read workspace WORKFLOW.md, PROJECT.md, PROJECT.json and memory/checkpoint.md.\n"
              f"Canonical human checkout: {human}\nRead-only workflow source: {workflow}\n"
-             f"Review methods: {method}. Use local Git for installation.\n"
+             f"Review methods: {method}. Human reviewer and merger: {values['human_owner']}\n"
              "Workflow skills directory: workflow_tools\nRead the relevant SKILL.md in workflow_tools/.\n"
              f"    python3 workflow_tools/research_state.py {shlex.quote(str(human))} --check AGENTS.md memory/checkpoint.md --accept-clean-advance\n\n{lines}\n")
-    entry = (f"### {stamp} — start\n{lines}\nBranch: {BRANCH}\nObjective: {objective}\n"
-             f"Acceptance: {criterion}\nNext action: verify installation and hand off.\n"
-             f"Session record: {json.dumps(event, sort_keys=True)}\n")
-    for alias, location in setup.get("inputs", {}).items():
+    entry = (f"### {stamp} — installation\n{lines}\nWorkflow release: {release}\n"
+             "Next action: verify workspace and await research authorization.\n")
+    for alias, location in mounts.items():
         if not alias.strip() or not Path(location).is_absolute():
             raise ValueError("External input mappings need an alias and an absolute local path")
         source = Path(location).resolve(strict=True)
@@ -233,24 +275,27 @@ def plan(args, root):
             raise ValueError(f"Check read-only input location for {alias}")
         start += f"Read-only input {alias}: {source}\n"
     desired = {k: v.decode() for k, v in bundle.items() if k.startswith("workflow_tools/")}
-    desired.update({"research/" + k: combine(existing[k], bundle[k].decode()) for k in ("AGENTS.md", "WORKFLOW.md")})
-    desired["research/PROJECT.md"] = profile
-    desired["research/PROJECT.json"] = config_text
-    for rel, addition in (("AGENTS.md", start), ("memory/checkpoint.md", entry)):
-        prior = (state(checked_path(root, rel)) or b"").decode()
-        if rel == "memory/checkpoint.md" and not prior.strip():
-            prior = "# Workspace checkpoints"
-        desired[rel] = combine(prior, addition)
+    manual = bundle["WORKFLOW.md"].decode()
+    if existing["WORKFLOW.md"] and existing["WORKFLOW.md"] != manual:
+        raise ValueError("Reconcile existing workspace WORKFLOW.md before installation")
+    desired["WORKFLOW.md"] = manual
+    desired["AGENTS.md"] = workspace.instructions(canonical=bundle["AGENTS.md"].decode(),
+                                                  startup=start, local=existing["AGENTS.md"])
+    desired["PROJECT.md"] = profile
+    desired["PROJECT.json"] = config_text
+    prior = state(checked_path(root, "memory/checkpoint.md"))
+    desired["memory/checkpoint.md"] = combine((prior or b"# Workspace checkpoints").decode(), entry)
     files = {}
     for rel, text in desired.items():
         local = checked_path(root, rel)
-        before = previous[Path(rel).name] if rel.startswith("research/") else state(local)
+        before = state(local)
         if rel.startswith("workflow_tools/") and before not in (None, text.encode()):
             raise ValueError(f"Existing tool requires integration: {rel}")
         files[rel] = dict(before=inspect.digest(before), content=text)
         inspect.difference(before, text.encode(), rel, rel + " (installed)")
     print("Private retry receipt: .workflow-install (approved plan SHA-256)")
-    upgrade.save_plan(root, args.plan, dict(version="fresh-1", workspace=str(root), human=str(human),
+    os.umask(0o077)  # The external plan contains private paths.
+    upgrade.save_plan(root, args.plan, dict(version="fresh-2", research_digest=expected, workspace=str(root), human=str(human),
                       workflow=str(workflow), release=release, baseline=baseline, repos=repos, files=files,
                       registration_scope=scope, input_mounts=mounts))
 
@@ -259,10 +304,12 @@ def execute(args, root):
     data = args.plan.read_bytes()
     if inspect.digest(data) != args.sha256:
         raise ValueError("Plan differs from approved SHA-256")
-    p = json.loads(data)
-    if p["version"] != "fresh-1" or p["workspace"] != str(root):
+    p = json.loads(data, object_pairs_hook=unique_fields)
+    if p["version"] != "fresh-2" or p["workspace"] != str(root):
         raise ValueError("Incorrect plan or workspace")
     human, workflow = Path(p["human"]), Path(p["workflow"])
+    if any(workspace.overlaps(folder, args.plan.resolve()) for folder in (human, workflow)):
+        raise ValueError("Plan must be outside canonical checkouts")
     check_layout(root, human, workflow)
     if research_state.snapshot(human) != p["baseline"] or git(workflow, "rev-parse", "refs/heads/main") != p["release"]:
         raise ValueError("Source baseline changed; replan")
@@ -277,31 +324,26 @@ def execute(args, root):
         current = repo_state(root)
         if not started and (verify or current != p["repos"]):
             raise ValueError("Workspace differs from plan or installation has not started")
+        tools = {k: v for k, v in inspect.files(workflow, p["release"]).items()
+                 if k.startswith("workflow_tools/")}
+        if set(p["files"]) != set(tools) | set(workspace.PROFILES) | {"memory/checkpoint.md"}:
+            raise ValueError("Unexpected installation destinations")
+        config = json.loads(p["files"]["PROJECT.json"]["content"], object_pairs_hook=unique_fields)
+        records, _ = workspace.validate_config(root, config)
+        directories = [root / name for name in DIRECTORIES] + list(records.values())
+        if not verify and not os.access(root, os.W_OK | os.X_OK):
+            raise ValueError("Workspace needs write access")
         for rel, record in p["files"].items():
-            if rel.startswith("research/") and not current["research"]:
-                continue
+            if rel in tools and record["content"].encode() != tools[rel]:
+                raise ValueError(f"Tool differs from release: {rel}")
             raw = state(checked_path(root, rel))
             if inspect.digest(raw) != record["before"] and not (started and raw == record["content"].encode()):
                 raise ValueError(f"Drift before installation: {rel}")
         if current["research"]:
-            current_branch = current["research"]["branch"]
-            if current_branch != BRANCH:
-                original = p["repos"]["research"]
-                expected = original["branch"] if original else "main"
-                if (verify or current_branch != expected or head(repo) != base
-                        or git(repo, "status", "--porcelain") or inspect.resolve(repo, "refs/heads/" + BRANCH)):
-                    raise ValueError("Research checkout changed; preserve edits and inspect")
-            elif not started:
-                raise ValueError("Installation branch already exists")
-            elif head(repo) != base and git(repo, "rev-parse", "HEAD^") != base:
-                raise ValueError("Installation branch has advanced")
-        if current["research"] and current["research"]["branch"] == BRANCH:
-            changed_paths = set()
-            for flags in (["diff", "--name-only"], ["diff", "--cached", "--name-only"],
-                          ["ls-files", "--others", "--exclude-standard"]):
-                changed_paths.update(git(repo, *flags).splitlines())
-            if changed_paths - set(SHARED) or (head(repo) != base and changed_paths):
-                raise ValueError("Installation research checkout contains intervening edits")
+            if fingerprint(repo) != p["research_digest"]:
+                raise ValueError("Research checkout changed")
+        elif p["repos"]["research"]:
+            raise ValueError("Missing prepared research checkout")
         for name in ("memory", "wiki"):
             old, now = p["repos"][name], current[name]
             if old and (not now or old["branch"] != now["branch"]):
@@ -323,12 +365,12 @@ def execute(args, root):
                         else:
                             git(root, "init", "-q", "-b", "checkpoints" if name == "memory" else "literature", str(staged))
                         os.replace(staged, root / name)
-            if git(repo, "branch", "--show-current") != BRANCH:
-                git(repo, "switch", "-c", BRANCH, base)
-            inspect.trial_directory(root).mkdir(exist_ok=True)
-            (root / "tex-build").mkdir(exist_ok=True)
-        elif not all(current.values()) or not all((root / d).is_dir() for d in ("tex-build", "test_space")):
+            for directory in directories:
+                directory.mkdir(parents=True, exist_ok=True)
+        if not all(d.is_dir() for d in directories) or not repo.is_dir():
             raise ValueError("Incomplete workspace")
+        if fingerprint(repo) != p["research_digest"]:
+            raise ValueError("Research checkout changed")
         changed = 0
         for rel, record in p["files"].items():
             path = checked_path(root, rel)
@@ -337,33 +379,27 @@ def execute(args, root):
             if raw != content:
                 if verify or inspect.digest(raw) != record["before"]:
                     raise ValueError(f"Unexpected file state: {rel}")
-                upgrade.replace(path, content, path.stat().st_mode & 0o777 if path.exists() else 0o644)
+                upgrade.replace(path, content, path.stat().st_mode & 0o777 if path.exists() else 0o600)
                 changed += 1
         if not verify:
-            for folder, paths in ((repo, SHARED), (memory, ("checkpoint.md",))):
-                if git(folder, "status", "--porcelain", "--", *paths):
-                    git(folder, "add", "--", *paths)
-                    git(folder, "commit", "--only", "-m", "Install reviewed research workflow", "--", *paths)
-        expected = {rel.split("/",1)[1] for rel, rec in p["files"].items() if rel.startswith("research/")
-                    and rec["before"] != inspect.digest(rec["content"].encode())}
-        if (set(git(repo, "diff", "--name-only", base, "HEAD").splitlines()) != expected
-                or git(repo, "status", "--porcelain") or git(memory, "status", "--porcelain", "--", "checkpoint.md")):
-            raise ValueError("Review installation commits and outstanding changes")
-        check_layout(root, human, workflow)
-        registry(repo)
+            if git(memory, "status", "--porcelain", "--", "checkpoint.md"):
+                git(memory, "add", "--", "checkpoint.md")
+                git(memory, "commit", "--only", "-m", "Record private installation", "--", "checkpoint.md")
+        git(memory, "ls-files", "--error-unmatch", "checkpoint.md")
+        if git(memory, "status", "--porcelain", "--", "checkpoint.md"):
+            raise ValueError("Uncommitted private checkpoint")
+        installed = workspace.Workspace.open(root)
+        registrations(repo, installed.config)
         for rel, record in p["files"].items():
             if state(checked_path(root, rel)) != record["content"].encode():
                 raise ValueError(f"Installed contents changed: {rel}")
-    # The installed session command acquires the workspace lock itself.
-    tools = root / "workflow_tools"
-    subprocess.run([sys.executable, tools / "research_state.py", human, "--check",
-                    root / "AGENTS.md", memory / "checkpoint.md"], check=True)
-    targets = json.loads((repo / "PROJECT.json").read_text())["tex"]["targets"]
-    verify_references(human, targets, p.get("registration_scope"), p.get("input_mounts", {}),
-                      tools / "provenance/scripts/benchmark.py")
-    for script, arguments in (("check-baseline/scripts/session.py", ["resume", "--human", human]),
-                              ("prepare-local-review/scripts/handoff.py", [human])):
-        subprocess.run([sys.executable, tools / script, *arguments], cwd=root, check=True)
+        subprocess.run([sys.executable, "-B", installed.tools / "research_state.py", human,
+                        "--check", root / "AGENTS.md", memory / "checkpoint.md"], check=True)
+        verify_references(human, installed.config["tex"]["targets"], p["registration_scope"],
+                          p["input_mounts"], installed.tools / "provenance/scripts/benchmark.py")
+        if head(repo) != base or fingerprint(repo) != p["research_digest"]:
+            raise ValueError("Research checkout changed")
+    print(f"Verified unchanged research baseline {base}")
     print(f"Verified release {p['release']}. Installed files written: {changed}")
 
 
@@ -382,7 +418,10 @@ def main():
         else:
             cmd.add_argument("--sha256", required=True)
     args = parser.parse_args()
-    root = args.workspace.resolve(strict=True)
+
+    root = workspace.absolute(args.workspace.absolute())
+    if root in args.plan.resolve().parents:
+        raise ValueError("Use an external plan")
     if args.action == "plan":
         plan(args, root)
     else:

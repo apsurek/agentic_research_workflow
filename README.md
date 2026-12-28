@@ -58,8 +58,9 @@ For a local installation, open an ordinary workspace directory. The reviewed ins
 
 | Workspace path | Purpose |
 |---|---|
-| `AGENTS.md` and `workflow_tools/research_state.py` | Local startup instructions and baseline checker. |
-| `research/` | Independent research clone. The installer places the shared AGENTS.md, WORKFLOW.md and PROJECT.md here. This is the source of local fetches and hosted research proposals. |
+| `AGENTS.md` and `workflow_tools/research_state.py` | Integrated operating instructions and baseline checker. |
+| `WORKFLOW.md`, `PROJECT.md`, `PROJECT.json` | Private operating manual and project profiles. |
+| `research/` | Independent research clone. The installer leaves its files and Git history unchanged. This is the source of local fetches and hosted research proposals. |
 | `test_space/` | Private empirical trials, each with code, data, results and a report. |
 | `tex-build/` | Required writable folder for intermediate TeX builds, outside the three repositories. |
 | `wiki/` | Open this folder as the Obsidian vault. Keep its files and Git history when replacing the research clone. |
@@ -110,9 +111,9 @@ The installer records the human main commit and a fingerprint of local working f
 
 For a fresh installation, open the workspace root and give the agent this prompt. Replace the bracketed values. You may supply the SSH or HTTPS workflow URL above or a read-only local checkout.
 
-> Install the workflow from [workflow source] in this workspace. My canonical research repository is [path or upstream URL]. My additional read-only input folders are [paths or none]. I will review using [local Git / GitHub / both]. Read the pinned workflow release’s fresh-install procedure. Inspect the workspace, research clone and memory repository. Show the destination of each file and ask about ambiguous project settings. After approval, install the workspace startup files, checkpoint and shared research instructions. Verify the baseline and give me the research branch for review.
+> Install the workflow from [workflow source] in this workspace. My canonical research repository is [path or upstream URL]. My additional read-only input folders are [paths or none]. I will review using [local Git / GitHub / both]. Read the pinned workflow release’s fresh-install procedure. Inspect the workspace, research clone and memory repository. Show the destination of each file and ask about ambiguous project settings. After approval, install workspace instructions, private profiles and checkpoint. Verify the unchanged research checkout and report the installation receipt.
 
-The [agent installation procedure](WORKFLOW.md#install-a-new-workspace) lists the files you should see. Review the project profile in the research proposal. Inspect the startup instructions and checkpoint in your workspace. A hosted-only installation can check the upstream commit; detecting uncommitted edits also requires access to the human checkout or a fingerprint supplied by its owner.
+The [agent installation procedure](WORKFLOW.md#install-a-new-workspace) lists the files you should see. Review the private project profile in the workspace. Inspect the startup instructions and checkpoint in your workspace. A hosted-only installation can check the upstream commit; detecting uncommitted edits also requires access to the human checkout or a fingerprint supplied by its owner.
 
 ### Upgrade an existing project
 

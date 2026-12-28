@@ -31,7 +31,18 @@ def initialize(folder, branch):
     run("git", "init", "-qb", branch, folder)
 
 
-def exercise(tmp, fixture):
+def snapshot(repo):
+    files = {}
+    for path in repo.rglob("*"):
+        rel = path.relative_to(repo)
+        if rel.parts[0] == ".git":
+            continue
+        files[str(rel)] = (path.lstat().st_mode, os.readlink(path) if path.is_symlink()
+                           else path.read_bytes() if path.is_file() else None)
+    return files, git(repo, "ls-files", "--stage"), git(repo, "branch", "--show-current")
+
+
+def exercise(tmp, fixture=None, prepared=False):
     root, human = tmp / "workspace", tmp / "human"
     root.mkdir()
     if fixture:
@@ -41,13 +52,21 @@ def exercise(tmp, fixture):
             git(human, "rm", "--ignore-unmatch", "--", name)
     else:
         initialize(human, "main")
-    (human / "AGENTS.md").write_text("Preserve project-specific instructions.\n")
-    (human / "PROJECT.json").write_text('{"custom_setting": true}\n')
-    (human / "PROJECT.md").write_text("# Existing decision\nUse the designated research series.\n")
+    if prepared:
+        (human / ".gitignore").write_text("ignored/\n")
+        (human / "README.txt").write_text("Run the independent study.")
+        (human / "WORKFLOW.md").write_text("Research methods")
+        (human / "paper.tex").write_text("Synthetic manuscript")
+    if prepared or fixture:
+        (human / "AGENTS.md").write_text("Preserve project-specific instructions.\n")
+        (human / "PROJECT.md").write_text("# Existing decision\nUse the designated research series.\n")
+        (human / "PROJECT.json").write_text("unrelated research format")
+    else:
+        (human / "README.txt").write_text("Independent replication instructions.")
     git(human, "add", ".")
     git(human, "commit", "-qm", "Prepare pre-install research")
     (human / "incoming").write_text("researcher's untracked input\n")
-    target = {}
+    target = {"manuscript": dict(source="paper.tex", pdf="paper.pdf")} if prepared else {}
     if fixture:
         path = "drafts/draft_2/illu_control_draft2.tex"
         assert (human / path).is_file()
@@ -57,7 +76,9 @@ def exercise(tmp, fixture):
     fields["tex_target_roles"] = "- manuscript: ICAB draft" if target else "None"
     choices = tmp / "choices.json"
     choices.write_text(json.dumps(dict(timezone="America/New_York", review="local", fields=fields, targets=target, registration_scope={key: [] for key in target})))
-    artifact = tmp / "plan.json"
+    storage = tmp / "human plans"
+    storage.mkdir()
+    artifact = storage / "plan.json"
     # Use a real committed local main release, including in feature-branch CI.
     flow = tmp / "release"
     run("git", "clone", "-q", "--no-local", SOURCE, flow)
@@ -75,7 +96,8 @@ def exercise(tmp, fixture):
     execute("apply", stale, output.split()[-1], error="Source baseline changed")
     assert not list(root.iterdir())
     base = git(human, "rev-parse", "HEAD")
-    if fixture:
+    repo = root / "research"
+    if fixture or prepared:
         run("git", "clone", "-q", "--no-local", human, root / "research")
         initialize(root / "wiki", "literature")
         (root / "wiki/notes.md").write_text("Retain literature notes.")
@@ -83,11 +105,26 @@ def exercise(tmp, fixture):
         (root / "memory/checkpoint.md").write_text("Retain earlier note.\n")
         git(root / "memory", "add", ".")
         git(root / "memory", "commit", "-qm", "Prior memory")
+    if prepared:
+        (root / "AGENTS.md").write_text("Preserve my private rules.")
+        (root / "PROJECT.json").write_text('{"existing":true}')
+        (repo / "ignored").mkdir()
+        (repo / "ignored/state").write_bytes(b"prior")
+    original = snapshot(repo if repo.exists() else human)
     preview_text = preview(artifact)
+    artifact.chmod(0o444)
+    storage.chmod(0o555)
+    assert not os.access(storage, os.W_OK)
+    assert not any(k.startswith("research/") for k in json.loads(artifact.read_text())["files"])
     (tmp / "preview.txt").write_text(preview_text)
     digest = preview_text.split()[-1]
     execute("apply", artifact, "wrong", error="approved SHA-256")
-    # Interrupt during the memory commit, after the research proposal is committed.
+    if prepared:
+        (repo / "ignored/state").write_bytes(b"changed")
+        execute("apply", artifact, digest, error="Research checkout changed")
+        assert not (root / ".workflow-install").exists()
+        (repo / "ignored/state").write_bytes(b"prior")
+    # Interrupt the private checkpoint commit.
     hooks = tmp / "hooks"
     hooks.mkdir()
     hook = hooks / "pre-commit"
@@ -100,30 +137,59 @@ def exercise(tmp, fixture):
         for key in ["GIT_CONFIG_COUNT", "GIT_CONFIG_KEY_0", "GIT_CONFIG_VALUE_0"]:
             ENV.pop(key)
     repo = root / "research"
-    proposed = git(repo, "rev-parse", "HEAD")
-    assert git(repo, "rev-parse", "HEAD^") == base
+    assert git(repo, "rev-parse", "HEAD") == base and snapshot(repo) == original
     execute("apply", artifact, digest)
     memory_head = git(root / "memory", "rev-parse", "HEAD")
     assert "Installed files written: 0" in execute("apply", artifact, digest)
     report = execute("verify", artifact, digest)
-    (tmp / "verified.txt").write_text(report)
-    assert "Objective: Install" in report and "git merge --ff-only" in report
-    assert proposed == git(repo, "rev-parse", "HEAD")
+    assert "Verified unchanged research baseline" in report and "git merge" not in report
     assert memory_head == git(root / "memory", "rev-parse", "HEAD")
-    assert (root / "memory/checkpoint.md").read_text().count("Session record:") == 1
-    assert "Preserve project-specific instructions." in (repo / "AGENTS.md").read_text()
-    assert "Use the designated research series." in (repo / "PROJECT.md").read_text()
-    config = json.loads((repo / "PROJECT.json").read_text())
-    assert config["custom_setting"] and config["tex"]["targets"] == target
-    if fixture:
+    assert (root / "memory/checkpoint.md").read_text().count("— installation") == 1
+    assert snapshot(repo) == original and git(repo, "rev-parse", "HEAD") == base
+    assert git(repo, "branch", "--format=%(refname:short)") == "main"
+    assert not git(repo, "status", "--porcelain")
+    if not prepared and not fixture:
+        assert set(original[0]) == {"README.txt", "incoming"}
+    assert not list((repo / ".git").glob("workflow*"))
+    assert (root / "WORKFLOW.md").read_bytes() == (flow / "WORKFLOW.md").read_bytes()
+    assert (flow / "AGENTS.md").read_text() in (root / "AGENTS.md").read_text()
+    assert base in (root / "PROJECT.md").read_text()
+    config = json.loads((root / "PROJECT.json").read_text())
+    assert config["schema_version"] == 2 and config["tex"]["targets"] == target
+    if prepared or fixture:
+        assert (repo / "PROJECT.json").read_text() == "unrelated research format"
+    if prepared:
+        assert config["existing"] and "Preserve my private rules." in (root / "AGENTS.md").read_text()
+    for name in git(flow, "ls-files", "workflow_tools").splitlines():
+        assert (root / name).read_bytes() == (flow / name).read_bytes()
+    for name in ("PROJECT.md", "workflow_tools/research_state.py"):
+        path = root / name
+        before = path.read_bytes()
+        path.unlink()
+        execute("verify", artifact, digest, error="Unexpected file state")
+        path.write_bytes(b"drift")
+        execute("verify", artifact, digest, error="Drift")
+        path.write_bytes(before)
+    extra = repo / ("ignored/extra" if prepared else "untracked")
+    extra.write_text("unexpected")
+    execute("verify", artifact, digest, error="Research checkout changed")
+    extra.unlink()
+    execute("verify", artifact, digest)
+    assert snapshot(repo) == original
+    assert list(storage.iterdir()) == [artifact]
+    assert (root / ".workflow-install").read_text() == digest
+    for folder in (".codex", "test_space", "tex-build", "memory/inventory",
+                   "memory/validation", "memory/provenance"):
+        assert (root / folder).is_dir()
+    for name in ("research", "wiki", "memory"):
+        assert Path(git(root / name, "rev-parse", "--show-toplevel")) == root / name
+    storage.chmod(0o755)
+    if fixture or prepared:
         assert (root / "wiki/notes.md").read_text() == "Retain literature notes."
         assert (root / "memory/checkpoint.md").read_text().startswith("Retain earlier note.")
     assert not git(human, "status", "--porcelain") and git(human, "rev-parse", "HEAD") == base
-    git(human, "fetch", str(repo), "session/workspace-install:refs/heads/review/workspace-install")
-    git(human, "diff", "--check", base + "..review/workspace-install")
-    git(human, "merge", "--ff-only", proposed)
-    git(human, "branch", "-d", "review/workspace-install")
-    print("PASS: stale input, reviewed setup, interrupted commit, single checkpoint, resume, repeat apply, local handoff")
+    print("PASS:", "prepared" if prepared else "fresh", "baseline, read-only plans, interruption, "
+          "retry, private profiles, pinned tools, drift checks, unchanged checkout")
 
 
 if __name__ == "__main__":
@@ -137,3 +203,6 @@ if __name__ == "__main__":
     else:
         with tempfile.TemporaryDirectory() as directory:
             exercise(Path(directory).resolve(), args.icab)
+        if not args.icab:
+            with tempfile.TemporaryDirectory() as directory:
+                exercise(Path(directory).resolve(), prepared=True)

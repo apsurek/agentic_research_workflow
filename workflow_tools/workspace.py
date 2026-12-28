@@ -81,6 +81,46 @@ def discover(start):
     return candidates[0]
 
 
+def validate_config(root, cfg):
+    """Validate private destinations before installation and on every open."""
+    memory = root / "memory"
+
+    if (not isinstance(cfg, dict) or type(cfg.get("schema_version")) is not int
+            or cfg["schema_version"] != 2 or not isinstance(cfg.get("research"), dict)
+            or cfg["research"].get("path") != "research"):
+        raise ValueError("Expected workspace schema 2 and independent research/ checkout")
+    tex = cfg.get("tex")
+    if not isinstance(tex, dict) or not isinstance(tex.get("targets"), dict):
+        raise ValueError("Expected TeX target mapping")
+    records = cfg.get("records")
+    if not isinstance(records, dict) or set(records) != set(RECORDS):
+        raise ValueError("Expected inventory, validation and provenance record paths")
+    records_out = {}
+    for key, location in records.items():
+        if not isinstance(location, str):
+            raise ValueError(f"Invalid record location: {key}")
+        path = below(memory, location)
+        if (path == memory or path.relative_to(memory).parts[0] in
+                {"checkpoint.md", "configuration", "runtime"} or (path.exists() and not path.is_dir())
+                or any(overlaps(path, prior) for prior in records_out.values())):
+            raise ValueError(f"Conflicting record location: {path}")
+        records_out[key] = path
+    mounts = {}
+    if not isinstance(cfg.get("external"), dict):
+        raise ValueError("Expected external alias mapping")
+    for alias, spec in cfg["external"].items():
+        if (not re.fullmatch(r"[A-Za-z][A-Za-z0-9_-]*", alias)
+                or not isinstance(spec, dict) or not isinstance(spec.get("path"), str)
+                or spec.get("access") not in ("input", "output")):
+            raise ValueError(f"Invalid external mapping: {alias}")
+        path = absolute(spec["path"])
+        if (overlaps(root, path) or ".git" in path.parts or not path.is_dir()
+                or any(overlaps(path, prior) for prior, _ in mounts.values())):
+            raise ValueError(f"Missing or overlapping external directory: {path}")
+        mounts[alias] = (path, spec["access"])
+    return records_out, mounts
+
+
 class Workspace:
     @classmethod
     def open(cls, workspace=None, *, start=None, repo=None):
@@ -108,40 +148,7 @@ class Workspace:
                 raise ValueError(f"Missing or empty workspace profile: {path}")
         self.config = json.loads(self.profiles["PROJECT.json"].read_text(),
                                  object_pairs_hook=unique)
-        cfg = self.config
-        if (not isinstance(cfg, dict) or type(cfg.get("schema_version")) is not int
-                or cfg["schema_version"] != 2 or not isinstance(cfg.get("research"), dict)
-                or cfg["research"].get("path") != "research"):
-            raise ValueError("Expected workspace schema 2 and independent research/ checkout")
-        tex = cfg.get("tex")
-        if not isinstance(tex, dict) or not isinstance(tex.get("targets"), dict):
-            raise ValueError("Expected TeX target mapping")
-        records = cfg.get("records")
-        if not isinstance(records, dict) or set(records) != set(RECORDS):
-            raise ValueError("Expected inventory, validation and provenance record paths")
-        self.records = {}
-        for key, location in records.items():
-            if not isinstance(location, str):
-                raise ValueError(f"Invalid record location: {key}")
-            path = below(self.memory, location)
-            if (path == self.memory or path.relative_to(self.memory).parts[0] in
-                    {"checkpoint.md", "configuration", "runtime"} or (path.exists() and not path.is_dir())
-                    or any(overlaps(path, prior) for prior in self.records.values())):
-                raise ValueError(f"Conflicting record location: {path}")
-            self.records[key] = path
-        self.mounts = {}
-        if not isinstance(cfg.get("external"), dict):
-            raise ValueError("Expected external alias mapping")
-        for alias, spec in cfg["external"].items():
-            if (not re.fullmatch(r"[A-Za-z][A-Za-z0-9_-]*", alias)
-                    or not isinstance(spec, dict) or not isinstance(spec.get("path"), str)
-                    or spec.get("access") not in ("input", "output")):
-                raise ValueError(f"Invalid external mapping: {alias}")
-            path = absolute(spec["path"])
-            if (overlaps(root, path) or ".git" in path.parts or not path.is_dir()
-                    or any(overlaps(path, prior) for prior, _ in self.mounts.values())):
-                raise ValueError(f"Missing or overlapping external directory: {path}")
-            self.mounts[alias] = (path, spec["access"])
+        self.records, self.mounts = validate_config(root, self.config)
 
     def source(self, name):
         return below(self.research, name)

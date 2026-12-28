@@ -61,7 +61,7 @@ def project_records(root):
     return roles, drafts, by_target
 
 
-def inventory(root, accepted, pending):
+def inventory(root, accepted, pending, *, private_targets=None):
     if Path(os.fsdecode(git(root, "rev-parse", "--show-toplevel")).strip()) != root:
         raise ValueError("Pass the root of the research checkout")
     views = {}
@@ -74,13 +74,17 @@ def inventory(root, accepted, pending):
 
     tracked = names("--cached")
     paths = tracked | names("--others", "--exclude-standard")
-    registry = root / "PROJECT.json"
-    if registry.is_symlink():
-        raise ValueError("Review the symlinked PROJECT.json before inspection")
-    targets = target_paths(root, registry.read_text()) if registry.exists() else {}
-    print("Working-tree registry:", ("registered targets" if targets else "explicitly empty")
-          if registry.exists() else "absent (legacy inventory)")
-    roles, drafts, by_target = project_records(root)
+    if private_targets is not None:
+        targets = private_targets
+        roles, drafts, by_target = "", set(), {}
+    else:
+        registry = root / "PROJECT.json"
+        if registry.is_symlink():
+            raise ValueError("Review the symlinked PROJECT.json before inspection")
+        targets = target_paths(root, registry.read_text()) if registry.exists() else {}
+        print("Working-tree registry:", ("registered targets" if targets else "explicitly empty")
+              if registry.exists() else "absent (legacy inventory)")
+        roles, drafts, by_target = project_records(root)
     print("Working-tree PROJECT.md target roles:", roles or "unspecified", sep="\n")
     labels = defaultdict(list)
     stems = defaultdict(list)

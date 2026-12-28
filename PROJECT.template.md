@@ -1,6 +1,6 @@
 # Project profile
 
-Keep the completed copy as `PROJECT.md` in the research repository. Replace each bracketed field. Cite evidence beside each value, such as a repository path and section, a Git inspection, or the researcher’s dated answer. Use repository-relative paths, with `.` denoting the checkout root. Use a human-approved local alias for external restricted material. Keep credentials and private machine paths out of shared profiles.
+Keep the completed private copy as `PROJECT.md` at workspace root. Replace each bracketed field. Cite evidence beside each value, such as a repository path and section, a Git inspection, or the researcher’s dated answer. Use repository-relative paths, with `.` denoting the checkout root. Use a human-approved local alias for external restricted material. Keep credentials out of profiles and machine paths in private workspace settings.
 
 | Field | Project value | Evidence |
 |---|---|---|
