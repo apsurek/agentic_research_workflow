@@ -3,9 +3,9 @@ name: build-project-wiki
 description: Build or refresh the project's sibling literature wiki and relevance CSV using the shared Literature Mapper registers.
 ---
 
-From the agent research checkout, read the workspace PROJECT.json's literature settings and any canonical paths the researcher already supplied. Resolve the shared library root (the parent of literature_extracts) and the mapper source checkout, or use the installed mapper in its Python environment. When a canonical location is unknown, ask the researcher for the missing location. A trial copy alone does not establish the canonical location.
+From the workspace or a descendant, read the workspace PROJECT.json's literature settings and any canonical paths the researcher already supplied. Resolve the shared library root (the parent of literature_extracts) and the mapper source checkout, or use the installed mapper in its Python environment. When a canonical location is unknown, ask the researcher for the missing location. A trial copy alone does not establish the canonical location.
 
-Run the workspace command with newly established locations; it saves them in PROJECT.json. Omit --mapper-checkout for an installed mapper. Use --configure for a setup-only request.
+Use external directories or registered aliases such as `papers:.` for the shared library and mapper. The command saves these settings in workspace PROJECT.json. Outside the workspace supply --workspace PATH or --research CHECKOUT. Run this example from research/. Omit --mapper-checkout for an installed mapper. Use --configure for a setup-only request.
 
     python3 ../workflow_tools/literature/project_wiki.py --shared-root "/path/to/library" --mapper-checkout "/path/to/literature_mapper"
 

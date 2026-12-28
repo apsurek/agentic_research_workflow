@@ -94,6 +94,12 @@ After validating the registry, attempt every selected target. The highest severi
 
 ## Workspace memory and baseline check
 
+The session, review, trial and project wiki commands discover a single enclosing workspace from the current directory, including nested research directories. From another approved directory invoke the installed script by absolute path and pass `--workspace /physical/path/to/workspace`. For session.py place the option after the subcommand. Use the actual workspace path without symlink components. An incomplete private profile requires repair or migration before running these tools.
+
+Use `research_state.py HUMAN --workspace WORKSPACE` to compare the private baseline records from anywhere. Supplying only HUMAN prints the observed fingerprint. Only the startup section and private checkpoint receive a clean baseline advance. Keep local instructions outside that section.
+
+An interrupted session opening leaves `memory/runtime/session-opening.json`. Retry the identical opening command. Preserve conflicting records and reconcile before continuing. If an older installation left `research/.git/workflow-session-opening.json`, resolve that pending opening with the original release before starting a new session. Do not silently discard either record.
+
 Open an ordinary workspace directory containing a root AGENTS.md and three independent sibling repositories, research/, memory/ and wiki/. Keep the human checkout outside this workspace with read-only access. The human fetches only the session branch from research/. Store resume notes, review status, checkpoints and their commits in memory/. Promote durable decisions to PROJECT.md. Preserve pending branches, uncommitted agent work and an accessible source for outstanding review requests before replacing research/. Rename the old clone and retain it until its proposals have been resolved.
 
 The check-baseline skill runs this procedure using the existing helper. During installation copy the baseline helper from the selected workflow revision into the installed tool directory. Create workspace AGENTS.md with the human checkout path, instructions to read WORKFLOW.md, PROJECT.md, PROJECT.json and memory/checkpoint.md, and the startup command below. Before initial adoption, inspect human checkout status and confirm how to handle existing edits. From the workspace root run:
@@ -289,7 +295,7 @@ During registration the researcher can assign export links through the provenanc
 
 Literature Mapper maintains the shared raw collection, flat extracts, citation registers
 and full paper notes. Record its library root in the workspace PROJECT.json
-under `literature.shared_root` (for example, `~/local_documents/literature`).
+under `literature.shared_root` (for example, `~/local_documents/literature` or `papers:.` for a registered external library). Keep both library and mapper outside the workspace.
 When adopting the literature workflow, refreshing project relevance or incorporating
 updated citation registers, run this command from the workspace's research checkout:
 

@@ -3,7 +3,7 @@ name: prepare-local-review
 description: Prepare the local Git fetch, diff, and human fast-forward handoff for a completed or partially completed research task.
 ---
 
-Use for local review from the workspace root. Check the local baseline, inspect and commit the intended changes, and record the task checks and open issues. Supply the canonical human checkout from workspace AGENTS.md. For a branch containing earlier pending work, pass the commit immediately preceding the current task as --task-base. Run:
+Use for local review from the workspace root or a descendant. From another directory invoke the installed script by absolute path with --workspace PATH. Check the local baseline, inspect and commit the intended changes, and record the task checks and open issues. Supply the canonical human checkout from workspace AGENTS.md. For a branch containing earlier pending work, pass the commit immediately preceding the current task as --task-base. Run:
 
 Use the skill directory recorded in workspace AGENTS.md in place of the default prefix below.
 
