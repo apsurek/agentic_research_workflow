@@ -24,8 +24,12 @@ git -C wiki add Papers/example.md
 git -C wiki commit -qm "Record paper note"
 wiki_head=$(git -C wiki rev-parse HEAD)
 mkdir -p workflow_tools
-cp "$package/workflow_tools/research_state.py" workflow_tools/
-echo 'Read research/PROJECT.md and memory/checkpoint.md. Check both baseline records before editing.' > AGENTS.md
+mkdir -p test_space tex-build
+cp "$package/WORKFLOW.md" .
+cp "$package/PROJECT.template.md" PROJECT.md
+cp "$package/PROJECT.template.json" PROJECT.json
+cp "$package/workflow_tools/workspace.py" "$package/workflow_tools/research_state.py" workflow_tools/
+echo 'Read workspace PROJECT.md and memory/checkpoint.md. Check both baseline records before editing.' > AGENTS.md
 echo '# Session checkpoints' > memory/checkpoint.md
 record() {
     state=$(python3 workflow_tools/research_state.py "$human")

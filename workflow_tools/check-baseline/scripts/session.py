@@ -1,4 +1,4 @@
-"""Manage local research sessions from the workspace root."""
+"""Manage local research sessions in a private workspace."""
 import argparse
 from collections import defaultdict
 from datetime import datetime
@@ -12,6 +12,10 @@ import subprocess
 import sys
 import tempfile
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from workspace import Workspace, below
 
 PREFIX = "Session record: "
 HASH = r"(?:[0-9a-f]{40}|[0-9a-f]{64})"
@@ -130,7 +134,11 @@ def open_session(repo, log, args, base, baseline, now, history):
     git(repo, "check-ref-format", "refs/heads/" + branch)
     if git(repo, "status", "--porcelain", "--untracked-files=all"):
         raise ValueError(f"Preserve uncommitted work in {repo}; open in an independent clone")
-    intent = Path(git(repo, "rev-parse", "--absolute-git-dir")) / "workflow-session-opening.json"
+    legacy = repo / ".git/workflow-session-opening.json"
+    if os.path.lexists(legacy):
+        raise ValueError("Reconcile the legacy session-opening record before opening a session")
+    intent = below(log.parent, "runtime/session-opening.json")
+    intent.parent.mkdir(mode=0o700, exist_ok=True)
     data = dict(branch=branch, base=base, objective=args.objective, criterion=args.criterion,
                 dependencies=sorted(set(args.depends_on)), zone=args.timezone)
     previous = [e for e in history if e["branch"] == branch]
@@ -198,25 +206,13 @@ def checkpoint(repo, log, args, baseline, history):
 
 
 def run(args):
-    root = Path.cwd().resolve()
-    repo, memory = root / "research", root / "memory"
-    log = memory / "checkpoint.md"
+    ws = Workspace.open(args.workspace)
+    root, repo, memory = ws.root, ws.research, ws.memory
     human = args.human.resolve()
-    if len({human, repo, memory}) != 3:
-        raise ValueError("Expected separate human, research and memory checkouts")
-    common_dirs = set()
-    for path in (human, repo, memory):
-        if Path(git(path, "rev-parse", "--show-toplevel")) != path or path.resolve() != path:
-            raise ValueError(f"Expected checkout root: {path}")
-        common_dirs.add((path / git(path, "rev-parse", "--git-common-dir")).resolve())
-    if len(common_dirs) != 3:
-        raise ValueError("Expected independent Git repositories")
+    startup, log = ws.baseline_records(human)
     if git(memory, "branch", "--show-current") != "checkpoints":
         raise ValueError("Select the private checkpoints branch in memory/")
     git(memory, "ls-files", "--error-unmatch", "checkpoint.md")
-    startup = root / "AGENTS.md"
-    if any(p.resolve() != p for p in (log, startup)):
-        raise ValueError("Expected ordinary workspace baseline records")
     helper = Path(__file__).resolve().parents[2] / "research_state.py"
     if not helper.exists():
         helper = root / "research_state.py"
@@ -258,6 +254,7 @@ def main():
     sub = parser.add_subparsers(dest="action", required=True)
     for name in ("open", "resume", "checkpoint", "cleanup"):
         cmd = sub.add_parser(name)
+        cmd.add_argument("--workspace", type=Path)
         cmd.add_argument("--human", required=True, type=Path)
         if name in ("open", "cleanup"):
             cmd.add_argument("--handoff", action="append", default=[], type=Path)

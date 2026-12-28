@@ -157,6 +157,21 @@ class Workspace:
                                  object_pairs_hook=unique)
         self.records, self.mounts = validate_config(root, self.config)
 
+    def baseline_records(self, human):
+        if overlaps(self.root, human.resolve()):
+            raise ValueError("Keep the authoritative checkout outside the workspace")
+        startup = self.profiles["AGENTS.md"]
+        text = startup.read_text()
+        if text.startswith("<!-- begin canonical -->"):
+            text = sections(text)["startup"]
+        recorded = re.findall(r"^Canonical human checkout: (.+)$", text, re.M)
+        if recorded and recorded != [str(human.resolve())]:
+            raise ValueError("Canonical checkout conflicts with workspace startup")
+        checkpoint = below(self.memory, "checkpoint.md")
+        if not checkpoint.is_file():
+            raise ValueError("Missing private checkpoint")
+        return startup, checkpoint
+
     def source(self, name):
         return below(self.research, name)
 

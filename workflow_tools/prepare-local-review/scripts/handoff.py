@@ -1,10 +1,14 @@
-"""Print a local review handoff from the workspace root. Both checkouts are read-only."""
+"""Print a local review handoff from an installed workspace. Both checkouts are read-only."""
 import argparse
 from pathlib import Path
 import shlex
 import subprocess
 import sys
 
+
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from workspace import Workspace
 
 def git(repo, *args):
     return subprocess.check_output(["git", "--no-optional-locks", "-C", repo, *args],
@@ -21,11 +25,14 @@ def ancestor(repo, older, newer):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("human", type=Path)
+    parser.add_argument("--workspace", type=Path)
     parser.add_argument("--task-base")
     parser.add_argument("--review-name")
     args = parser.parse_args()
     human = args.human.resolve()
-    research = (Path.cwd() / "research").resolve()
+    ws = Workspace.open(args.workspace)
+    research = ws.research
+    records = ws.baseline_records(human)
     for repo in (research, human):
         if Path(git(repo, "rev-parse", "--show-toplevel")).resolve() != repo:
             raise ValueError(f"Expected a checkout root: {repo}")
@@ -33,9 +40,9 @@ def main():
         raise ValueError("Expected distinct human and research checkouts")
     helper = Path(__file__).resolve().parents[2] / "research_state.py"
     if not helper.is_file():
-        helper = Path.cwd() / "research_state.py"  # Legacy workspace layout
+        helper = ws.root / "research_state.py"  # Legacy workspace layout
     subprocess.run([sys.executable, helper, human, "--check",
-                    "AGENTS.md", "memory/checkpoint.md"], check=True)
+                    *records], check=True)
     branch = git(research, "symbolic-ref", "--short", "HEAD")
     if not branch.startswith("session/"):
         raise ValueError("Select the proposal's session branch")

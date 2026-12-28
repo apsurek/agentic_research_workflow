@@ -7,6 +7,9 @@ from pathlib import Path
 import stat
 import subprocess
 import sys
+import tempfile
+
+sys.dont_write_bytecode = True
 
 
 def snapshot(root):
@@ -52,7 +55,11 @@ def snapshot(root):
 
 
 def recorded(path):
-    lines = path.read_text().splitlines()
+    text = path.read_text()
+    if path.name == "AGENTS.md" and text.startswith("<!-- begin canonical -->"):
+        from workspace import sections
+        text = sections(text)["startup"]
+    lines = text.splitlines()
     for i in reversed(range(len(lines) - 1)):
         if lines[i].startswith("Research main: ") and lines[i + 1].startswith("Research workspace SHA-256: "):
             return lines[i:i + 2]
@@ -62,10 +69,18 @@ def recorded(path):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("human_checkout", type=Path)
+    parser.add_argument("--workspace", type=Path, help="Check this workspace's private baseline records")
     parser.add_argument("--check", nargs=2, type=Path, metavar=("AGENTS", "CHECKPOINT"))
     parser.add_argument("--accept-clean-advance", action="store_true",
                         help="record a verified clean fast-forward in the two workspace records")
     args = parser.parse_args()
+    if args.workspace is not None or args.check:
+        from workspace import Workspace
+        ws = Workspace.open(args.workspace, start=args.check[0].absolute().parent if args.check else None)
+        pair = ws.baseline_records(args.human_checkout)
+        if args.check and tuple(p.absolute() for p in args.check) != pair:
+            parser.error("Expected the workspace AGENTS.md and memory/checkpoint.md")
+        args.check = pair
     if args.accept_clean_advance and not args.check:
         parser.error("--accept-clean-advance requires --check")
     root = args.human_checkout.resolve()
@@ -102,9 +117,24 @@ def main():
     stamp = datetime.now().astimezone().isoformat(timespec="seconds")
     for path, prior in zip(args.check, priors):
         if prior != observed:
-            with path.open("a") as stream:
-                print(f"\n{stamp} — Accepted clean main advance from {old}.", *observed,
-                      sep="\n", file=stream)
+            entry = f"\n{stamp} — Accepted clean main advance from {old}.\n" + "\n".join(observed) + "\n"
+            text = path.read_text()
+            if path == args.check[0] and text.startswith("<!-- begin canonical -->"):
+                from workspace import instructions, sections
+                blocks = sections(text)
+                blocks["startup"] += entry
+                text = instructions(**blocks)
+            else:
+                text += entry
+            with tempfile.NamedTemporaryFile("w", dir=path.parent, delete=False) as stream:
+                temp = Path(stream.name)
+                try:
+                    stream.write(text)
+                    stream.close()
+                    temp.chmod(path.stat().st_mode & 0o777)
+                    os.replace(temp, path)
+                finally:
+                    temp.unlink(missing_ok=True)
     print("Accepted clean canonical main advance. Commit the refreshed memory checkpoint.")
     return 0
 

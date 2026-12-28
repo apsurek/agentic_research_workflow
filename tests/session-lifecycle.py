@@ -6,6 +6,8 @@ import sys
 import tempfile
 
 TOOLS = Path(__file__).resolve().parents[1] / "workflow_tools"
+sys.path.insert(0, str(TOOLS))
+from workspace import instructions, sections
 SESSION = TOOLS / "check-baseline/scripts/session.py"
 
 
@@ -36,16 +38,24 @@ def test(tmp):
     git(human, "commit", "-qm", "start", "--allow-empty")
     run("git", "clone", "-q", human, repo)
     init(mem, "checkpoints")
+    init(root / "wiki", "literature")
+    for name in ("test_space", "tex-build", "workflow_tools"):
+        (root / name).mkdir()
+    (root / "PROJECT.json").write_bytes((TOOLS.parent / "PROJECT.template.json").read_bytes())
+    for name in ("PROJECT.md", "WORKFLOW.md"):
+        (root / name).write_text("fixture")
     log = mem / "checkpoint.md"
     baseline = run(sys.executable, TOOLS / "research_state.py", human) + "\n"
     log.write_text(baseline)
-    (root / "AGENTS.md").write_text(baseline)
+    startup = root / "AGENTS.md"
+    startup.write_text(instructions(canonical="canonical", local="private rules",
+                        startup=f"Canonical human checkout: {human}\n" + baseline))
     git(mem, "add", ".")
     git(mem, "commit", "-qm", "baseline")
     (mem / "other").write_text("keep staged")
     git(mem, "add", "other")
     def session(action, *args, error=None):
-        return run(sys.executable, SESSION, action, "--human", human, *args, cwd=root, error=error)
+        return run(sys.executable, SESSION, action, "--human", human, *args, cwd=repo, error=error)
     def opening(name, *args, error=None):
         return session("open", name, "--objective", "review", "--criterion", "verified",
                        "--timezone", "America/New_York", *args, error=error)
@@ -64,7 +74,15 @@ def test(tmp):
     hook.chmod(0o755)
     opening("one", error="non-zero exit status")
     hook.unlink()
+    intent = mem / "runtime/session-opening.json"
+    assert intent.is_file() and not (repo / ".git/workflow-session-opening.json").exists()
+    opening("other", error="interrupted opening")
     opening("one")
+    assert not intent.exists()
+    blocks = sections(startup.read_text())
+    assert blocks["local"] == "private rules" and base in blocks["startup"]
+    run(sys.executable, TOOLS / "research_state.py", human, "--workspace", root, cwd=tmp)
+    run(sys.executable, SESSION, "resume", "--human", human, "--workspace", root, cwd=tmp)
     opening("one")
     assert git(repo, "rev-parse", "HEAD") == base
     assert log.read_text().count('"kind": "start"') == 1
@@ -96,6 +114,11 @@ def test(tmp):
     assert log.read_text().count(notes.read_text()) == 1
     assert "Session closed" in session("resume")
     assert log.read_text().count('"kind": "end"') == 1
+    stale = repo / ".git/workflow-session-opening.json"
+    stale.write_text("legacy")
+    opening("two", error="legacy session-opening")
+    assert stale.read_text() == "legacy"
+    stale.unlink()
     opening("two", "--depends-on", "session/one")
     assert "retain session/one" in session("cleanup")
     session("checkpoint", "end", "--notes", notes)
