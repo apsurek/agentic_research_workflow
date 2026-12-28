@@ -8,6 +8,7 @@ from pathlib import Path
 import sys
 import subprocess
 import source_units
+import file_roles
 import tempfile
 
 import workspace
@@ -79,6 +80,10 @@ def inventory(ws, spec):
             for path in files(folder):
                 item = name.rstrip("/") + "/" + str(path.relative_to(folder))
                 target.add(item.removeprefix("./"))
+    for name in discovered & (code | required):
+        if Path(name).suffix.lower() not in CODE and file_roles.artifact(ws.source(name)):
+            code.discard(name)
+            required.discard(name)
     pipeline = Records(ws.research).path("pipeline", ws.config)
     if pipeline.exists():
         flow = json.loads(pipeline.read_bytes(), object_pairs_hook=workspace.unique)
@@ -130,6 +135,10 @@ def inventory(ws, spec):
         if op in live:
             live.update(graph[op])
     owners = {path: sorted(ids) for path, ids in owners.items()}
+    roles = file_roles.classify(ws, discovered, code, declared | required | producers.keys(),
+                                set(hashes) | {p for mapping in units.values() for p in mapping})
+    required.update(n for n, info in roles.items() if info["role"] == "output")
+    code.update(n for n, info in roles.items() if info["role"] == "code")
     for name in declared | required:
         record(name)
     sources, errors = {}, {}
@@ -141,15 +150,18 @@ def inventory(ws, spec):
             except (SyntaxError, ValueError, KeyError, OSError, subprocess.TimeoutExpired) as exc:
                 errors[name] = str(exc)
     for name in other:
-        require(name in discovered and name not in hashes,
+        require(name in discovered and name not in code | declared | producers.keys() and name not in owners,
                 f"Invalid exclusion {name}")
-    used = set(hashes) - set(other)
+    for name in other:
+        if roles[name]["role"] == "unresolved" and name not in hashes:
+            roles[name]["legacy_note"] = other[name]
     issues = {
         "unreachable_operations": sorted(operations.keys() - live),
         "source_errors": errors,
         "missing_selectors": [],
         "unassigned_code": sorted(code - owners.keys()),
-        "unclassified": sorted(discovered - used - other.keys() - code),
+        "unclassified": sorted(n for n, info in roles.items() if info["role"] == "unresolved"),
+        "missing_provenance": sorted(n for n, info in roles.items() if info["role"] == "input"),
         "missing_files": sorted(missing),
         "undeclared_outputs": sorted((producers.keys() | required) - declared),
         "unproduced_outputs": sorted((declared | required) - producers.keys()),
@@ -159,7 +171,7 @@ def inventory(ws, spec):
             if producer not in graph[op]),
     }
     records = source_units.reconcile(units, assigned, sources, issues)
-    return dict(units=records, fragments=sources, pipeline_sha256=fingerprint(pipeline) if pipeline.exists() else None,
+    return dict(roles=roles, units=records, fragments=sources, pipeline_sha256=fingerprint(pipeline) if pipeline.exists() else None,
                 register=spec, sha256=hashes, code=sorted(code), producers=producers,
                 owners=owners, issues=issues, complete=bool(operations) and not any(issues.values()))
 

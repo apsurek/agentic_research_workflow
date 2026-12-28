@@ -64,3 +64,11 @@ workflow metadata out of research deliverables and disclose outstanding gaps.
 Only the researcher authorizes external circulation. Before requesting renewed
 dependency approval, run the authorized comparison procedure in the pipeline
 skill. Preserve failed evidence and unresolved results.
+
+Every repository file must have an identified role. Apply the role-specific
+checks in the pipeline skill. Investigate ambiguous files and show evidence
+and proposed classifications to the researcher for confirmation or correction.
+Mark superseded materials for retirement and preserve reference evidence.
+On an authorized research branch, ignore and untrack identified build and
+system artifacts. Preserve local files and prior history. Never change the
+research index or ignore rules as a side effect of installation or upgrade.

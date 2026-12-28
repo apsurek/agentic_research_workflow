@@ -95,8 +95,7 @@ Inventory outputs independently. Declare final deliverables in final_outputs.
 Every operation must produce a final output or feed one through depends_on.
 Use research-relative paths or registered aliases. Declare each generated
 input's producer in depends_on. Check actual usage against the declared graph.
-Keep independent operation IDs stable. Use other only for non-code, non-output
-files and explain each decision. Include unsupported code in configured code_roots.
+Keep independent operation IDs stable. The legacy other field preserves explanations but cannot clear an unresolved role. Include unsupported code in configured code_roots.
 Review unclassified files, private pipeline entries, output_roots and external
 locations for omissions. Discovery cannot infer all dynamically generated or
 external outputs or establish that a declared dependency list is truthful.
@@ -176,3 +175,28 @@ For a table, figure or other file use
 Repeat --output for a group. Use draft, work-in-progress or working-paper
 for provisional reports. Use fully-verified to request a strict check that fails
 on unresolved evidence. Present the report and remaining issues in the handoff.
+
+## Classify files and clean generated artifacts
+
+Run `python3 workflow_tools/file_roles.py report` from the installed workspace.
+Use the configured tools directory. The private inventory/classifications
+report groups unresolved files by exact content and lists references, retirement
+candidates and cleanup paths. Inspect file contents, producing code, document
+inclusions, source notes and Git history. Present each ambiguous file or
+identical group with the evidence, proposed role, confidence and consequences.
+Ask the researcher to verify or improve it. Do not assume silence means consent.
+
+After confirmation, record the research-relative path in the private
+inventory/file-roles.json mapping. Each value needs the report sha256, role,
+investigation, reviewer and reference to the explicit decision. A changed hash
+requires fresh investigation. Allowed decisions are documentation, bibliography,
+manuscript, presentation, presentation-asset, input, output, code and
+retirement-candidate. Register inputs with their consumers and outputs with
+their producers. Keep active code and registered evidence under their checks.
+
+For authorized cleanup on a session branch run
+`python3 workflow_tools/file_roles.py cleanup` after checking the report.
+Review the staged diff. The tool adds exact TeX byproduct paths and a .DS_Store
+rule when found, and removes tracked copies from the index only. Keep these
+changes in the research review. Preserve the existing local bytes and commit
+history. Never perform this during read-only installation or baseline inspection.

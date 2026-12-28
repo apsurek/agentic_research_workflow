@@ -401,3 +401,21 @@ and comparison in private memory. Record changed input hashes and affected
 outputs. An external data refresh requires no human decision on the data.
 Recheck dependent results and obtain renewed human approval for affected
 final manuscripts, tables and figures, including byte-identical final files.
+
+### File coverage and retirement
+
+The fifth coverage rule requires an identified role for every repository file.
+Assign every portion of research code to a unit, every unit to an operation,
+and exactly one producer to each scientific output. Every operation must
+contribute to a final output. Check input provenance, manuscript and slide
+claims, and bibliography references under their respective procedures.
+Documentation and repository settings need no scientific producer. Treat
+presentation screenshots separately from computed figures. Preserve the
+original sources of participant instruments. Keep research inputs, active
+references and scientific results out of artifact cleanup.
+
+Use file_roles.py as described in the pipeline skill. An unresolved file blocks
+complete verification. Investigate before asking the researcher to confirm or
+correct the proposed role. Flag historical files for retirement from active
+use. Distinguish superseded material from the designated reference version.
+Retirement flags never authorize deletion, moving files or rewriting history.
