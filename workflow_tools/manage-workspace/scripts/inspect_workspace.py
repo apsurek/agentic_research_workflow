@@ -7,6 +7,10 @@ from pathlib import Path
 import re
 import subprocess
 import tempfile
+import sys
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+import workspace
 
 
 def git(repo, *args, **kwargs):
@@ -116,9 +120,22 @@ def configuration_issues(expected, local):
     return issues
 
 
+def pin(text):
+    pins = re.findall(r"(?im)^\|\s*Workflow source[^|]*\|[^|\n]*?`([0-9a-f]{7,64})`", text)
+    return pins[0] if len(pins) == 1 else None
+
+
+def profile_root(root, legacy):
+    if legacy:
+        if any((root / name).exists() for name in ("PROJECT.md", "PROJECT.json")):
+            raise ValueError("Conflicting private profiles, reconcile before legacy extraction")
+        return root / "research"
+    return root
+
+
 def inspect_profiles(root, old, new):
     print("\nProject records — preserve populated values")
-    profile = root / "research/PROJECT.md"
+    profile = workspace.below(root, "PROJECT.md")
     local_md = profile.read_text() if profile.is_file() else ""
     if not local_md:
         print("Missing or empty PROJECT.md")
@@ -128,7 +145,7 @@ def inspect_profiles(root, old, new):
             print(f"Review new template field (check for locally renamed equivalent): {field}")
     if re.search(r"{{[^}]+}}", local_md):
         print("Unresolved template fields in PROJECT.md")
-    config = root / "research/PROJECT.json"
+    config = workspace.below(root, "PROJECT.json")
     if "PROJECT.template.json" not in new:
         return
     if not config.is_file():
@@ -173,8 +190,6 @@ def destination(root, skill_dir, source):
         path = skill_dir / path.relative_to("workflow_tools")
         if source == "workflow_tools/research_state.py" and not (root / path).exists() and (root / "research_state.py").is_file():
             path = Path("research_state.py")
-    elif source in ("AGENTS.md", "WORKFLOW.md"):
-        path = Path("research") / path
     return path
 
 
@@ -194,6 +209,7 @@ def main():
     parser.add_argument("--workflow", type=Path, default=Path(__file__).resolve().parents[3])
     parser.add_argument("--release", default="main")
     parser.add_argument("--installed")
+    parser.add_argument("--legacy", action="store_true")
     parser.add_argument("--skills-dir", help="override the recorded or detected installed directory")
     args = parser.parse_args()
     root = args.workspace.resolve(strict=True)
@@ -207,9 +223,9 @@ def main():
     new_rev = resolve(repo, args.release)
     if not new_rev:
         parser.error("proposed release is unavailable")
-    profile = root / "research/PROJECT.md"
-    pins = re.findall(r"(?im)^\|\s*Workflow source[^|]*\|[^|\n]*?`([0-9a-f]{7,64})`", profile.read_text()) if profile.is_file() else []
-    ref = args.installed or (pins[0] if len(pins) == 1 else None)
+    owner = profile_root(root, args.legacy)
+    profile = workspace.below(owner, "PROJECT.md")
+    ref = args.installed or (pin(profile.read_text()) if profile.is_file() else None)
     old_rev = resolve(repo, ref) if ref else None
     print(f"Workspace: {root}\nInstalled: {old_rev or 'unknown'}\nProposed: {new_rev}\nSkill directory: {skill_dir}")
     for folder in ("research", "memory", "wiki"):
@@ -227,13 +243,16 @@ def main():
         if source.startswith("PROJECT.template."):
             continue
         path = destination(root, skill_dir, source)
-        dest = root / path
+        dest = (owner if source in ("AGENTS.md", "WORKFLOW.md") else root) / path
         if dest.is_symlink() or root not in dest.resolve().parents or (dest.exists() and not dest.is_file()):
             print(f"{path} — unexpected file type or external path; review manually")
             continue
-        inspect_file(path, old.get(source), dest.read_bytes() if dest.exists() else None,
+        data = dest.read_bytes() if dest.exists() else None
+        if source == "AGENTS.md" and data and data.startswith(b"<!-- begin canonical -->"):
+            data = workspace.sections(data.decode())["canonical"].encode()
+        inspect_file(path, old.get(source), data,
                      new.get(source), bool(old_rev))
-    inspect_profiles(root, old, new)
+    inspect_profiles(owner, old, new)
 
 
 if __name__ == "__main__":

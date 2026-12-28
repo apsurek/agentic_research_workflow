@@ -190,6 +190,15 @@ def instructions(*, canonical, startup, local):
 
 def sections(text):
     """Never discard unclassified local edits outside the managed sections."""
+    # Earlier helpers appended clean advances after the last managed block.
+    marker = "<!-- end local -->\n"
+    prefix, boundary, suffix = text.partition(marker)
+    if boundary and suffix and re.fullmatch(
+            r"(?:\n[^\n]+ — Accepted clean main advance from [0-9a-f]+\.\n"
+            r"Research main: [0-9a-f]+\nResearch workspace SHA-256: [0-9a-f]{64}\n)+", suffix):
+        blocks = sections(prefix + boundary)
+        blocks["startup"] += suffix
+        return blocks
     result = {}
     remaining = text
     for name in SECTIONS:
