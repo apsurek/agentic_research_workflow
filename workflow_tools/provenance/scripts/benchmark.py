@@ -10,6 +10,8 @@ import re
 import subprocess
 import sys
 
+sys.dont_write_bytecode = True
+
 
 def unique(pairs):
     values = {}
@@ -76,29 +78,86 @@ def resolve(args):
 
     main = git("rev-parse", "refs/heads/main^{commit}").decode().strip()
 
+    import private_reference as private
+    prior = None
+    installed = Path(__file__).resolve().parents[3] if len(Path(__file__).resolve().parents) > 3 else None
+    if installed and (installed / "memory").is_dir() and (installed / "research").is_dir():
+        args.workspace = installed
+    if args.approve and args.candidate:
+        raise ValueError("Compare candidates separately from approval")
+    if args.workspace:
+        sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+        from workspace import Workspace
+        ws = Workspace.open(args.workspace)
+        args.private_root = ws.records["provenance"]
+        if not args.history:
+            args.document = ws.config["tex"]["targets"][args.target]["source"]
+        for mount in args.mount:
+            name, value = mount.split("=", 1)
+            if ws.mounts[name][0] != Path(value):
+                raise ValueError("Installed benchmarks use registered mounts")
+        args.mount = [f"{alias}={path}" for alias, (path, _) in ws.mounts.items()]
+        for line in (ws.root / "AGENTS.md").read_text().splitlines():
+            if line.startswith("Canonical human checkout: ") and Path(line.split(": ", 1)[1]) != args.canonical:
+                raise ValueError("Wrong canonical research checkout")
+    if args.private_root:
+        args.private_root = args.private_root.absolute()
+        if args.private_root.resolve().is_relative_to(args.canonical.resolve()):
+            raise ValueError("Keep private records outside research")
+        if args.history:
+            prior = private.archived(args.private_root, args.history, unique)
+            main = prior["revision"]
+            git("merge-base", "--is-ancestor", main, "refs/heads/main")
+            args.document = prior["binding"]["document"]
+        if not args.document:
+            raise ValueError("Specify the registered document")
+    elif any((args.inspect, args.approve, args.prepare, args.history)):
+        raise ValueError("Private benchmarks require an installed workspace or private root")
+
     def tracked(path):
-        if not path or Path(path).is_absolute() or ".." in Path(path).parts:
+        if not path or Path(path).is_absolute() or ".." in Path(path).parts or ".git" in Path(path).parts:
             raise ValueError(f"Expected repository-relative path: {path}")
+        if args.private_root and not git("ls-tree", main, "--", ":(literal)" + path).startswith(b"100"):
+            raise ValueError(f"Expected tracked ordinary file at {main}: {path}")
         return git("show", f"{main}:{path}")
 
-    if subprocess.run(["git", "-C", args.canonical, "cat-file", "-e",
-                       f"{main}:EXHIBIT_REFERENCES.json"], stderr=subprocess.DEVNULL).returncode:
-        raise ValueError(f"Export chain unresolved for {args.target} / {args.label}. "
-                         "Which export and writer supplied the included exhibit? No accepted register exists.")
-    register = json.loads(tracked("EXHIBIT_REFERENCES.json"), object_pairs_hook=unique)
-    exhibit = register.get(args.target, {}).get(args.label)
-    if exhibit is None:
-        raise ValueError(f"Export chain unresolved for {args.target} / {args.label}. "
-                         "Which export and writer supplied the included exhibit? No accepted entry exists.")
-    active = exhibit["active_reference"]
-    reference = exhibit["versions"][active]
-    source = tracked(exhibit["source"]).decode()
-    markers = re.findall(r"^% workflow-reference (\S+) (\S+)\s*$", source, re.M)
-    if [version for label, version in markers if label == args.label] != [active]:
-        raise ValueError("Manuscript reference marker missing, duplicated or conflicting")
-    labels = re.findall(r"\\label\{([^}]+)\}", re.sub(r"(?<!\\)%[^\n]*", "", source))
-    if labels.count(args.label) != 1:
-        raise ValueError("Expected one exhibit label in the registered source")
+    if args.private_root:
+        binding = private.document(tracked, args.document, args.label)
+        if args.inspect:
+            print(json.dumps(dict(revision=main, target=args.target, label=args.label, **binding)))
+            return
+        if prior:
+            active, reference = prior["active_reference"], prior["reference"]
+            exhibit = dict(source=prior["binding"]["source"])
+        else:
+            path = private.safe(args.private_root, "references/EXHIBIT_REFERENCES.json")
+            if not path.is_file():
+                raise ValueError("Export chain unresolved. No private exhibit register exists.")
+            register = json.loads(path.read_bytes(), object_pairs_hook=unique)
+            exhibit = register[args.target][args.label]
+            active = exhibit["active_reference"]
+            reference = exhibit["versions"][active]
+        if binding["source"] != exhibit["source"]:
+            raise ValueError("Registered source differs from included exhibit")
+    else:
+        if subprocess.run(["git", "-C", args.canonical, "cat-file", "-e",
+                           f"{main}:EXHIBIT_REFERENCES.json"], stderr=subprocess.DEVNULL).returncode:
+            raise ValueError(f"Export chain unresolved for {args.target} / {args.label}. "
+                             "Which export and writer supplied the included exhibit? No accepted register exists.")
+        register = json.loads(tracked("EXHIBIT_REFERENCES.json"), object_pairs_hook=unique)
+        exhibit = register.get(args.target, {}).get(args.label)
+        if exhibit is None:
+            raise ValueError(f"Export chain unresolved for {args.target} / {args.label}. "
+                             "Which export and writer supplied the included exhibit? No accepted entry exists.")
+        active = exhibit["active_reference"]
+        reference = exhibit["versions"][active]
+        source = tracked(exhibit["source"]).decode()
+        markers = re.findall(r"^% workflow-reference (\S+) (\S+)\s*$", source, re.M)
+        if [version for label, version in markers if label == args.label] != [active]:
+            raise ValueError("Manuscript reference marker missing, duplicated or conflicting")
+        labels = re.findall(r"\\label\{([^}]+)\}", re.sub(r"(?<!\\)%[^\n]*", "", source))
+        if labels.count(args.label) != 1:
+            raise ValueError("Expected one exhibit label in the registered source")
     producer = reference["producer_commit"]
     if not re.fullmatch("[0-9a-f]{40}|[0-9a-f]{64}", producer):
         raise ValueError("Pin the full producing commit")
@@ -107,7 +166,11 @@ def resolve(args):
 
     def content(record):
         path = record["path"]
-        if ":" in path:
+        if args.private_root and path.startswith(("confirmation:", "private:")):
+            alias, relative = path.split(":", 1)
+            folder = "export_confirmations" if alias == "confirmation" else "references/evidence"
+            data = private.safe(args.private_root, folder + "/" + relative).read_bytes()
+        elif ":" in path:
             alias, relative = path.split(":", 1)
             root = Path(mounts[alias]).resolve(strict=True)
             file = (root / relative).resolve(strict=True)
@@ -150,8 +213,13 @@ def resolve(args):
         return result
 
     expected = rows(io.StringIO(archived))
-    print(json.dumps(dict(main=main, target=args.target, label=args.label,
-                          active_reference=active, rows=len(expected), reference=reference)))
+    if args.private_root:
+        if not args.history and git("rev-parse", "refs/heads/main").decode().strip() != main:
+            raise ValueError("Canonical main changed during review")
+        private.finalize(args, main, binding, active, reference, len(expected), unique)
+    else:
+        print(json.dumps(dict(main=main, target=args.target, label=args.label,
+                              active_reference=active, rows=len(expected), reference=reference)))
     if args.candidate:
         with args.candidate.open(encoding="utf-8-sig", newline="") as stream:
             actual = rows(stream)
@@ -176,6 +244,16 @@ if __name__ == "__main__":
     parser.add_argument("--target", required=True)
     parser.add_argument("--label", required=True)
     parser.add_argument("--mount", action="append", default=[])
+    parser.add_argument("--workspace", type=Path)
+    parser.add_argument("--private-root", type=Path)
+    parser.add_argument("--document")
+    parser.add_argument("--reviewer")
+    parser.add_argument("--message")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--inspect", action="store_true")
+    mode.add_argument("--prepare", action="store_true")
+    mode.add_argument("--approve")
+    mode.add_argument("--history")
     parser.add_argument("--candidate", type=Path)
     try:
         resolve(parser.parse_args())

@@ -49,7 +49,7 @@ For new empirical work and explicitly adopted flows, follow the numbered pipelin
 
 A flow passes acceptance only when every detected uncertainty has an explicit, current, item-specific user decision and all deterministic checks pass. Surface the finding IDs and evidence to the researcher. For legacy flow findings the researcher runs the interactive approval command. For logical operations follow the pipeline skill's research review procedure. Present each operation and dependency in detail, then use the interactive CLI or transcribe only an explicit, digest-bound researcher reply in chat. Never invent, alter, simulate or infer decisions in a real project. Synthetic approval fixtures belong only in disposable tests.
 
-Before comparing or reproducing a published exhibit, resolve its active reference from accepted canonical main using the benchmark procedure in WORKFLOW.md. Stop on absent, conflicting or changed evidence. Validate the research specification independently.
+Before comparing or reproducing a published exhibit, resolve its private reference against accepted canonical main using the benchmark procedure in WORKFLOW.md. Never add workflow markers or registers to research for this purpose. Obtain explicit exhibit-specific approval and preserve historical decisions. Stop on absent, conflicting or changed evidence. Validate the research specification independently.
 
 For project literature, follow “Populate the project literature wiki” in WORKFLOW.md.
 Use the project-wiki command after changes to project relevance or shared citation

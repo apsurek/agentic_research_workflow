@@ -41,7 +41,7 @@ Use `--replace` only to change an existing draft assignment for the same output.
 
     python3 "$tool" chain --target DOCUMENT --label LABEL --version VERSION
 
-Use a version defined for the exhibit in EXHIBIT_REFERENCES.json. Success prints the checked export_chain array and returns exit status 0. An unresolved step or checksum mismatch returns a nonzero status. Review the array before incorporating it into the register. **Download proposed register** in the GUI produces a full proposed JSON register containing this array. Review and acceptance on canonical main are separate steps.
+Use a version defined for the exhibit in EXHIBIT_REFERENCES.json. Success prints the checked export_chain array and returns exit status 0. An unresolved step or checksum mismatch returns a nonzero status. Review the array before incorporating it into the register. **Download proposed register** in the GUI produces a full proposed JSON register containing this array. In an installation keep the candidate in private provenance/references and obtain separate digest-bound approval against canonical main.
 
 ## Explore interactively
 

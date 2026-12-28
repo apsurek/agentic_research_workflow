@@ -30,16 +30,45 @@ For an existing project, first run the pipeline inventory on its registered manu
 
 Use benchmark.py before a reproduction run and again with the candidate full-precision CSV after the run. The canonical repository is the human checkout designated by the workspace baseline. Both CSVs must expose the registered keys, fields and selector columns. An empty selector selects the whole file. Numeric fields use explicit absolute tolerances. Preserve the resolution output with the run and confirm the accepted commit is still current before closeout.
 
-    python3 workflow_tools/provenance/scripts/benchmark.py --canonical "$human" --target manuscript --label tab:allocation --mount data="$data"
-    # Repeat with --candidate /path/to/refit.csv to compare.
+From an installed workspace use the configured tools directory and input aliases.
 
-Track EXHIBIT_REFERENCES.json on accepted main. Key it by document target then exhibit label. Put a matching standalone comment in the included exhibit source, for example `% workflow-reference tab:allocation correction-v2`. Confirm actual document inclusion with the TeX inventory. Example register entry under the two keys:
+    tool=workflow_tools/provenance/scripts/benchmark.py
+    python3 "$tool" --workspace "$PWD" --canonical "$human" --target manuscript --label tab:allocation --inspect
+
+Inspection reports only identity and SHA-256 hashes of the accepted document
+and its literal TeX includes. Review actual rendered inclusion and investigate
+dynamic, conditional or ambiguous TeX manually. Keep the candidate register at
+memory/provenance/references/EXHIBIT_REFERENCES.json under the configured
+provenance directory. A private: path resolves under references/evidence,
+confirmation: under export_confirmations. Other aliases use registered mounts.
+Before installation use the release script with --private-root pointing at
+the prepared memory/provenance directory and --document specifying the
+research-relative TeX entry instead of --workspace. Supply any --mount
+alias=/path then. Keep private files outside research.
+
+Repeat with --prepare in place of --inspect. Present the full packet, including
+the edition (draft, work-in-progress, working-paper or published), source
+identity, producing revision, evidence, comparison rules, unresolved scientific
+questions and exact digest. After an explicit researcher reply of APPROVE
+followed by a space and the full digest, use --approve "$reply" --reviewer
+"$name" --message "$message_reference". Never infer consent. Commit the
+packet and evidence in memory. Approval identifies a historical comparison
+only. It grants no scientific verification, release or circulation permission.
+
+Omit action flags for current resolution. Add --candidate /path/to/refit.csv
+for numerical comparison. Use --history DIGEST to replay a previous decision
+against its archived Git revision, even after the active register changes.
+Preserve all evidence, including external versions. A new main revision or
+changed evidence needs fresh approval. Prior decisions remain under
+references/accepted. Legacy standalone examples retain marker checking.
+Example entry under the target and label keys:
 
     {
       "source": "tables/allocation.tex",
       "active_reference": "correction-v2",
       "versions": {
         "correction-v2": {
+          "edition": "published",
           "producer_commit": "<full research Git commit>",
           "input_manifest": {"path": "manifests/allocation.json", "sha256": "<digest>"},
           "estimates": {"path": "data:accepted/allocation.csv", "sha256": "<digest>"},

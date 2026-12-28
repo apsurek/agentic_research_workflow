@@ -276,7 +276,7 @@ From the canonical research checkout's accepted main, resolve the document targe
 
 Check the declared research specification independently of matching archived numbers. Before window averages, validate expected canonical units, years, uniqueness at the intended grain, and nonmissing values for each required variable. Use the project's established harmonized inputs or versioned crosswalk before joins and aggregation. Report missing unit-years and any unmatched source identifiers. Keep historical reproduction results and proposed corrections separately identified.
 
-A replacement is a candidate until the researcher accepts its register and manuscript changes on canonical main. Review the old and proposed hashes, reason, keyed full-precision diff and every changed displayed cell (including rounding and significance symbols). Retain prior version records and immutable artifacts.
+A replacement remains a candidate until the researcher accepts a private exhibit packet for the exact canonical revision. Review the old and proposed hashes, reason, keyed full-precision diff and every changed displayed cell (including rounding and significance symbols). Retain prior version records and immutable artifacts.
 
 ### Exhibit registration after a blocked installation
 
@@ -284,8 +284,8 @@ For fresh installations with TeX targets, include a registration_scope object in
 
 1. Trace the accepted manuscript build entry through its includes to the labeled exhibit. Bring the researcher the exhibit name, actual source path and displayed quantities. Work backward from the included file to its writer or promotion step, the full-precision export that step consumed, the producing estimator invocation and its prepared inputs. Record evidence for each link. A matching refit, a source comment or a catalog entry can identify candidates. Numerical agreement alone does not establish which export supplied the exhibit.
 2. Present one review row per exhibit. Identify its prepared inputs, producing code and evidenced revision, estimate artifact and checksum, row selector, unique keys, comparison tolerances and any outstanding specification failure. When the export chain is incomplete or conflicts with the researcher’s account, record “export chain unresolved” and keep registration blocked. Attribute discrepancies to the specific replay that produced them. A canonical specification finding requires evidence from the canonical production chain. Interview the researcher at the first missing link: show the known files, ask which export or build command supplied the exhibit, then trace the answer in both directions. Record researcher identification separately from independently verified links.
-3. On a review branch, prepare the input manifest, EXHIBIT_REFERENCES.json entry and matching source marker following the provenance procedure. Verify the candidate against the rendered exhibit and test the resolver on a disposable review copy. Registration records published history; a failed specification stays open. Preserve all prior references.
-4. After researcher acceptance on canonical main, regenerate the plan and rerun apply and verify. A missing, stale or conflicting required reference blocks installation. Display the blocked exhibits and next registration action. Never report that a separate numerical comparison completed installation.
+3. Prepare the input manifest and private EXHIBIT_REFERENCES.json entry following the provenance procedure. Use the existing exhibit label without editing the manuscript. Verify the candidate against the rendered exhibit and test the resolver on a disposable review copy. Registration records published history; a failed specification stays open. Preserve all prior references.
+4. After explicit private benchmark approval, regenerate the plan and rerun apply and verify. A missing, stale or conflicting required reference blocks installation. Display the blocked exhibits and next registration action. Never report that a separate numerical comparison completed installation.
 
 The accepted-reference resolver enforces an ordered, evidence-backed export chain from the included exhibit through its numeric export to its input manifest. An unresolved link blocks scoped installation and the benchmark check. Adoption inventory in a fresh-installed research workspace records the missing link as an exhibit gap. The researcher's confirmed identification and a recorded production receipt are distinct evidence types. See the provenance procedure for record formats.
 
@@ -338,8 +338,8 @@ Use the inventory, validation and provenance directories configured under memory
 Keep PIPELINE.json and audit reports in inventory, APPROVAL_UNITS.json, approvals
 and run receipts in validation, and PROVENANCE.json, proposals and export
 confirmations in provenance. Artifact paths still describe research or external
-mounts. The legacy publication benchmark retains its own reference procedure
-until its replacement. Never infer verification from a directory or an import.
+mounts. Store revision-bound exhibit decisions under provenance/references/accepted.
+Keep historical exports available at their recorded hashes. Never infer verification from a directory or an import.
 
 During upgrade, inspect candidate metadata. Repeat --import-record with each
 selected research-relative path when planning. Review the plan and hashes before

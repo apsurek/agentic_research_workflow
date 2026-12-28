@@ -115,9 +115,10 @@ def combine(existing, added):
     return existing.rstrip() + "\n\n" + added if existing.strip() else added
 
 
-def verify_references(human, targets, scope, mounts, resolver):
+def verify_references(human, targets, scope, mounts, resolver, provenance):
+    pins = {}
     if not targets and not scope:
-        return
+        return pins
     if not isinstance(scope, dict) or set(scope) != set(targets):
         raise ValueError("Installation blocked: declare registration_scope for each TeX target in choices. "
                          "List the exhibit labels to verify, or [] for a target outside this trial. "
@@ -128,11 +129,14 @@ def verify_references(human, targets, scope, mounts, resolver):
             raise ValueError(f"Expected a list of exhibit labels for {target}")
         for label in labels:
             command = [sys.executable, str(resolver), "--canonical", str(human),
-                       "--target", target, "--label", label]
+                       "--target", target, "--label", label, "--private-root", str(provenance),
+                       "--document", targets[target]["source"]]
             for alias, location in mounts.items():
                 command.extend(["--mount", f"{alias}={location}"])
             check = subprocess.run(command, capture_output=True, text=True)
-            if check.returncode:
+            if not check.returncode:
+                pins.setdefault(target, {})[label] = json.loads(check.stdout)["benchmark_sha256"]
+            else:
                 matches = inspect.git(human, "grep", "-l", "-F", "-e", f"\\label{{{label}}}",
                                       "main", "--", "*.tex")
                 sources = matches.stdout.decode().strip() or "(no literal label found)"
@@ -142,7 +146,8 @@ def verify_references(human, targets, scope, mounts, resolver):
         raise ValueError("Installation blocked pending exhibit registration:\n" + "\n".join(missing)
                          + "\nFollow the exhibit registration procedure in WORKFLOW.md. "
                            "If the export chain is unresolved, ask which estimate export or build command supplied the exhibit. "
-                           "Keep replay findings attributed to that replay. After acceptance on canonical main, regenerate the installation plan.")
+                           "Keep replay findings attributed to that replay. After private benchmark approval, regenerate the installation plan.")
+    return pins
 
 
 def plan(args, root):
@@ -219,7 +224,10 @@ def plan(args, root):
     with tempfile.TemporaryDirectory() as temp:
         resolver = Path(temp) / "benchmark.py"
         resolver.write_bytes(bundle["workflow_tools/provenance/scripts/benchmark.py"])
-        verify_references(human, targets, scope, mounts, resolver)
+        (resolver.parent / "private_reference.py").write_bytes(
+            bundle["workflow_tools/provenance/scripts/private_reference.py"])
+        pins = verify_references(human, targets, scope, mounts, resolver,
+                                 root / "memory" / config["records"]["provenance"])
 
     values = dict(setup.get("fields", {}))
     values.setdefault("project", human.name)
@@ -313,7 +321,7 @@ def plan(args, root):
         print("Private draft:", args.plan)
     upgrade.save_plan(root, args.plan, dict(version="fresh-3", proposal=proposal, research_digest=expected, workspace=str(root), human=str(human),
                       workflow=str(workflow), release=release, baseline=baseline, repos=repos, files=files,
-                      registration_scope=scope, input_mounts=mounts))
+                      registration_scope=scope, benchmark_pins=pins, input_mounts=mounts))
 
 
 def execute(args, root):
@@ -420,8 +428,11 @@ def execute(args, root):
                 raise ValueError(f"Installed contents changed: {rel}")
         subprocess.run([sys.executable, "-B", installed.tools / "research_state.py", human,
                         "--check", root / "AGENTS.md", memory / "checkpoint.md"], check=True)
-        verify_references(human, installed.config["tex"]["targets"], p["registration_scope"],
-                          p["input_mounts"], installed.tools / "provenance/scripts/benchmark.py")
+        pins = verify_references(human, installed.config["tex"]["targets"], p["registration_scope"],
+                                 p["input_mounts"], installed.tools / "provenance/scripts/benchmark.py",
+                                 installed.records["provenance"])
+        if pins != p.get("benchmark_pins", {}):
+            raise ValueError("Private benchmarks changed since installation planning")
         if head(repo) != base or fingerprint(repo) != p["research_digest"]:
             raise ValueError("Research checkout changed")
         result = dict(plan_sha256=args.sha256, research_commit=base, release=p["release"],

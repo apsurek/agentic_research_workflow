@@ -332,7 +332,7 @@ def reconcile(root, mounts, verify, receipt_dir=None):
 
     publication = [output_row(doc, r) for doc, records in docs.items() for r in records]
     # Installed research clones use the accepted human checkout recorded by the installer.
-    if root.name == "research" and (root.parent / ".workflow-install").is_file():
+    if storage.ws:
         startup = (root.parent / "AGENTS.md").read_text().splitlines()
         canonical = [line.removeprefix("Canonical human checkout: ") for line in startup
                      if line.startswith("Canonical human checkout: ")]
@@ -341,7 +341,7 @@ def reconcile(root, mounts, verify, receipt_dir=None):
                 problem = "Identify the canonical checkout and stable exhibit label for export registration"
             else:
                 cmd = [sys.executable, Path(__file__).with_name("benchmark.py"), "--canonical",
-                       canonical[0], "--target", row["document"], "--label", row["label"]]
+                       canonical[0], "--workspace", storage.ws.root, "--target", row["document"], "--label", row["label"]]
                 for alias, location in mounts.items():
                     cmd.extend(["--mount", f"{alias}={location}"])
                 check = subprocess.run(cmd, capture_output=True, text=True)

@@ -45,6 +45,8 @@ class Map:
         self.draft = self.storage.path("links")
 
     def path(self, name):
+        if self.storage.ws and name.startswith("private:"):
+            return below(self.storage.ws.record("provenance", "references/evidence"), name.split(":", 1)[1])
         if self.storage.ws and name.startswith("confirmation:"):
             return below(self.storage.path("confirmations"), name.split(":", 1)[1])
         alias, sep, rel = name.partition(":")
