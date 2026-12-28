@@ -12,6 +12,10 @@ import re
 import shlex
 import subprocess
 import sys
+
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from workspace import project_path
 import tempfile
 from datetime import datetime, timezone
 
@@ -62,7 +66,7 @@ def digest(path):
 class Pipeline:
     def __init__(self, repo, *, inventory=False):
         self.root = repo.resolve()
-        project = read(self.root / "PROJECT.json")
+        project = read(project_path(self.root))
         self.doc = read(inside(self.root, project.get("pipeline", "PIPELINE.json")))
         validate(self.doc, read(Path(__file__).resolve().parents[1] / "schema.json"))
         self.art = self.doc["artifacts"]
@@ -213,7 +217,7 @@ def replace_outputs(paths):
 
 def execute(flow, selected, mounts, run_dir):
     signatures = {}
-    project = read(flow.root / "PROJECT.json")
+    project = read(project_path(flow.root))
     if inside(flow.root, project.get("approval_units", "APPROVAL_UNITS.json")).is_file():
         sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "provenance/scripts"))
         import approval_graph

@@ -10,6 +10,10 @@ import os
 from pathlib import Path
 import secrets
 import sys
+
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from workspace import project_path
 import tempfile
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -72,7 +76,7 @@ class Map:
             nodes = load(graph)[0]
         from discover import manuscript
 
-        targets = read(self.repo / "PROJECT.json", {}).get("tex", {}).get("targets", {})
+        targets = read(project_path(self.repo), {}).get("tex", {}).get("targets", {})
         labels = {}
         exhibit_files = {}
         for target, config in targets.items():

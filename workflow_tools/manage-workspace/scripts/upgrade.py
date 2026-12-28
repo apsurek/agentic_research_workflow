@@ -82,6 +82,10 @@ def make_plan(args):
     updated = closeout.profile(profile, before["PROJECT.template.md"], after["PROJECT.template.md"], old, new)
     pending = [closeout.inventory_tex.revision(root / "research", ref) for ref in args.pending]
     closeout.validate(root, cfg, updated, defaults, baseline[0].split()[-1], pending)
+    for directory in ("tex-build", "test_space", str(skill)):
+        path = workspace.below(root, directory)
+        if path.exists() and (not path.is_dir() or workspace.git(path, "--git-dir").returncode == 0):
+            raise ValueError(f"Invalid private directory: {directory}")
     entries = {}
 
     def add(rel, result):
@@ -230,6 +234,14 @@ def execute(args):
                   operation="upgrade", plan_hash=digest, snapshot=memory / snapshot))
             for path, current, desired, _ in changes:
                 inspect.difference(current, desired, str(path), "remaining")
+            return
+        unchanged = all(item["before"] == item["after"] for item in plan["files"].values())
+        if unchanged and all((root / d).is_dir() for d in ("test_space", "tex-build")):
+            current = workspace.Workspace.open(root)
+            closeout.validate(root, current.config, current.profiles["PROJECT.md"].read_text(),
+                              json.loads(after["PROJECT.template.json"]), plan["baseline"][0].split()[-1],
+                              plan["pending"])
+            print("Verified current schema 2 workspace. Files written: 0")
             return
         preserve(archive / "upgrade.json", data)
         for key, proposal in plan["proposals"].items():

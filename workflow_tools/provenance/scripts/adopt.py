@@ -120,7 +120,7 @@ def inventory(root, project, mounts):
 
 
 def reconcile(root, mounts, verify, receipt_dir=None):
-    project = json.loads((root / "PROJECT.json").read_text(), object_pairs_hook=prov.unique)
+    project = json.loads(prov.project_path(root).read_text(), object_pairs_hook=prov.unique)
     cfg = project.get("flow_inventory", {})
     inputs, outputs, scripts, docs, issues, limits, evidence_files, physical_inputs, visited = (
         inventory(root, project, mounts)

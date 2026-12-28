@@ -7,6 +7,10 @@ import subprocess
 import sys
 import tempfile
 
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from workspace import Workspace
+
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
@@ -19,11 +23,12 @@ def main():
     args = parser.parse_args()
     research = args.research.resolve()
     try:
-        profile = json.loads((research / "PROJECT.json").read_text())
+        ws = Workspace.open(research.parent, repo=research)
+        profile = ws.config
         settings = profile.setdefault("literature", {})
         location = str(args.shared_root) if args.shared_root else settings.get("shared_root")
         if not isinstance(location, str) or not location.strip():
-            parser.error("Set literature.shared_root in the research checkout's PROJECT.json")
+            parser.error("Set literature.shared_root in the workspace PROJECT.json")
         shared = (research / Path(location).expanduser()).resolve(strict=True)
         wiki = research.parent / "wiki"
         if wiki.is_symlink() or wiki.resolve() == shared or shared in wiki.resolve().parents or wiki.resolve() in shared.parents:
@@ -45,9 +50,9 @@ def main():
         settings.update(shared_root=str(shared), relevance_csv=csv_location)
         if mapper:
             settings["mapper_checkout"] = str(mapper)
-        profile_path = research / "PROJECT.json"
+        profile_path = ws.profiles["PROJECT.json"]
         if profile != json.loads(profile_path.read_text()):
-            with tempfile.NamedTemporaryFile("w", dir=research, delete=False) as temp:
+            with tempfile.NamedTemporaryFile("w", dir=ws.root, delete=False) as temp:
                 json.dump(profile, temp, ensure_ascii=False, indent=2)
                 temp.write("\n")
             Path(temp.name).replace(profile_path)

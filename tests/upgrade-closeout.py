@@ -149,11 +149,13 @@ def exercise(tmp):
     propose(error="Unsupported schema")
     registry.write_bytes(saved)
     propose("--legacy", error="Conflicting private")
+    previous = run("git", "-C", memory, "rev-parse", "HEAD")
     repeat = propose()
     assert "# Migration plan" not in repeat
     sha = repeat.split()[-1]
     assert "Files written: 0" in execute()
     execute("verify")
+    assert previous == run("git", "-C", memory, "rev-parse", "HEAD")
     assert snapshot() == prior and startup.read_text().count("local rule") == 1
     print("PASS missing and future schema rejection, no fallback, repeat upgrade and local rule preservation")
 

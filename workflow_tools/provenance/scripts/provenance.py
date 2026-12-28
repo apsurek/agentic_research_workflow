@@ -11,6 +11,10 @@ import shlex
 import subprocess
 import sys
 
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from workspace import project_path
+
 from jsonschema import Draft202012Validator
 
 STAGES = ("raw", "cleaned", "processed", "combined", "estimated", "exhibit")
@@ -223,7 +227,7 @@ def main():
         for spec in args.mount:
             alias, path = spec.split("=", 1)
             mounts[alias] = Path(path).resolve(strict=True)
-        project = register.parent / "PROJECT.json"
+        project = project_path(register.parent)
         if (project.exists() and ("flow_inventory" in json.loads(project.read_text())
                                   or json.loads(register.read_text()).get("schema_version") == 2)):
             import adopt

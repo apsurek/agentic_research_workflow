@@ -136,7 +136,14 @@ class Workspace:
         self.research = root / "research"
         self.memory = root / "memory"
         self.wiki = root / "wiki"
-        self.tools = below(root, "workflow_tools")
+        agent = below(root, "AGENTS.md")
+        text = agent.read_text() if agent.is_file() else ""
+        names = re.findall(r"^Workflow skills directory: (.+)$", text, re.M)
+        if len(names) > 1:
+            raise ValueError("Conflicting installed tool directories")
+        self.tools = below(root, names[0].strip() if names else "workflow_tools")
+        if self.tools == root or any(overlaps(self.tools, d) for d in (self.research, self.memory, self.wiki)):
+            raise ValueError("Invalid installed tool directory")
         self.build = below(root, "tex-build")
         self.trials = below(root, "test_space")
         for directory in (self.tools, self.build, self.trials):
@@ -213,3 +220,16 @@ def sections(text):
     if instructions(**result) != text:
         raise ValueError("Unclassified workspace instructions")
     return result
+
+
+def project_path(repo):
+    """Require private configuration in installations, allow standalone analysis inputs."""
+    repo = Path(repo).resolve()
+    root = repo.parent
+    if repo.name == "research" and any((root / item).exists() for item in
+            (".workflow-install", "memory", "wiki", "workflow_tools", "PROJECT.json")):
+        return Workspace.open(root, repo=repo).profiles["PROJECT.json"]
+    path = repo / "PROJECT.json"
+    if path.exists() and json.loads(path.read_text(), object_pairs_hook=unique).get("schema_version") == 1:
+        raise ValueError("Legacy schema 1 requires explicit migration")
+    return path
