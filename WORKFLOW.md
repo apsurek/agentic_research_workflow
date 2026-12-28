@@ -268,7 +268,7 @@ Inventory existing code, data inputs, output directories and registered TeX docu
 
 Maintain PIPELINE.json for artifact locations, roles, executable commands and dependencies. Point PROJECT.json at that file on adoption. Use PROVENANCE.json version 2 to bind keyed estimates to manuscript values. Keep estimates and exhibit formatting independently runnable. Compare FLOW_COVERAGE.md and FLOW_COVERAGE.json before and after each adoption. Report missing inputs, missing producers and consumers, untraced exhibits, prepared boundaries, and matched cell counts with denominators. Dynamic reads require review; inventory coverage is limited to the configured roots and discoverable document targets.
 
-Review four kinds of units: source datasets by their content digest, authored functions by their implementation digest, imported modules by module name, and exhibit generators by their implementation. Register direct inputs, imports, calls, outputs and object-argument producers. Approve each unit on its own. Compute output trust from its producer and the complete chain of dependencies. Preserve downstream logic approvals when upstream evidence changes. For a saved output require a matching successful execution receipt. Hard verification failures still block acceptance. Follow workflow_tools/pipeline/SKILL.md for registration and review.
+Review four kinds of units: source datasets by their content digest, authored functions by their implementation digest, imported modules by module name, and exhibit generators by their implementation. Register direct inputs, imports, calls, outputs and object-argument producers. Track decisions per unit. A single explicit decision may cover a fully enumerated group. Compute output trust from its producer and the complete chain of dependencies. Preserve downstream logic approvals when upstream evidence changes. For a saved output require a matching successful execution receipt. Hard verification failures still block acceptance. Follow workflow_tools/pipeline/SKILL.md for registration and review.
 
 ## Select the accepted comparison before reproducing an exhibit
 
@@ -352,7 +352,7 @@ full-precision results for reported models (including suppressed coefficients)
 in research. Store datasets and additional unpublished results externally.
 For external data keep only metadata and hashes in memory.
 
-### Review requirements for subsequent automation
+### Scientific review and subsequent automation
 
 Define one operation per natural step, such as cleaning one database, constructing
 a structurally similar variable family, a multi-merge, one figure or table, or a
@@ -370,3 +370,13 @@ evidence of byte-identical outputs. Record external data changes and trace all
 affected results without requiring approval of the data itself. Require human
 review of dependent final manuscripts, tables and figures. These rules describe
 the intended review process. Storage alone does not enforce them.
+
+### Record human research decisions
+
+Use the installed research_review.py procedure in the pipeline skill. The agent
+supplies a separate assessment of every operation and logical unit, including
+upstream dependencies. The researcher may approve or reject the enumerated set
+through chat or a terminal. Preserve the exact packet and receipt in private
+memory. A decision applies to the evidence shown. Keep unresolved project
+coverage visible during scoped review. Do not convert a decision into a legacy
+flow approval, execution receipt, publication clearance or permission to merge.

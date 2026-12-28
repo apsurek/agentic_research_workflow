@@ -24,7 +24,7 @@ Run from the research repository, using the installed workspace copy of scripts/
 
 ### Unit approval and output trust
 
-Run inventory and inspect the candidate interfaces in APPROVAL_UNITS.proposed.json in the report directory. Reconcile them against the code, save APPROVAL_UNITS.json in the research repository, and commit it. PROJECT.json can set approval_units to another relative filename. Reconcile newly discovered definitions when code changes. The proposal never overwrites the adopted register.
+Run inventory and inspect the candidate interfaces in APPROVAL_UNITS.proposed.json in the report directory. Reconcile them against the code, save APPROVAL_UNITS.json in the private validation directory, and commit it. PROJECT.json can set approval_units to another relative filename. Reconcile newly discovered definitions when code changes. The proposal never overwrites the adopted register.
 
 A unit has direct inputs (artifact IDs), imports (module names), calls (authored function IDs), objects (formal argument to source), and outputs (unique names). Name an authored definition as its path relative to memory/inventory followed by :: and the function name. The <entry> unit covers executable file-level logic and its invocation. Rendering entry points are exhibit generators. Python and R/R Markdown definitions are extracted without executing the research code. Other entry-point languages use the source file as one implementation unit.
 
@@ -106,3 +106,48 @@ Review and commit the register and snapshot in memory before replacing the basel
 Use check to compare against that snapshot. A nonzero exit indicates drift,
 incomplete coverage or an error. Snapshotting grants no approval. Never invent
 operations to clear a coverage gap.
+
+## Research review of logical operations
+
+Run from the workspace root using the installed tools directory. The example
+uses the default validation directory. Substitute the configured location.
+
+```sh
+review=workflow_tools/research_review.py
+mkdir -p memory/validation/reviews
+python3 "$review" template --operation estimate > memory/validation/reviews/estimate.json
+```
+
+Repeat --operation for a group. As the agent, inspect the code, data provenance,
+design and actual output evidence. Fill every item in the private template.
+Explain purpose, implementation and wiring, scientific rationale, checks with
+observed results, and limitations including unperformed checks. Distinguish
+test evidence from replication. Use precise source and output references.
+Never paste raw datasets, secrets or unpublished result dumps into notes.
+
+```sh
+python3 "$review" prepare --operation estimate --notes estimate.json
+python3 "$review" show "$digest"
+```
+
+Use the printed full SHA-256 as digest. Present every item including upstream
+operations, shared helpers, automatic declarations, hashes, evidence, remaining
+gaps and approval meaning. The human decision covers every listed decision item.
+For a different scope prepare a new review. Do not solicit approval if the
+evidence does not warrant it.
+
+* Terminal review uses `python3 "$review" cli "$digest" --reviewer "$name"`.
+  The researcher reads the packet and types the decision in the terminal.
+* Chat review requires the same complete presentation in chat. Ask for exactly
+  `APPROVE <full SHA-256>` or `REJECT <full SHA-256>`. Only after that reply,
+  transcribe it verbatim with the actual reviewer and conversation/message
+  reference. Use `python3 "$review" chat "$digest" --reviewer "$name" --reference "$ref" --reply "$reply"`.
+  This records an attestation. The tool cannot authenticate chat authorship.
+  A general instruction to proceed or approval of a software stage does not qualify.
+
+Review SHA-256 identifies the JSON packet in validation/reviews. Decisions
+are stored under validation/approvals/operations, one receipt per packet with
+per-item hashes and flags. Commit both in private memory. To revisit a decision,
+document the revision in the assessment and present a fresh packet. Never edit
+a receipt. A stale packet must be regenerated. Use the legacy finding procedure
+separately where required until propagation is implemented.
