@@ -188,8 +188,6 @@ def destination(root, skill_dir, source):
     path = Path(source)
     if source.startswith("workflow_tools/"):
         path = skill_dir / path.relative_to("workflow_tools")
-        if source == "workflow_tools/research_state.py" and not (root / path).exists() and (root / "research_state.py").is_file():
-            path = Path("research_state.py")
     return path
 
 

@@ -91,7 +91,7 @@ def main():
     priors = [recorded(path) for path in args.check]
     if all(prior == observed for prior in priors):
         return 0
-    if not args.accept_clean_advance:
+    if not args.accept_clean_advance or ws.config.get("baseline_policy") == "confirm":
         print("PAUSE. Recorded baseline differs.")
         return 1
 

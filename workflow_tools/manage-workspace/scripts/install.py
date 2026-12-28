@@ -23,6 +23,7 @@ import research_state
 import inventory_tex
 from build_tex import target_paths, unique_fields
 import workspace
+import scientific_records
 
 DIRECTORIES = (".codex", "test_space", "tex-build", "memory/inventory",
                "memory/validation", "memory/provenance")
@@ -350,7 +351,7 @@ def execute(args, root):
             raise ValueError("Unexpected installation destinations")
         config = json.loads(p["files"]["PROJECT.json"]["content"], object_pairs_hook=unique_fields)
         records, _ = workspace.validate_config(root, config)
-        directories = [root / name for name in DIRECTORIES] + list(records.values())
+        directories = [root / name for name in DIRECTORIES] + scientific_records.layout(records)
         if not verify and not os.access(root, os.W_OK | os.X_OK):
             raise ValueError("Workspace needs write access")
         for rel, record in p["files"].items():

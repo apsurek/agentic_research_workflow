@@ -15,6 +15,7 @@ import inspect_workspace as inspect
 import closeout
 import migration
 import workspace
+import scientific_records as science
 
 
 def checked_path(root, rel):
@@ -73,13 +74,23 @@ def make_plan(args):
     defaults = json.loads(after["PROJECT.template.json"], object_pairs_hook=workspace.unique)
     startup = workspace.below(root, "AGENTS.md").read_text()
     cfg = migration.convert(root, original, defaults, startup)
-    migrating = args.legacy or original["schema_version"] != 2
+    records, _ = workspace.validate_config(root, cfg)
+    science.layout(records)
+    selected = science.imports(root / "research", cfg, args.import_record)
+    migrating = args.legacy or original["schema_version"] != 2 or bool(selected)
     inventory = migration.inventory(root / "research", before) if args.legacy else {}
+    if args.legacy or selected:
+        inventory["candidate_records"] = science.legacy_files(root / "research", cfg)
+        inventory["historical_imports"] = selected
     choices = dict(item.split("=", 1) for item in args.classify)
     if inventory:
         print(json.dumps(inventory, indent=2))
     instructions, manual = migration.instructions(root, before, after, args.legacy, choices, merge)
-    updated = closeout.profile(profile, before["PROJECT.template.md"], after["PROJECT.template.md"], old, new)
+    if args.legacy:
+        parts = workspace.sections(instructions)
+        parts["startup"] = migration.startup(parts["startup"], skill, human)
+        instructions = workspace.instructions(**parts)
+    updated = closeout.profile(profile, before["PROJECT.template.md"], after["PROJECT.template.md"], old, new, cfg.get("baseline_policy"))
     pending = [closeout.inventory_tex.revision(root / "research", ref) for ref in args.pending]
     closeout.validate(root, cfg, updated, defaults, baseline[0].split()[-1], pending)
     for directory in ("tex-build", "test_space", str(skill)):
@@ -102,7 +113,12 @@ def make_plan(args):
             continue
         rel = str(inspect.destination(root, skill, src))
         local = state(checked_path(root, rel))
-        result = merge(rel, before.get(src), local, after.get(src))
+        previous = before.get(src)
+        if src == "workflow_tools/research_state.py" and local is None and (root / "research_state.py").is_file():
+            if state(checked_path(root, "research_state.py")) != previous:
+                raise ValueError("Reconcile customized legacy baseline helper before relocation")
+            previous = None
+        result = merge(rel, previous, local, after.get(src))
         if src in after and result is None:
             raise ValueError(f"Resolve missing installed tool: {rel}")
         add(rel, result)
@@ -129,7 +145,7 @@ def make_plan(args):
         print(proposal)
     guards = {name: inspect.digest(state(checked_path(root, name)))
               for name in ("memory/checkpoint.md", ".workflow-install")}
-    plan = dict(version="upgrade-3", workspace=str(root), human=str(human), baseline=baseline,
+    plan = dict(version="upgrade-4", scientific_imports=selected, workspace=str(root), human=str(human), baseline=baseline,
                 workflow=str(repo), installed=old, release=new, files=entries, guards=guards,
                 research=research_digest(root), proposals=proposals, pending=pending, skill=str(skill),
                 legacy={name: workspace.below(owner, name).read_text() for name in workspace.PROFILES
@@ -181,7 +197,7 @@ def execute(args):
         raise ValueError("Plan differs from the approved SHA-256")
     plan = json.loads(data, object_pairs_hook=workspace.unique)
     root = workspace.absolute(args.workspace.absolute())
-    if plan["version"] != "upgrade-3" or str(root) != plan["workspace"]:
+    if plan["version"] != "upgrade-4" or str(root) != plan["workspace"]:
         raise ValueError("Wrong workspace or obsolete plan, regenerate for schema 2")
     with workspace_lock(root):
         workspace.check_layout(root)
@@ -215,6 +231,13 @@ def execute(args):
                 raise ValueError(f"Missing or changed private record: {rel}")
             paths.append(str(rel))
 
+        cfg = json.loads(plan["files"]["PROJECT.json"].get("content") or
+                         (root / "PROJECT.json").read_text(), object_pairs_hook=workspace.unique)
+        records, _ = workspace.validate_config(root, cfg)
+        directories = science.layout(records)
+        selected = plan["scientific_imports"]
+        if selected and science.imports(root / "research", cfg, selected) != selected:
+            raise ValueError("Scientific record changed since planning")
         changes = []
         for rel, entry in plan["files"].items():
             path = checked_path(root, rel)
@@ -236,7 +259,7 @@ def execute(args):
                 inspect.difference(current, desired, str(path), "remaining")
             return
         unchanged = all(item["before"] == item["after"] for item in plan["files"].values())
-        if unchanged and all((root / d).is_dir() for d in ("test_space", "tex-build")):
+        if unchanged and not selected and all(p.is_dir() for p in directories) and all((root / d).is_dir() for d in ("test_space", "tex-build")):
             current = workspace.Workspace.open(root)
             closeout.validate(root, current.config, current.profiles["PROJECT.md"].read_text(),
                               json.loads(after["PROJECT.template.json"]), plan["baseline"][0].split()[-1],
@@ -258,6 +281,22 @@ def execute(args):
         if not verify:
             for name in ("test_space", "tex-build"):
                 workspace.below(root, name).mkdir(exist_ok=True)
+        for directory in directories:
+            if not verify:
+                directory.mkdir(parents=True, exist_ok=True)
+            if not directory.is_dir():
+                raise ValueError(f"Missing scientific record directory: {directory}")
+        if selected:
+            history = Path("scientific-history") / digest
+            for name, item in selected.items():
+                raw = workspace.below(root / "research", name).read_bytes()
+                if inspect.digest(raw) != item["sha256"]:
+                    raise ValueError(f"Scientific record drift: {name}")
+                preserve(history / "originals" / name, raw)
+            manifest = dict(version=1, accepted_main=plan["baseline"][0].split()[-1],
+                            checkout=inspect.resolve(root / "research", "HEAD"),
+                            checkout_digest=plan["research"], plan_sha256=digest, records=selected)
+            preserve(history / "manifest.json", (json.dumps(manifest, indent=2) + "\n").encode())
         apply_entries(root, plan, changes)
         ws = workspace.Workspace.open(root)
         closeout.validate(root, ws.config, ws.profiles["PROJECT.md"].read_text(),
@@ -308,6 +347,7 @@ def main():
     parser.add_argument("--release", default="main")
     parser.add_argument("--skills-dir")
     parser.add_argument("--human", type=Path)
+    parser.add_argument("--import-record", action="append", default=[], metavar="RESEARCH_PATH")
     parser.add_argument("--legacy", action="store_true")
     parser.add_argument("--pending", action="append", default=[])
     parser.add_argument("--classify", action="append", default=[],

@@ -49,6 +49,8 @@ def convert(root, original, defaults, startup):
         raise ValueError("Unsupported schema, require reviewed schema 1 to 2 migration")
     if version == 1:
         cfg["schema_version"] = 2
+        if "obtain the researcher's baseline decision" in startup:
+            cfg.setdefault("baseline_policy", "confirm")
         for key, value in defaults.items():
             cfg.setdefault(key, value)
         for alias, location in re.findall(r"^Read-only input ([^:]+): (.+)$", startup, re.M):
@@ -94,3 +96,18 @@ def instructions(root, old, new, legacy, choices, merge):
                            "Read workspace WORKFLOW.md, PROJECT.md, PROJECT.json and memory/checkpoint.md.")
     return workspace.instructions(canonical=new["AGENTS.md"].decode(), startup=startup,
                                   local="\n".join(local)), manual
+
+
+def startup(text, skill, human):
+    """Keep legacy local guidance while moving management commands to private paths."""
+    for name in workspace.PROFILES:
+        text = text.replace("research/" + name, name)
+    text = re.sub(r"(?m)^([ \t]*python3 )research_state\.py ", lambda m:
+                  m[1] + str(skill / "research_state.py") + " ", text)
+    for key, value in (("Workflow skills directory", skill), ("Canonical human checkout", human)):
+        existing = re.findall(rf"^{key}: (.+)$", text, re.M)
+        if existing and existing != [str(value)]:
+            raise ValueError(f"Conflicting {key} in workspace startup")
+        if not existing:
+            text += f"\n{key}: {value}\n"
+    return text

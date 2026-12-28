@@ -237,13 +237,21 @@ def sections(text):
     return result
 
 
-def project_path(repo):
-    """Require private configuration in installations, allow standalone analysis inputs."""
+def installed_workspace(repo):
     repo = Path(repo).resolve()
     root = repo.parent
     if repo.name == "research" and any((root / item).exists() for item in
             (".workflow-install", "memory", "wiki", "workflow_tools", "PROJECT.json")):
-        return Workspace.open(root, repo=repo).profiles["PROJECT.json"]
+        return Workspace.open(root, repo=repo)
+    return None
+
+
+def project_path(repo):
+    """Require private configuration in installations, allow standalone analysis inputs."""
+    repo = Path(repo).resolve()
+    ws = installed_workspace(repo)
+    if ws:
+        return ws.profiles["PROJECT.json"]
     path = repo / "PROJECT.json"
     if path.exists() and json.loads(path.read_text(), object_pairs_hook=unique).get("schema_version") == 1:
         raise ValueError("Legacy schema 1 requires explicit migration")

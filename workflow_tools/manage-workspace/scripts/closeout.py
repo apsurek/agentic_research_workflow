@@ -23,10 +23,16 @@ def baseline(root, human):
     return current
 
 
-def profile(text, before, after, old, new):
+def profile(text, before, after, old, new, policy=None):
     fields = {row.split("|")[1].strip(): row.split("|")[2].strip()
               for row in text.splitlines() if row.startswith("|") and row.count("|") >= 3}
     for key in inspect.field_names(after.decode()) - inspect.field_names(before.decode()):
+        if key == "Local baseline update rule" and key not in fields:
+            row = next(row for row in after.decode().splitlines() if row.startswith("| " + key + " |"))
+            if policy == "confirm":
+                row = "| Local baseline update rule | Confirm changes with the researcher before adoption. | Preserved workspace startup rule |"
+            text = re.sub(r"(?im)^\|\s*Workflow source.*$", lambda m: m[0] + "\n" + row, text, count=1)
+            continue
         if fields.get(key, "").lower() in ("", "pending", "tbd", "unknown"):
             raise ValueError(f"Required project field needs an answer: {key}")
     pin = inspect.pin(text)
