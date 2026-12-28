@@ -157,6 +157,21 @@ def exercise(tmp):
     execute("verify")
     assert previous == run("git", "-C", memory, "rev-parse", "HEAD")
     assert snapshot() == prior and startup.read_text().count("local rule") == 1
+    registry.write_text(json.dumps(legacy))
+    conversion = propose()
+    assert "# Migration plan" in conversion and "Source schema — 1" in conversion
+    sha = conversion.split()[-1]
+    execute()
+    execute("verify")
+    assert json.loads(registry.read_text()) == config
+    archived = memory / f"configuration/revisions/{sha}/PROJECT.json"
+    assert json.loads(archived.read_text()) == legacy
+    archived.write_text("unexpected edit")
+    execute("verify", error="changed private record")
+    archived.write_text(json.dumps(legacy))
+    execute("verify")
+    assert snapshot() == prior
+    print("PASS mandatory private schema 1 migration and snapshot drift rejection")
     print("PASS missing and future schema rejection, no fallback, repeat upgrade and local rule preservation")
 
 
