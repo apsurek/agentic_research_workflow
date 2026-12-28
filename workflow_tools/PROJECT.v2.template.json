@@ -1,0 +1,7 @@
+{
+  "schema_version": 2,
+  "research": {"path": "research"},
+  "tex": {"build_profile": "latexmk-pdf", "targets": {}},
+  "external": {},
+  "records": {"inventory": "inventory", "validation": "validation", "provenance": "provenance"}
+}

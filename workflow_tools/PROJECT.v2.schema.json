@@ -1,0 +1,34 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Private workspace profile",
+  "type": "object",
+  "required": ["schema_version", "research", "records", "external", "tex"],
+  "properties": {
+    "schema_version": {"const": 2},
+    "research": {
+      "type": "object", "required": ["path"],
+      "properties": {"path": {"const": "research"}}
+    },
+    "records": {
+      "type": "object",
+      "required": ["inventory", "validation", "provenance"],
+      "propertyNames": {"enum": ["inventory", "validation", "provenance"]},
+      "additionalProperties": {"type": "string", "minLength": 1}
+    },
+    "external": {
+      "type": "object",
+      "propertyNames": {"pattern": "^[A-Za-z][A-Za-z0-9_-]*$"},
+      "additionalProperties": {
+        "type": "object", "required": ["access", "path"],
+        "properties": {
+          "access": {"enum": ["input", "output"]},
+          "path": {"type": "string", "pattern": "^/"}
+        }
+      }
+    },
+    "tex": {
+      "type": "object", "required": ["targets"],
+      "properties": {"targets": {"type": "object"}}
+    }
+  }
+}
