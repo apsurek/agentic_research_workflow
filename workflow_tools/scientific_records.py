@@ -55,7 +55,7 @@ class Records:
                 name = workspace.absolute(Path(override).absolute()).relative_to(base)
             return workspace.below(base, name)
         # Uninstalled, self-contained analysis examples keep their original paths.
-        return Path(override) if override is not None else workspace.below(self.repo, legacy)
+        return Path(override).resolve() if override is not None else workspace.below(self.repo, legacy)
 
 
 def legacy_files(repo, cfg):
