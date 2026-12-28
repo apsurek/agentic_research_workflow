@@ -148,7 +148,7 @@ def verify_references(human, targets, scope, mounts, resolver):
 def plan(args, root):
     human, workflow = args.human.resolve(), args.workflow.resolve()
     check_layout(root, human, workflow)
-    if any(source == args.plan.resolve() or source in args.plan.resolve().parents for source in (human, workflow)):
+    if args.plan and any(source == args.plan.resolve() or source in args.plan.resolve().parents for source in (human, workflow)):
         raise ValueError("Save the plan outside the source checkouts")
     baseline = research_state.snapshot(human)
     base = baseline[0].split()[-1]
@@ -191,8 +191,6 @@ def plan(args, root):
     tex = config["tex"]
     if not isinstance(tex, dict):
         raise ValueError("Expected private TeX settings")
-    if "targets" not in setup and not tex.get("targets"):
-        raise ValueError("Choose targets explicitly, use {} for no TeX")
     tex.setdefault("build_profile", defaults["tex"]["build_profile"])
     targets = tex.setdefault("targets", {})
     for name, target in setup.get("targets", {}).items():
@@ -238,6 +236,10 @@ def plan(args, root):
     values.update(workflow_commit=release, revision_source="Pinned workflow main at installation",
                   target_and_base=f"research/ from main at `{base}`", base_source="Canonical Git main",
                   timezone=zone.key)
+    if not str(values.get("human_owner", "")).strip():
+        raise ValueError("Supply fields.human_owner for chat review")
+    values.setdefault("owner_source", "Installation choices")
+    values.setdefault("tex_target_roles", "Pending onboarding" if not targets else "")
     profile = existing["PROJECT.md"]
     if args.profile:
         merged = args.profile.read_text()
@@ -247,8 +249,8 @@ def plan(args, root):
     else:
         profile = combine(profile, bundle["PROJECT.template.md"].decode())
     missing = sorted({k for k in re.findall(r"{{(\w+)}}", profile) if not str(values.get(k, "")).strip()})
-    if missing:
-        raise ValueError("Supply project fields with evidence: " + ", ".join(missing))
+    for key in missing:
+        values[key] = "Pending onboarding (dependent work blocked)"
     profile = re.sub(r"{{(\w+)}}", lambda m: str(values[m[1]]), profile)
     pins = re.findall(r"(?im)^\|\s*Workflow source[^|]*\|[^|\n]*?`([0-9a-f]{7,64})`", profile)
     if pins != [release] or base not in profile or "{{" in profile:
@@ -293,19 +295,38 @@ def plan(args, root):
             raise ValueError(f"Existing tool requires integration: {rel}")
         files[rel] = dict(before=inspect.digest(before), content=text)
         inspect.difference(before, text.encode(), rel, rel + " (installed)")
+    template = git(workflow, "show", release + ":INSTALLATION.template.md")
+    settings = dict(project=values["project"], human=human, workspace=root, base=base,
+                    release=release, review=method, reviewer=values["human_owner"],
+                    timezone=zone.key, external=json.dumps(config["external"], ensure_ascii=False))
+    def fill(match):
+        value = str(settings[match[1]])
+        if len(value.splitlines()) != 1 or "\n" in value or "\r" in value:
+            raise ValueError("Expected single-line installation fields")
+        return value.replace("|", r"\|")
+    proposal = re.sub(r"{{(\w+)}}", fill, template) + "\n"
+    print(proposal)
     print("Private retry receipt: .workflow-install (approved plan SHA-256)")
     os.umask(0o077)  # The external plan contains private paths.
-    upgrade.save_plan(root, args.plan, dict(version="fresh-2", research_digest=expected, workspace=str(root), human=str(human),
+    if args.plan is None:
+        args.plan = Path(tempfile.mkdtemp(prefix="installation-")) / "installation.json"
+        print("Private draft:", args.plan)
+    upgrade.save_plan(root, args.plan, dict(version="fresh-3", proposal=proposal, research_digest=expected, workspace=str(root), human=str(human),
                       workflow=str(workflow), release=release, baseline=baseline, repos=repos, files=files,
                       registration_scope=scope, input_mounts=mounts))
 
 
 def execute(args, root):
+    archive = Path("plans/installations") / args.sha256
+    if not re.fullmatch("[a-f0-9]{64}", args.sha256):
+        raise ValueError("Expected approved SHA-256")
+    if args.plan is None:
+        args.plan = checked_path(root, Path("memory") / archive / "installation.json")
     data = args.plan.read_bytes()
     if inspect.digest(data) != args.sha256:
         raise ValueError("Plan differs from approved SHA-256")
     p = json.loads(data, object_pairs_hook=unique_fields)
-    if p["version"] != "fresh-2" or p["workspace"] != str(root):
+    if p["version"] != "fresh-3" or p["workspace"] != str(root):
         raise ValueError("Incorrect plan or workspace")
     human, workflow = Path(p["human"]), Path(p["workflow"])
     if any(workspace.overlaps(folder, args.plan.resolve()) for folder in (human, workflow)):
@@ -354,17 +375,28 @@ def execute(args, root):
             if not started:
                 with receipt.open("xb") as f:
                     f.write(args.sha256.encode())
-            for name in ("research", "memory", "wiki"):
-                if not current[name]:
-                    if p["repos"][name]:
-                        raise ValueError(f"Missing prepared {name} checkout")
-                    with tempfile.TemporaryDirectory(dir=root) as staging:
-                        staged = Path(staging) / name
-                        if name == "research":
-                            git(root, "clone", "--quiet", "--no-local", "--branch", "main", str(human), str(staged))
-                        else:
-                            git(root, "init", "-q", "-b", "checkpoints" if name == "memory" else "literature", str(staged))
-                        os.replace(staged, root / name)
+        def preserve(name, content):
+            path = checked_path(memory, archive / name)
+            if not path.exists() and not verify:
+                upgrade.replace(path, content, 0o600)
+            if state(path) != content:
+                raise ValueError(f"Missing or changed installation archive: {name}")
+
+        for name in ("memory", "research", "wiki"):
+            if not current[name] and not verify:
+                if p["repos"][name]:
+                    raise ValueError(f"Missing prepared {name} checkout")
+                with tempfile.TemporaryDirectory(dir=root) as staging:
+                    staged = Path(staging) / name
+                    if name == "research":
+                        git(root, "clone", "--quiet", "--no-local", "--branch", "main", str(human), str(staged))
+                    else:
+                        git(root, "init", "-q", "-b", "checkpoints" if name == "memory" else "literature", str(staged))
+                    os.replace(staged, root / name)
+            if name == "memory":
+                preserve("installation.json", data)
+                preserve("installation.md", p["proposal"].encode())
+        if not verify:
             for directory in directories:
                 directory.mkdir(parents=True, exist_ok=True)
         if not all(d.is_dir() for d in directories) or not repo.is_dir():
@@ -381,13 +413,6 @@ def execute(args, root):
                     raise ValueError(f"Unexpected file state: {rel}")
                 upgrade.replace(path, content, path.stat().st_mode & 0o777 if path.exists() else 0o600)
                 changed += 1
-        if not verify:
-            if git(memory, "status", "--porcelain", "--", "checkpoint.md"):
-                git(memory, "add", "--", "checkpoint.md")
-                git(memory, "commit", "--only", "-m", "Record private installation", "--", "checkpoint.md")
-        git(memory, "ls-files", "--error-unmatch", "checkpoint.md")
-        if git(memory, "status", "--porcelain", "--", "checkpoint.md"):
-            raise ValueError("Uncommitted private checkpoint")
         installed = workspace.Workspace.open(root)
         registrations(repo, installed.config)
         for rel, record in p["files"].items():
@@ -399,6 +424,19 @@ def execute(args, root):
                           p["input_mounts"], installed.tools / "provenance/scripts/benchmark.py")
         if head(repo) != base or fingerprint(repo) != p["research_digest"]:
             raise ValueError("Research checkout changed")
+        result = dict(plan_sha256=args.sha256, research_commit=base, release=p["release"],
+                      research_digest=p["research_digest"], verified=True,
+                      files={k: inspect.digest(v["content"].encode()) for k, v in p["files"].items()})
+        preserve("verification.json", (json.dumps(result, indent=2) + "\n").encode())
+        paths = ["checkpoint.md", *(str(archive / f) for f in
+                 ("installation.md", "installation.json", "verification.json"))]
+        if not verify and git(memory, "status", "--porcelain", "--", *paths):
+            git(memory, "add", "--", *paths)
+            git(memory, "commit", "--only", "-m", "Record verified private installation", "--", *paths)
+        git(memory, "ls-files", "--error-unmatch", *paths)
+        if git(memory, "status", "--porcelain", "--", *paths):
+            raise ValueError("Uncommitted installation records")
+        print("Private installation archive:", memory / archive)
     print(f"Verified unchanged research baseline {base}")
     print(f"Verified release {p['release']}. Installed files written: {changed}")
 
@@ -409,7 +447,7 @@ def main():
     for name in ("plan", "apply", "verify"):
         cmd = sub.add_parser(name)
         cmd.add_argument("workspace", type=Path)
-        cmd.add_argument("plan", type=Path)
+        cmd.add_argument("plan", type=Path, nargs="?")
         if name == "plan":
             cmd.add_argument("--human", type=Path, required=True)
             cmd.add_argument("--choices", type=Path, required=True)
@@ -420,7 +458,7 @@ def main():
     args = parser.parse_args()
 
     root = workspace.absolute(args.workspace.absolute())
-    if root in args.plan.resolve().parents:
+    if args.plan and root in args.plan.resolve().parents:
         raise ValueError("Use an external plan")
     if args.action == "plan":
         plan(args, root)

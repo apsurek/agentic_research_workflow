@@ -76,6 +76,9 @@ def exercise(tmp, fixture=None, prepared=False):
     fields["tex_target_roles"] = "- manuscript: ICAB draft" if target else "None"
     choices = tmp / "choices.json"
     choices.write_text(json.dumps(dict(timezone="America/New_York", review="local", fields=fields, targets=target, registration_scope={key: [] for key in target})))
+    if not prepared and not fixture:
+        choices.write_text(json.dumps(dict(timezone="America/New_York", review="local",
+                                           fields={"human_owner": "Synthetic reviewer"})))
     storage = tmp / "human plans"
     storage.mkdir()
     artifact = storage / "plan.json"
@@ -112,6 +115,9 @@ def exercise(tmp, fixture=None, prepared=False):
         (repo / "ignored/state").write_bytes(b"prior")
     original = snapshot(repo if repo.exists() else human)
     preview_text = preview(artifact)
+    proposal = json.loads(artifact.read_bytes())["proposal"]
+    assert proposal in preview_text and "{{" not in proposal and base in proposal
+    assert git(flow, "rev-parse", "HEAD") in proposal
     artifact.chmod(0o444)
     storage.chmod(0o555)
     assert not os.access(storage, os.W_OK)
@@ -176,6 +182,17 @@ def exercise(tmp, fixture=None, prepared=False):
     extra.unlink()
     execute("verify", artifact, digest)
     assert snapshot(repo) == original
+    archive = root / "memory/plans/installations" / digest
+    assert (archive / "installation.md").read_text() == proposal
+    assert (archive / "installation.json").read_bytes() == artifact.read_bytes()
+    receipt = json.loads((archive / "verification.json").read_bytes())
+    assert receipt["plan_sha256"] == digest and receipt["verified"]
+    assert len(git(root / "memory", "ls-files", "plans").splitlines()) == 3
+    verify = (sys.executable, SCRIPT, "verify", root, "--sha256", digest)
+    run(*verify)
+    (archive / "installation.md").write_text("drift")
+    run(*verify, error="changed installation archive")
+    (archive / "installation.md").write_text(proposal)
     assert list(storage.iterdir()) == [artifact]
     assert (root / ".workflow-install").read_text() == digest
     for folder in (".codex", "test_space", "tex-build", "memory/inventory",

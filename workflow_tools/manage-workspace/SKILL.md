@@ -32,17 +32,22 @@ Verify before committing the research changes. Complete the private checkpoint a
 
 ## Fresh local installation
 
-Start in the workflow source checkout with the accepted release on its local main. Give the installer the existing ordinary workspace directory and the canonical human checkout. Verify sandbox access separately. Prepare the choices JSON outside the workspace using the confirmed project answers. Use `review` (`local` or `both`), an IANA `timezone`, and a `fields` object keyed by the placeholders in PROJECT.template.md. Supply values and their evidence from the project or interview. The installer fills the revision, base and local review defaults. It lists unresolved field names if further answers are needed.
+Use the pinned local main release. Inspect effective permissions, existing files and source revisions. Prepare private choices with review (local or both), timezone and fields.human_owner. Infer supported values and ask only about unresolved installation fields. Optional inputs map aliases to read-only directories. Defer research onboarding and block work that needs missing settings.
 
-Use `targets` with the same ID/source/PDF mapping as workflow_tools/PROJECT.v2.template.json. Set it to an empty object when the project has no TeX targets. Existing registrations are retained. Put document roles in the profile. Optional `inputs` maps approved aliases to absolute read-only paths in the private startup instructions. For an existing custom profile, review the default combined text or pass an integrated Markdown file with `--profile FILE`; the same placeholder substitutions apply.
+1. Run the plan command below. It renders INSTALLATION.template.md from the release and prints a private draft path and SHA-256. An optional explicit draft path after the workspace supports external read-only storage.
+2. Show the completed Markdown plan, relevant diffs, conflicts and digest in chat. Wait for explicit researcher approval of that exact proposal. Never infer approval from a hash. Keep the reviewed digest for the commands below. Any change requires a new review.
+3. Only after approval, apply the draft and verify the archived copy. The agent handles the files and digest. No researcher terminal steps are needed.
 
 ```sh
 installer=workflow_tools/manage-workspace/scripts/install.py
-python3 "$installer" plan "$workspace" "$plan" --human "$human" --choices "$choices"
-python3 "$installer" apply "$workspace" "$plan" --sha256 "$approved_hash"
-python3 "$installer" verify "$workspace" "$plan" --sha256 "$approved_hash"
+python3 "$installer" plan "$workspace" --human "$human" --choices "$choices"
+# Stop for chat approval. Use the printed draft path and approved digest.
+python3 "$installer" apply "$workspace" "$draft" --sha256 "$approved_hash"
+python3 "$installer" verify "$workspace" --sha256 "$approved_hash"
 ```
 
-Keep the new plan outside the workspace and canonical checkouts. Inspect the baseline, excluded uncommitted human edits, draft inventory, repository creations and full diff before recording the approved hash. If the researcher commits additional work first, regenerate the plan. The fresh-2 plan contains private paths. Store it privately. The human can place it in a read-only directory before apply and verify. Both operations read only the plan and require no write access to its directory. The workspace-local `.workflow-install` receipt identifies the approved installation for retries. Verify from the workspace as installed, before subsequent research commits or human acceptance. Report the verified research baseline and pinned release. The installer commits only the private memory checkpoint. No research handoff is required. Use the same plan and digest for retry. Reconcile unexpected drift before proceeding.
+The fresh-3 installer commits installation.md, installation.json and verification.json under memory/plans/installations/<sha256>/ with the private checkpoint. Preserve the draft until archival succeeds. Retry with the same approved bytes. Use the original release for interrupted fresh-2 plans. No research handoff is required.
+
+For upgrade, migration and recovery proposals, fill only the named fields in the corresponding pinned UPGRADE.template.md, MIGRATION.template.md or RECOVERY.template.md. Present the completed template and exact diff in chat and obtain approval before execution.
 
 For TeX installations include registration_scope in the choices, e.g. {"manuscript":["tab:allocation"],"online":[]}. Use the actual exhibit acceptance scope agreed with the researcher. During legacy adoption, a blocked reference starts the exhibit registration procedure in WORKFLOW.md. Surface the identified code and exhibits for review, preserve the failed status, and replan after acceptance on main.
