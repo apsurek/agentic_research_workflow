@@ -125,7 +125,22 @@ corresponding latexmk mode with project rc files disabled. Other configured
 executables run directly once and must accept the TeX recorder, interaction,
 halt-on-error and output-directory flags and produce a PDF. No engine fallback
 is attempted. Use a research script when additional passes are necessary.
-Related target coordination and external roots remain planning-only in Stage 7B.
+Selecting a target also builds its transitive related list. Declare both directions
+for reciprocal references. Use unique source stems and xr externaldocument
+by stem. Each round reads the previous round's peer .aux files via TEXINPUTS.
+Scripts must preserve that search path. After five rounds without identical
+auxiliary bytes, publication stops. Each driver handles its own internal
+passes. Declared bibliography directories extend BIBINPUTS. Check actual
+BibTeX or Biber reads in the dependency trace.
+
+Each configured build_root holds isolated runs. External PDFs appear as
+alias:relative/path.pdf in reports and operation registrations. Tracking a
+research PDF is optional. The runner leaves the Git index untouched.
+Poppler pdftoppm renders every candidate page at 480 pixels on the long
+edge. Inspect preview images in the trace directory and compare changed
+page numbers with previous images. A null comparison means no readable
+baseline. Inspect fine detail at full resolution separately. Matching previews
+do not prove numerical or scientific correctness.
 
 A script binding selects an executable research-relative file with its own
 interpreter declaration and literal argument list. Inspect the script and
@@ -165,7 +180,7 @@ include the registered source. Review unresolved warnings and private
 transcripts. Profile changes, including script bytes and arguments, invalidate
 prior custom build evidence. No build automatically commits or circulates a PDF.
 
-Run the installed script from the workspace root. Supply one ID, a space-separated selection, or `--all`. The implementation uses Python 3.8+ on POSIX, latexmk with pdfLaTeX, installed document packages and bibliography tools, and Poppler pdfinfo. Run it on trusted project sources. Relative inputs resolve from the configured working directory. The script serializes invocations and uses a fresh tex-build/run-*/TARGET/ directory for each selected document. Keep its logs, auxiliary files and intermediate PDFs there for review.
+Run the installed script from the workspace root. Supply one ID, a space-separated selection, or `--all`. The implementation uses Python 3.8+ on POSIX, latexmk with pdfLaTeX, installed document packages and bibliography tools, and Poppler pdfinfo. Run it on trusted project sources. Relative inputs resolve from the configured working directory. The script serializes invocations and uses a fresh run directory under the selected build root for each selected document. Keep its logs, auxiliary files and intermediate PDFs there for review.
 
 ```sh
 python3 workflow_tools/build-tex/scripts/build_tex.py manuscript online-appendix
@@ -175,7 +190,7 @@ python3 workflow_tools/build-tex/scripts/build_tex.py manuscript online-appendix
 |---|---|---|
 | 0 | Every selected target compiled and its PDF passed validation. | Replace the selected final PDFs. |
 | 1 | Compilation produced readable PDFs, with unresolved citations or references after the final pass. | Warn, print intermediate PDF paths and retain the prior final PDFs. |
-| 2 | Invalid configuration, compilation failure, unreadable PDF or publication error. | Compilation errors withhold the entire selection. Report any files already replaced if a publication operation fails. |
+| 2 | Invalid configuration, compilation failure, unreadable PDF or publication error. | Compilation errors withhold the entire selection. Publication and reporting errors trigger rollback. Process interruption is not transactional. |
 
 After validating the registry, attempt every selected target. The highest severity governs the selection. Prepare all final copies before replacement; each replacement is atomic. The build command never stages or commits. During installation, verify that each ID appears in both profiles, output destinations are unique and scoped to research or registered output roots, and the configured build tools are available before the first TeX build.
 

@@ -1,8 +1,9 @@
 """Build registered TeX targets from the workspace root. See WORKFLOW.md."""
 import argparse
-from contextlib import ExitStack
+from contextlib import ExitStack, contextmanager
 import fcntl
 import json
+import hashlib
 import os
 from pathlib import Path
 import re
@@ -14,6 +15,7 @@ import tempfile
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from workspace import Workspace
+import tex_dependencies
 
 
 UNRESOLVED = re.compile(
@@ -85,7 +87,7 @@ def check_recorder(recorder, cwd, entry, repo, mirror):
         raise ValueError(f"Recorder does not include the registered source: {entry}")
 
 
-def compile_target(name, source, output, item, repo, mirror):
+def compile_target(name, source, output, item, repo, mirror, peers):
     output.mkdir(parents=True)
     cwd = Path(item["cwd"])
     driver = item["driver"]
@@ -94,6 +96,15 @@ def compile_target(name, source, output, item, repo, mirror):
     env = os.environ.copy()
     # LuaTeX needs a writable font cache even in a read-only home directory.
     env["TEXMFCACHE"] = str(output)
+    if item["related"]:
+        exchange = output/"peers"
+        exchange.mkdir()
+        for stem, content in peers.items():
+            (exchange/(stem+".aux")).write_bytes(content)
+        env["TEXINPUTS"] = str(exchange) + os.pathsep + env.get("TEXINPUTS", "")
+    if item["bibliography"]:
+        dirs = [str((repo/file).parent) for file in item["bibliography"]]
+        env["BIBINPUTS"] = os.pathsep.join([*dirs, env.get("BIBINPUTS","")])
     if "script" in driver:
         script_copy(repo, mirror)
         cwd = mirror / cwd.relative_to(repo)
@@ -136,6 +147,7 @@ def compile_target(name, source, output, item, repo, mirror):
     return 0, pdf
 
 
+@contextmanager
 def publish(candidates):
     # Prepare every copy before replacing the first destination.
     with ExitStack() as cleanup:
@@ -149,9 +161,103 @@ def publish(candidates):
                     shutil.copyfileobj(source, stream)
             shutil.copymode(candidate, temporary)
             replacements.append((temporary, destination))
-        for temporary, destination in replacements:
-            os.replace(temporary, destination)
-            print(f"Published {destination}", flush=True)
+        with ExitStack() as rollback:
+            for temporary, destination in replacements:
+                if destination.is_symlink():
+                    raise ValueError(f"Linked destination {destination}")
+                if destination.exists():
+                    with tempfile.NamedTemporaryFile(dir=destination.parent, delete=False) as stream:
+                        backup = Path(stream.name)
+                    cleanup.callback(backup.unlink, missing_ok=True)
+                    shutil.copy2(destination, backup)
+                    restore = (os.replace, backup, destination)
+                else:
+                    restore = (destination.unlink,)
+                os.replace(temporary, destination)
+                rollback.callback(*restore)
+            yield
+            rollback.pop_all()
+        for _, destination in replacements:
+            print(f"Published {destination}", file=sys.stderr)
+
+
+def render(pdf, folder):
+    folder.mkdir()
+    info = subprocess.check_output(["pdfinfo", pdf], text=True)
+    pages = re.search(r"^Pages:\s+(\d+)", info, re.M)
+    if not pages or not int(pages[1]):
+        raise ValueError(f"No pages in {pdf}")
+    subprocess.run(["pdftoppm", "-scale-to", "480", "-png", pdf, folder/"page"], check=True)
+    images = sorted(folder.glob("page-*.png"), key=lambda f:int(f.stem.split("-")[-1]))
+    if len(images) != int(pages[1]) or any(not f.stat().st_size for f in images):
+        raise ValueError(f"Incomplete rendering of {pdf}")
+    return [hashlib.sha256(f.read_bytes()).hexdigest() for f in images]
+
+
+def compare(pdf, destination):
+    from itertools import zip_longest
+    pages = render(pdf, pdf.parent/"preview")
+    result = dict(directory=str(pdf.parent/"preview"), pages=pages, changed=None)
+    if destination.exists():
+        try:
+            prior = render(destination, pdf.parent/"previous")
+        except (ValueError, subprocess.CalledProcessError):
+            result["warning"] = "Previous PDF unreadable"
+        else:
+            result["changed"] = [i for i,(a,b) in enumerate(zip_longest(prior,pages),1) if a!=b]
+    print(f"{pdf.name}: {len(pages)} rendered pages, changed pages {result['changed']}")
+    return result
+
+
+def coordinate(ws, items, targets, traces):
+    grouped = any(item["related"] for item in items.values())
+    runs = {root:Path(tempfile.mkdtemp(prefix="run-", dir=root))
+            for root in {item["build_root"] for item in items.values()}}
+    previous = {}
+    for turn in range(1, 6):
+        status, current, candidates = 0, {}, []
+        with ExitStack() as stack:
+            records = {}
+            for name,item in items.items():
+                source, destination = targets[name]
+                run = runs[item["build_root"]]
+                output = run/f"pass-{turn}"/name if grouped else run/name
+                mirror = None
+                if "script" in item["driver"]:
+                    mirror = Path(stack.enter_context(tempfile.TemporaryDirectory(dir=run))) / "research"
+                peers = {}
+                stems = {source.stem}
+                for peer in item["related"]:
+                    stem = targets[peer][0].stem
+                    if stem in stems:
+                        raise ValueError(f"Ambiguous auxiliary file {stem}.aux")
+                    stems.add(stem)
+                    if peer in previous:
+                        peers[stem] = previous[peer]
+                try:
+                    code, pdf = compile_target(name, source, output, item, ws.research, mirror, peers)
+                    if grouped and code != 2:
+                        aux = pdf.with_suffix(".aux")
+                        if aux.is_symlink():
+                            raise ValueError("Linked auxiliary file")
+                        current[name] = aux.read_bytes()
+                    candidates.append((pdf, destination))
+                except (OSError, ValueError) as error:
+                    print(f"{name}: {error}", file=sys.stderr)
+                    code, pdf = 2, None
+                records[name] = (source, output, pdf, mirror, code)
+                status = max(status, code)
+            if grouped and status != 2 and current != previous:
+                if turn < 5:
+                    previous = current
+                    continue
+                print("Related auxiliary files did not converge in five passes", file=sys.stderr)
+                status = 2
+            for name,(source, output, pdf, mirror, code) in records.items():
+                rendering = compare(pdf, targets[name][1]) if not status else None
+                traces[name] = tex_dependencies.record(ws, name, source, output if code != 2 else None,
+                    pdf if code != 2 else None, max(status,code), mirror=mirror, rendering=rendering)
+            return status, candidates
 
 
 def main():
@@ -170,13 +276,13 @@ def main():
     selected = list(targets) if args.all else args.targets
     if not selected or set(selected) - targets.keys() or len(set(selected)) != len(selected):
         raise ValueError(f"Select distinct registered targets. Available: {', '.join(targets)}")
-    import tex_dependencies
     ws = Workspace.open(root.parent)
     from build_profiles import plan, require_supported
     request = plan(ws.research, ws.config, selected)
     if args.plan:
         print(json.dumps(request, indent=2))
         return 0
+    selected = list(request["targets"])
     for name in selected:
         require_supported(ws.config, name)
     traces = {}
@@ -189,43 +295,24 @@ def main():
         raise ValueError("Expected the installed tex-build/ workspace directory")
     with (build / ".build.lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
-        run = Path(tempfile.mkdtemp(prefix="run-", dir=build))
-        status = 0
-        candidates = []
-        for name in selected:
-            source, destination = targets[name]
-            item = request["targets"][name]
-            with ExitStack() as stack:
-                mirror = None
-                if "script" in item["driver"]:
-                    mirror = Path(stack.enter_context(tempfile.TemporaryDirectory(dir=run))) / "research"
-                pdf = None
-                try:
-                    code, pdf = compile_target(name, source, run / name, item, ws.research, mirror)
-                    candidates.append((pdf, destination))
-                except (OSError, ValueError) as error:
-                    print(f"{name}: {error}", file=sys.stderr)
-                    code = 2
-                traces[name] = tex_dependencies.record(ws, name, source, run / name if code != 2 else None,
-                                                        pdf if code != 2 else None, code, mirror=mirror)
-                status = max(status, code)
+        status, candidates = coordinate(ws, request["targets"], targets, traces)
         if not status:
             current = Workspace.open(root.parent)
-            if plan(current.research, current.config, selected) != request:
+            if plan(current.research, current.config, request["requested"]) != request:
                 raise ValueError("Build configuration or declared input changed during compilation")
-        if status == 0:
-            publish(candidates)
             from verification import report_for
-            report_for(Workspace.open(root.parent), args.mode,
-                       [str(dest.relative_to(root)) for _, dest in candidates], traces)
+            from build_profiles import output_keys
+            keys = output_keys(ws.config)
+            with publish(candidates):
+                report_for(current, args.mode, [keys[n] for n in selected], traces)
         else:
-            print(f"Publication withheld for this selection. Build files: {run}")
+            print("Publication withheld for this selection. See build transcripts.")
         return status
 
 
 if __name__ == "__main__":
     try:
         sys.exit(main())
-    except (ValueError, OSError) as error:
+    except (ValueError, OSError, subprocess.CalledProcessError) as error:
         print(f"Build error: {error}", file=sys.stderr)
         sys.exit(2)

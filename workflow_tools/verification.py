@@ -192,7 +192,8 @@ def execution(ws, proof, outputs):
     """Check saved runs without executing research code."""
     operations = proof["register"]["operations"]
     steps, issues = {}, {}
-    pdfs = {v["pdf"] for v in ws.config["tex"]["targets"].values()} & outputs.keys()
+    from build_profiles import output_keys
+    pdfs = set(output_keys(ws.config).values()) & outputs.keys()
     if proof["pipeline"]:
         sys.path.insert(0, str(Path(__file__).parent / "pipeline/scripts"))
         from pipeline import Pipeline
@@ -361,8 +362,10 @@ def report_for(ws, mode, paths, traces=None, decision=None):
         report, proof = evaluate(ws)
     except (ValueError, OSError, KeyError, TypeError, AttributeError) as exc:
         report = dict(verified=False, error=str(exc), final_outputs={})
-    outputs = {name: fingerprint(ws.source(name)) for name in paths}
-    targets = {t["pdf"] for t in ws.config["tex"]["targets"].values()}
+    outputs = {name: fingerprint(ws.external(name, write=True) if ":" in name else ws.source(name)) for name in paths}
+    from build_profiles import output_keys
+    keys = output_keys(ws.config)
+    targets = set(keys.values())
     missing = [name for name in outputs if not report["final_outputs"].get(name)
                or (name.lower().endswith(".pdf") and name not in targets)]
     if missing:
@@ -373,11 +376,11 @@ def report_for(ws, mode, paths, traces=None, decision=None):
     report["numerical_claims"] = {}
     report["interpretations"] = {}
     for target, definition in ws.config["tex"]["targets"].items():
-        if definition["pdf"] not in outputs:
+        if keys[target] not in outputs:
             continue
         token = report["dependency_traces"].get(target, "")
         try:
-            findings = tex_dependencies.verify(ws, token, target, outputs[definition["pdf"]])
+            findings = tex_dependencies.verify(ws, token, target, outputs[keys[target]])
             from numerical_claims import audit
             numerical = audit(ws, target, token)
             report["numerical_claims"][target] = numerical

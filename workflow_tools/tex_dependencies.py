@@ -189,7 +189,7 @@ def trace(ws, source, build=None, pdf=None, *, cwd=None, mirror=None):
                 unresolved=sorted(set(problems)))
 
 
-def record(ws, target, source, build=None, pdf=None, status=None, *, mirror=None):
+def record(ws, target, source, build=None, pdf=None, status=None, *, mirror=None, rendering=None):
     from research_review import save, digest
     try:
         from build_profiles import trace_profile
@@ -200,6 +200,8 @@ def record(ws, target, source, build=None, pdf=None, status=None, *, mirror=None
             result["build_profile"] = profile
     except (ValueError, TypeError, KeyError, OSError, RecursionError) as error:
         result = dict(nodes={}, unresolved=[f"Trace failed: {error}"])
+    if rendering:
+        result["rendering"] = rendering
     result.update(target=target, status=status, configuration=ws.config["tex"]["targets"][target])
     token = digest(result)
     path = ws.record("provenance", f"dependencies/{token}.json")

@@ -112,7 +112,7 @@ def resolve(repo, config, *, inventory=False):
         plans[name] = dict(profile=key, driver=driver, source=str(source), cwd=str(cwd),
                            build_root=str(build), pdf=str(pdf), external_pdf="pdf_root" in spec,
                            related=spec.get("related",[]), bibliography=spec.get("bibliography",[]),
-                           inputs=hashes, executable=supported(spec))
+                           inputs=hashes, executable=True)
     return plans
 
 
@@ -128,21 +128,23 @@ def plan(repo, config, selected):
     return result
 
 
-def supported(spec):
-    return not (spec.get("related") or "build_root" in spec or "pdf_root" in spec)
+def output_keys(config):
+    bindings = config["tex"].get("portable", {}).get("bindings", {})
+    result = {}
+    for name, target in config["tex"]["targets"].items():
+        alias = bindings.get(name, {}).get("pdf_root")
+        result[name] = (alias + ":" if alias else "") + target["pdf"]
+    return result
 
 
 def require_supported(config, name):
-    spec = settings(config)[1].get(name,{})
-    check(supported(spec),
-          f"{name}: related targets and external roots are planning-only. Use --plan.")
+    settings(config)
+    check(name in config["tex"]["targets"], f"Unknown TeX target {name}")
 
 
 def trace_profile(ws, name):
-    """Bind custom driver, arguments, working directory and declared inputs."""
-    require_supported(ws.config, name)
+    items = plan(ws.research, ws.config, [name])["targets"]
     spec = settings(ws.config)[1].get(name,{})
-    if not spec or spec == {"profile":DEFAULT}:
-        return None  # Existing default traces already bind source and target.
-    item = resolve(ws.research, ws.config)[name]
-    return {k:item[k] for k in ("profile","driver","cwd","inputs","bibliography")}
+    if len(items)==1 and (not spec or spec == {"profile":DEFAULT}):
+        return None
+    return dict(items[name], peers={k:v for k,v in items.items() if k != name})

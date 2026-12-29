@@ -88,7 +88,9 @@ def infer(path, name, targets, texts):
 
 
 def classify(ws, discovered, code, outputs, components):
-    targets = {v[k]: role for v in ws.config["tex"]["targets"].values()
+    from build_profiles import output_keys
+    keys = output_keys(ws.config)
+    targets = {(keys[n] if k=="pdf" else v[k]): role for n,v in ws.config["tex"]["targets"].items()
                for k, role in (("source", "manuscript"), ("pdf", "deliverable"))}
     texts = {n: ws.source(n).read_text(errors="replace") for n in discovered
              if Path(n).suffix.lower() in {".tex", ".md", ".py", ".r", ".rmd", ".sh"}}

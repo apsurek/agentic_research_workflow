@@ -50,7 +50,7 @@ with tempfile.TemporaryDirectory() as tmp:
     assert first == plan() and list(first["targets"]) == ["paper","app"]
     paper = first["targets"]["paper"]
     assert paper["cwd"]==str(repo) and paper["pdf"]==str(base/"delivery/drafts/main.pdf")
-    assert paper["build_root"]==str(base/"scratch") and not paper["executable"]
+    assert paper["build_root"]==str(base/"scratch") and paper["executable"]
     assert set(paper["inputs"])=={"refs.bib","run.sh","paper/main.tex"}
     assert first["targets"]["app"]["driver"] == {"engine":"xelatex"}
     for path in ("refs.bib","run.sh","app.tex"):
@@ -59,8 +59,6 @@ with tempfile.TemporaryDirectory() as tmp:
         f.write_bytes(prior+b"changed")
         assert first["sha256"] != plan()["sha256"]
         f.write_bytes(prior)
-    assert "planning-only" in invoke("--all",expected=2)
-    assert "planning-only" in invoke("--trace-only","paper",expected=2)
     item["profile"]="custom"
     assert plan()["targets"]["paper"]["driver"]["engine"]=="lualatex"
     item["profile"]="own"
