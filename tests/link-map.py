@@ -72,6 +72,8 @@ if mode != "browser":
 with tempfile.TemporaryDirectory() as tmp:
     repo = Path(tmp) / "research"
     shutil.copytree(root / "tests/fixtures/provenance", repo)
+    import os
+    os.environ["WORKFLOW_EXAMPLE_ROOT"] = str(repo.resolve())
     cmd = [sys.executable, str(tool), "--repo", str(repo)]
     source = repo / "table.tex"
     source.write_text("% workflow-reference tab:a first\n\\label{tab:a}\n")

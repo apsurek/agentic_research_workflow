@@ -29,6 +29,44 @@ DIRECTORIES = (".codex", "test_space", "tex-build", "memory/inventory",
                "memory/validation", "memory/provenance")
 
 
+def certify(repo, accepted, base):
+    """Compare index and actual tracked bytes with the independent main tree."""
+    tree = inspect.git(accepted, "ls-tree", "-rz", base, check=True).stdout
+    index = inspect.git(repo, "ls-files", "--stage", "-z", check=True).stdout
+    expected = {}
+    for entry in tree.split(b"\0")[:-1]:
+        header, name = entry.split(b"\t", 1)
+        mode, kind, oid = header.split()
+        if kind != b"blob" or mode not in (b"100644", b"100755", b"120000"):
+            raise ValueError("Unsupported tracked entry in accepted main")
+        expected[name] = (mode, oid, b"0")
+    actual = {}
+    for entry in index.split(b"\0")[:-1]:
+        header, name = entry.split(b"\t", 1)
+        actual[name] = tuple(header.split())
+    if actual != expected:
+        raise ValueError("Research index differs from accepted main")
+    for name, (mode, oid, _) in expected.items():
+        path = repo / os.fsdecode(name)
+        if path.parent.resolve() != path.parent:
+            raise ValueError(f"Unexpected tracked parent link: {path}")
+        if mode == b"120000" and path.is_symlink():
+            data = os.fsencode(os.readlink(path))
+            digest = hashlib.new("sha1" if len(oid) == 40 else "sha256",
+                                 b"blob %d\0" % len(data) + data)
+        elif (mode != b"120000" and not path.is_symlink() and path.is_file()
+              and bool(path.stat().st_mode & 0o100) == (mode == b"100755")):
+            digest = hashlib.new("sha1" if len(oid) == 40 else "sha256",
+                                 b"blob %d\0" % path.stat().st_size)
+            with path.open("rb") as stream:
+                for chunk in iter(lambda: stream.read(1048576), b""):
+                    digest.update(chunk)
+        else:
+            raise ValueError(f"Tracked type or mode differs from accepted main: {path}")
+        if digest.hexdigest().encode() != oid:
+            raise ValueError(f"Tracked bytes differ from accepted main: {path}")
+
+
 def fingerprint(repo):
     """Include ignored files, empty directories, symlink targets, index and refs."""
     digest = hashlib.sha256()
@@ -223,6 +261,7 @@ def plan(args, root):
         for item in (*workspace.PROFILES, "README", "README.md", "README.txt"):
             if os.path.lexists(view / item):
                 print("Preserve research-owned file:", item)
+        certify(repo if repos["research"] else view, view, base)
         expected = fingerprint(repo if repos["research"] else view)
 
     scope = setup.get("registration_scope")
@@ -440,6 +479,7 @@ def execute(args, root):
                                  installed.records["provenance"])
         if pins != p.get("benchmark_pins", {}):
             raise ValueError("Private benchmarks changed since installation planning")
+        certify(repo, human, base)
         if head(repo) != base or fingerprint(repo) != p["research_digest"]:
             raise ValueError("Research checkout changed")
         result = dict(plan_sha256=args.sha256, research_commit=base, release=p["release"],

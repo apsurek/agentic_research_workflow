@@ -1,4 +1,6 @@
 #!/bin/sh
 set -eu
 cd "$(dirname "$0")"
+WORKFLOW_EXAMPLE_ROOT=$(pwd -P)
+export WORKFLOW_EXAMPLE_ROOT
 exec "$(git config --get example.python)" "$(git config --get example.linkmap)" --repo . "$@"

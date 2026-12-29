@@ -75,7 +75,8 @@ def make_plan(args):
     startup = workspace.below(root, "AGENTS.md").read_text()
     cfg = migration.convert(root, original, defaults, startup)
     records, _ = workspace.validate_config(root, cfg)
-    science.layout(records)
+    required = science.layout(records) + [root / "test_space", root / "tex-build"]
+    repairs = sorted(str(path.relative_to(root)) for path in required if not path.is_dir())
     selected = science.imports(root / "research", cfg, args.import_record)
     migrating = args.legacy or original["schema_version"] != 2 or bool(selected)
     inventory = migration.inventory(root / "research", before) if args.legacy else {}
@@ -145,7 +146,7 @@ def make_plan(args):
         print(proposal)
     guards = {name: inspect.digest(state(checked_path(root, name)))
               for name in ("memory/checkpoint.md", ".workflow-install")}
-    plan = dict(version="upgrade-4", scientific_imports=selected, workspace=str(root), human=str(human), baseline=baseline,
+    plan = dict(version="upgrade-5", repairs=repairs, scientific_imports=selected, workspace=str(root), human=str(human), baseline=baseline,
                 workflow=str(repo), installed=old, release=new, files=entries, guards=guards,
                 research=research_digest(root), proposals=proposals, pending=pending, skill=str(skill),
                 legacy={name: workspace.below(owner, name).read_text() for name in workspace.PROFILES
@@ -197,7 +198,7 @@ def execute(args):
         raise ValueError("Plan differs from the approved SHA-256")
     plan = json.loads(data, object_pairs_hook=workspace.unique)
     root = workspace.absolute(args.workspace.absolute())
-    if plan["version"] != "upgrade-4" or str(root) != plan["workspace"]:
+    if plan["version"] != "upgrade-5" or str(root) != plan["workspace"]:
         raise ValueError("Wrong workspace or obsolete plan, regenerate for schema 2")
     with workspace_lock(root):
         workspace.check_layout(root)
@@ -259,7 +260,11 @@ def execute(args):
                 inspect.difference(current, desired, str(path), "remaining")
             return
         unchanged = all(item["before"] == item["after"] for item in plan["files"].values())
-        if unchanged and not selected and all(p.is_dir() for p in directories) and all((root / d).is_dir() for d in ("test_space", "tex-build")):
+        required = directories + [root / "test_space", root / "tex-build"]
+        missing = {str(path.relative_to(root)) for path in required if not path.is_dir()}
+        if missing.difference(plan["repairs"]):
+            raise ValueError("Unplanned directory repair, replan")
+        if unchanged and not selected and not plan["repairs"]:
             current = workspace.Workspace.open(root)
             closeout.validate(root, current.config, current.profiles["PROJECT.md"].read_text(),
                               json.loads(after["PROJECT.template.json"]), plan["baseline"][0].split()[-1],

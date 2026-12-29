@@ -1,5 +1,6 @@
 """Private workflow records. Research paths keep their original coordinate system."""
 import hashlib
+import os
 import json
 from pathlib import Path
 
@@ -44,6 +45,11 @@ class Records:
             for parent in (self.repo, *self.repo.parents):
                 if all((parent / child).is_dir() for child in ("research", "memory", "wiki")):
                     raise ValueError("Specify the installed research root with --repo")
+
+            # Only an explicit, path-scoped opt-in may use the practice layout.
+            # Never infer permission from repository contents or PROJECT.json.
+            if os.environ.get("WORKFLOW_EXAMPLE_ROOT") != str(self.repo):
+                raise ValueError("Private records require an installed workspace")
 
     def path(self, key, project=None, override=None):
         kind, name, legacy = LOCATIONS[key]

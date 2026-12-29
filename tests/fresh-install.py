@@ -123,9 +123,9 @@ def exercise(tmp, fixture=None, prepared=False):
     flow = tmp / "release"
     run("git", "clone", "-q", "--no-local", SOURCE, flow)
     git(flow, "switch", "-q", "-C", "main", "HEAD")
-    def preview(path):
+    def preview(path, error=None):
         return run(sys.executable, SCRIPT, "plan", root, path, "--human", human, "--workflow", flow,
-                   "--choices", choices)
+                   "--choices", choices, error=error)
     def execute(action, path, digest, error=None):
         return run(sys.executable, SCRIPT, action, root, path, "--sha256", digest, error=error)
     stale = tmp / "stale.json"
@@ -150,6 +150,19 @@ def exercise(tmp, fixture=None, prepared=False):
         (root / "PROJECT.json").write_text('{"existing":true}')
         (repo / "ignored").mkdir()
         (repo / "ignored/state").write_bytes(b"prior")
+        readme = repo / "README.txt"
+        content = readme.read_bytes()
+        mode = readme.stat().st_mode
+        git(repo, "update-index", "--assume-unchanged", "README.txt")
+        readme.write_bytes(b"hidden edit")
+        assert not git(repo, "status", "--porcelain")
+        preview(artifact, error="Tracked bytes differ")
+        readme.write_bytes(content)
+        readme.chmod(mode ^ 0o100)
+        preview(artifact, error="Tracked type or mode")
+        readme.chmod(mode)
+        git(repo, "update-index", "--no-assume-unchanged", "README.txt")
+        print("PASS hidden tracked bytes and mode rejected before planning")
     refs = git(repo, "show-ref") if repo.exists() else None
     original = snapshot(repo if repo.exists() else human)
     preview_text = preview(artifact)

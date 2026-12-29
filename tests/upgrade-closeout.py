@@ -171,6 +171,20 @@ def exercise(tmp):
     execute("verify")
     assert previous == run("git", "-C", memory, "rev-parse", "HEAD")
     assert snapshot() == prior and startup.read_text().count("local rule") == 1
+    (root / "test_space").rmdir()
+    execute(error="Unplanned directory repair")
+    sha = propose().split()[-1]
+    execute()
+    execute("verify")
+    receipt = memory / "plans/upgrades" / sha / "verification.json"
+    saved_receipt = receipt.read_bytes()
+    receipt.write_text("changed")
+    execute("verify", error="changed private record")
+    receipt.unlink()
+    execute("verify", error="changed private record")
+    receipt.write_bytes(saved_receipt)
+    execute("verify")
+    print("PASS same-release directory repair requires intact receipt")
     registry.write_text(json.dumps(legacy))
     conversion = propose()
     assert "# Migration plan" in conversion and "Source schema — 1" in conversion

@@ -302,3 +302,8 @@ Follow Prose review in WORKFLOW.md. Inspect the prose worklist and correct
 ambiguous sentence boundaries with exact quotes. Present linked table changes
 and component exceptions under the affected statement. Distinguish these
 investigations from questions that need human scientific judgment.
+
+Private inventory, adoption, approvals and receipts require an installed workspace.
+Only disposable training examples may set WORKFLOW_EXAMPLE_ROOT to the exact
+absolute resolved example checkout for a single command. This permits private
+records inside that example. Never set it for a research project.

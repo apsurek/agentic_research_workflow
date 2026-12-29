@@ -24,7 +24,7 @@ def exercise(repo, tools, reports):
             cwd=repo,
             text=True,
             capture_output=True,
-            env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1"},
+            env={**os.environ, "WORKFLOW_EXAMPLE_ROOT": str(repo.resolve()), "PYTHONDONTWRITEBYTECODE": "1"},
         )
         assert result.returncode == expect, (args, result.stdout, result.stderr)
         return result.stdout + result.stderr

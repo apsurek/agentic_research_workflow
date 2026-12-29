@@ -24,6 +24,23 @@ def tree(root):
 
 
 def exercise(tmp):
+    bare = tmp / "uninstalled/research"
+    bare.mkdir(parents=True)
+    run("git", "init", "-q", bare)
+    (bare / "PROJECT.json").write_text('{"project":"unrelated"}')
+    (bare / ".gitignore").write_text("audit/\n")
+    (bare / "audit").mkdir()
+    (bare / "audit/existing").write_text("preserve")
+    before = tree(bare)
+    pipeline = SOURCE / "workflow_tools/pipeline/scripts/pipeline.py"
+    adopt = SOURCE / "workflow_tools/provenance/scripts/adopt.py"
+    for command in ([pipeline, "inventory", "--repo", bare],
+                    [pipeline, "approve", "--repo", bare, "--finding", "x", "--reviewer", "fixture"],
+                    [adopt, bare, "--out", bare / "audit"],
+                    [adopt, bare, "--out", bare / "audit", "--approve", "x", "--reviewer", "fixture"]):
+        run(sys.executable, "-B", *command, cwd=bare, error="installed workspace")
+        assert tree(bare) == before
+    print("PASS uninstalled inventory and adoption refusal including ignored files and Git")
     root = tmp / "private workspace"
     root.mkdir()
     repo = root / "research"
