@@ -55,7 +55,7 @@ def infer(path, name, targets, texts):
     ext = path.suffix.lower()
     if re.search(r"(^|/)(draft[_-]?\d+|superseded|obsolete|archive)(/|$)", name, re.I):
         return "retirement-candidate", "Historical path, preserve until disposition review"
-    if path.name in (".gitignore", ".gitattributes", "PROJECT.json"):
+    if path.name in (".gitignore", ".gitattributes", "PROJECT.json", "data-register.json"):
         return "configuration", "Repository configuration"
     if ext == ".bib":
         return "bibliography", "Bibliography register"

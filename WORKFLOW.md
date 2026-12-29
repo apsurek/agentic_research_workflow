@@ -919,3 +919,57 @@ or invariant they check. Exercise defensive branches with appropriate fixtures.
 Test evidence does not replace production execution. Investigate unexplained
 unused code for omitted scientific steps before proposing removal. Preserve
 the investigation record and obtain authorization before deleting dead code.
+
+## Dataset registration
+
+Rule 12 permits authorized legacy execution, builds and provisional reports
+with open findings. Apply registered access to new production code. Migrate
+legacy reads and writes incrementally. Never grant new permissions to keep a
+legacy run working. Investigate bypasses during code review before final signoff.
+
+In the research root, add a reviewed data-register.json and copy the portable
+[Python resolver](workflow_tools/data_paths.py) alongside it for Python projects.
+Track the resolver as research code. Other languages must implement the same
+ID and root checks independently of the private workflow. Do not change an
+existing research checkout during installation. Example for a released panel:
+
+```json
+{
+  "version": 1,
+  "datasets": {
+    "panel": {
+      "root": "processed", "path": "panel.csv", "producer": "clean",
+      "primary_key": ["id"],
+      "fields": {
+        "id": {"type":"string","units":"identifier","nullable":false,"description":"Household ID","use":"published_field"},
+        "income_sq": {"type":"number","units":"USD squared","nullable":true,"description":"Income squared","use":"planned_use","consumer":"nonlinear model"}
+      }
+    }
+  },
+  "non_data": {"paper.pdf":"Manuscript"}
+}
+```
+
+Use research for repository files or an approved external alias. Register
+processed:panel.csv in clean's outputs and in final_outputs for a dataset
+product. Omit producer for original inputs. Standalone recipients supply
+their own mounts, for example `mounts = {"processed": (directory, "output")}`
+with an absolute canonical directory and input for read-only roots. Use
+`data_path("panel", mounts)` for reads and pass `producer="clean"` for
+authorized writes. A returned path does not enforce OS permissions. Keep
+external writes in researcher production runs.
+
+Declare every field with type integer, number, string, boolean, date or
+category and use active, published_field, planned_use, validation or
+intermediate. Document units and meaning. Planned fields require a consumer.
+Use [] when no key exists. Every operation input and output must be a dataset
+or have a non_data explanation. Common data extensions require registration.
+A project with no such artifacts can use an empty datasets object.
+
+Run `python3 workflow_tools/datasets.py` from the workspace for a read-only
+inventory. Add `--strict` for a failing exit on registration gaps. Publication
+reports bind the register hash and require completeness for final approval.
+CSV/TSV checks assume UTF-8, headers, empty missing values, ISO dates, boolean
+true/false or 1/0 and exact text keys. Other formats require separate content
+review (schema_review). Review the actual data and resolver use independently.
+The audit covers declared operations, without tracing arbitrary file access.

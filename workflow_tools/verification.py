@@ -267,7 +267,10 @@ def benchmarks(ws, target):
 
 
 def readiness(ws, report, proof, mode, decision):
-    checks = {"operations": report["verified"], "outputs": bool(report["deliverables"])
+    import datasets
+    report["datasets"] = datasets.audit(ws, proof.get("register"))
+    checks = {"datasets": report["datasets"]["complete"],
+              "operations": report["verified"], "outputs": bool(report["deliverables"])
               and not report.get("unregistered_deliverables")}
     try:
         runs = execution(ws, proof, report["deliverables"])
@@ -353,7 +356,8 @@ def diagnostics(report):
             prose_needing_investigation=open_prose, prose_interpretations=linked_prose,
             related_interpretations=linked, uncovered_sources=interpretation.get("uncovered", []))
     ready = report["publication_readiness"]
-    actions = {"operations":"Assign unclaimed code and resolve operation reviews",
+    actions = {"datasets":"Resolve the dataset registration issues in this report",
+               "operations":"Assign unclaimed code and resolve operation reviews",
                "outputs":"Register final producers and PDF targets",
                "execution":"Reconcile pipeline steps and rerun missing or stale receipts",
                "dependencies":"Resolve missing, ambiguous or changed build inputs",

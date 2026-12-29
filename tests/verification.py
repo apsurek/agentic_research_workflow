@@ -142,6 +142,10 @@ with tempfile.TemporaryDirectory() as tmp:
     strict = ["report","--mode","fully-verified","--output","result.txt"]
     def publication(expected=1, extra=()):
         return json.loads(run("verification", *strict, *extra, expected=expected).split("\n",1)[1])
+    assert "datasets" in publication()["publication_readiness"]["blockers"]
+    run("verification", "report", "--mode", "working-paper", "--output", "result.txt")
+    write(repo/"data-register.json", dict(version=1, datasets={}, non_data={
+        "data:input.txt": "Scalar fixture", intermediate: "Scalar fixture", "result.txt": "Scalar result"}))
     waiting = publication()
     ready = waiting["publication_readiness"]
     assert ready["status"] == "awaiting-researcher", waiting["execution"]

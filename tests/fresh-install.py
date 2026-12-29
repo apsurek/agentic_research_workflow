@@ -97,7 +97,7 @@ def exercise(tmp, fixture=None, prepared=False):
     (human / "incoming").write_text("researcher's untracked input\n")
     target = {"manuscript": dict(source="paper.tex", pdf="paper.pdf")} if prepared else {}
     if fixture:
-        path = "drafts/draft_2/illu_control_draft2.tex"
+        path = "drafts/manuscript/illu_control_manuscript.tex"
         assert (human / path).is_file()
         target = {"manuscript": dict(source=path, pdf=path[:-4] + ".pdf")}
     fields = {k: "Synthetic researcher answer" for k in re.findall(r"{{(\w+)}}",

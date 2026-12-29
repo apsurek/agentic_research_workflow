@@ -90,6 +90,12 @@ Rule 9. Resolve every production dependency through an approved research locatio
 Rule 10. Match every observed production dependency to the executing operation's registered dependencies or their registered dependency chain.
 Rule 11. Withhold scientific verification of the affected operation and all downstream outputs while any dependency is unresolved, unauthorized or unregistered.
 
+Rule 12. Allow authorized legacy execution, compilation and provisional
+deliverables during incremental adoption. Record outstanding registration,
+schema and dependency gaps and require resolution for final verification.
+Apply production standards to new code and migrate affected legacy components
+incrementally. Never relax access, approval or data protection requirements.
+
 Require production data access by registered ID through the research repository's
 portable resolver. Forbid direct paths, arbitrary environment lookups and URLs
 in production data calls. Follow WORKFLOW.md under Production dependencies
