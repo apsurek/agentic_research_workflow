@@ -199,6 +199,8 @@ def record(ws, target, source, build=None, pdf=None, status=None):
 
 
 def verify(ws, token, target, pdf_hash):
+    from build_profiles import require_supported
+    require_supported(ws.config, target)
     from research_review import read, digest
     from operations import fingerprint
     if not re.fullmatch("[0-9a-f]{64}", token):

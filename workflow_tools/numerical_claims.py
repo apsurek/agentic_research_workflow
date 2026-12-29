@@ -90,6 +90,8 @@ def compare(claim, rule, lookup):
 
 
 def audit(ws, target, token):
+    from build_profiles import require_supported
+    require_supported(ws.config, target)
     require(re.fullmatch("[0-9a-f]{64}", token), "Invalid trace digest")
     trace = read(ws.record("provenance", f"dependencies/{token}.json"))
     require(digest(trace) == token and trace["target"] == target and

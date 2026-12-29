@@ -202,6 +202,12 @@ def plan(args, root):
         if name in targets and targets[name] != target:
             raise ValueError(f"Resolve competing target registration: {name}")
         targets[name] = target
+    if "portable" in setup and tex.setdefault("portable", setup["portable"]) != setup["portable"]:
+        raise ValueError("Conflicting portable build configuration")
+    for alias, location in setup.get("outputs", {}).items():
+        spec = dict(path=location, access="output")
+        if config["external"].setdefault(alias, spec) != spec:
+            raise ValueError(f"Conflicting output: {alias}")
     for alias, location in setup.get("inputs", {}).items():
         spec = dict(path=location, access="input")
         if config["external"].setdefault(alias, spec) != spec:

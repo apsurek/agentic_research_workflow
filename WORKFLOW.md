@@ -61,22 +61,66 @@ The report shows working-tree profile designations, document candidates in each 
 
 ## Build TeX drafts
 
-The tracked PROJECT.json holds machine-readable choices. Version 1 uses one shared `latexmk-pdf` profile for all TeX targets. PROJECT.md records document IDs and research roles. For a new draft, add the authorized source and required inputs to research/, register its source and final PDF, and stage the reviewed source and published PDF through the normal session branch. Register only independently compiled documents. Empty targets are valid for projects without TeX work.
+Keep target registrations in the private workspace PROJECT.json (schema 2).
+Describe document roles and the research-owned reproduction procedure in
+PROJECT.md. Keep standalone instructions with the research materials. Never
+require private profiles, approval records or workflow software to compile
+a standalone research checkout. Compile existing publication inputs separately
+from empirical regeneration. PDF tracking is a project decision.
 
-Example PROJECT.json:
+Existing targets retain the latexmk-pdf default using pdfLaTeX, the entry
+file's parent directory, latexmk's bibliography and multipass handling,
+workspace tex-build scratch storage and a research-relative PDF. The
+optional tex.portable version 1 extension describes other build plans.
+The following is the tex section only.
 
-```json
+~~~json
 {
-  "schema_version": 1,
-  "tex": {
-    "build_profile": "latexmk-pdf",
-    "targets": {
-      "manuscript": {"source": "drafts/main.tex", "pdf": "drafts/main.pdf"},
-      "online-appendix": {"source": "appendix/main.tex", "pdf": "appendix/main.pdf"}
+  "build_profile": "latexmk-pdf",
+  "targets": {
+    "paper": {"source":"paper/main.tex","pdf":"paper.pdf"},
+    "appendix": {"source":"appendix/main.tex","pdf":"appendix.pdf"}
+  },
+  "portable": {
+    "version": 1,
+    "profiles": {
+      "unicode": {"engine":"xelatex"},
+      "local": {"script":"build.sh","args":["--appendix"]}
+    },
+    "bindings": {
+      "paper": {"profile":"unicode","bibliography":["refs.bib"],
+                "related":["appendix"],"build_root":"scratch","pdf_root":"delivery"},
+      "appendix": {"profile":"local","cwd":".","related":["paper"]}
     }
   }
 }
-```
+~~~
+
+For fresh installation supply targets and portable in the reviewed choices,
+plus outputs mapping scratch and delivery to separate existing absolute
+directories outside the workspace. Installed aliases live in external with
+access output. Existing workspace profiles can omit the extension. Migration
+preserves the schema 2 default without inserting new settings in research.
+
+From the workspace root inspect a plan without execution, writes or approval.
+
+~~~sh
+python3 workflow_tools/build-tex/scripts/build_tex.py --plan paper
+~~~
+
+Resolve source, script, cwd and bibliography relative to research. Resolve
+pdf under pdf_root when supplied, otherwise under research. A build_root
+selects the parent of future isolated run directories. Engine names are
+single executable names. Script arguments are literal strings. Related IDs
+denote a joint selection, including reciprocal references, without specifying
+pass order. The plan records resolved paths and hashes of the declared inputs.
+Its digest identifies that configuration and selection only. Actual dependency
+traces and output checks remain necessary.
+
+Stage 7A validates and previews custom bindings only. The executable field
+describes runner support, not installed tool availability. Execution and
+trace reuse for custom bindings are blocked. Stage 7B covers new drivers.
+Stage 7C covers coordinated passes, external publication and rendering checks.
 
 Run the installed script from the workspace root. Supply one ID, a space-separated selection, or `--all`. The implementation uses Python 3.8+ on POSIX, latexmk with pdfLaTeX, installed document packages and bibliography tools, and Poppler pdfinfo. Run it on trusted project sources. Source-relative inputs resolve from the entry point’s directory. The script serializes invocations and uses a fresh tex-build/run-*/TARGET/ directory for each selected document. Keep its logs, auxiliary files and intermediate PDFs there for review.
 
@@ -90,7 +134,7 @@ python3 workflow_tools/build-tex/scripts/build_tex.py manuscript online-appendix
 | 1 | Compilation produced readable PDFs, with unresolved citations or references after the final pass. | Warn, print intermediate PDF paths and retain the prior final PDFs. |
 | 2 | Invalid configuration, compilation failure, unreadable PDF or publication error. | Compilation errors withhold the entire selection. Report any files already replaced if a publication operation fails. |
 
-After validating the registry, attempt every selected target. The highest severity governs the selection. Prepare all final copies before replacement; each replacement is atomic. The build command never stages or commits. During installation, verify that each ID appears in both profiles, output destinations are unique and research-relative, and the configured build tools are available before the first TeX build.
+After validating the registry, attempt every selected target. The highest severity governs the selection. Prepare all final copies before replacement; each replacement is atomic. The build command never stages or commits. During installation, verify that each ID appears in both profiles, output destinations are unique and scoped to research or registered output roots, and the configured build tools are available before the first TeX build.
 
 ## Workspace memory and baseline check
 

@@ -79,7 +79,7 @@ def inventory(root, accepted, pending, *, private_targets=None):
         roles, drafts, by_target = "", set(), {}
     else:
         ws = Workspace.open(root.parent, repo=root)
-        targets = target_paths(root, ws.profiles["PROJECT.json"].read_text())
+        targets = target_paths(root, ws.profiles["PROJECT.json"].read_text(), inventory=True)
         print("Workspace registry:", "registered targets" if targets else "explicitly empty")
         roles, drafts, by_target = project_records(ws.root)
     print("Working-tree PROJECT.md target roles:", roles or "unspecified", sep="\n")
@@ -87,7 +87,10 @@ def inventory(root, accepted, pending, *, private_targets=None):
     stems = defaultdict(list)
     for name, (source, pdf) in sorted(targets.items()):
         labels[str(source.relative_to(root))].append(f"{name} TeX source")
-        labels[str(pdf.relative_to(root))].append(f"{name} published PDF")
+        if pdf.is_relative_to(root):
+            labels[str(pdf.relative_to(root))].append(f"{name} published PDF")
+        else:
+            print(f"{name} external PDF destination: {pdf}")
         stems[str(source.relative_to(root).with_suffix(""))].append(name)
         if not re.search(r"(?<![\w-])" + re.escape(name) + r"(?![\w-])", roles):
             print(f"Review: {name} has no matching ID in PROJECT.md")

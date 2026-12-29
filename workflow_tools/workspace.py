@@ -118,6 +118,9 @@ def validate_config(root, cfg):
                 or any(overlaps(path, prior) for prior, _ in mounts.values())):
             raise ValueError(f"Missing or overlapping external directory: {path}")
         mounts[alias] = (path, spec["access"])
+    if "portable" in tex:
+        from build_profiles import settings
+        settings(cfg)
     return records_out, mounts
 
 

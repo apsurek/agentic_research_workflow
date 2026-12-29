@@ -76,6 +76,14 @@ def exercise(tmp, fixture=None, prepared=False):
     fields["tex_target_roles"] = "- manuscript: ICAB draft" if target else "None"
     choices = tmp / "choices.json"
     choices.write_text(json.dumps(dict(timezone="America/New_York", review="local", fields=fields, targets=target, registration_scope={key: [] for key in target})))
+    if prepared:
+        delivery = tmp/"external-pdfs"
+        delivery.mkdir()
+        portable = dict(version=1,profiles={"unicode":dict(engine="xelatex")},
+                        bindings={"manuscript":dict(profile="unicode",pdf_root="delivery")})
+        setup = json.loads(choices.read_text())
+        setup.update(portable=portable,outputs={"delivery":str(delivery)})
+        choices.write_text(json.dumps(setup))
     if not prepared and not fixture:
         choices.write_text(json.dumps(dict(timezone="America/New_York", review="local",
                                            fields={"human_owner": "Synthetic reviewer"})))
@@ -162,6 +170,8 @@ def exercise(tmp, fixture=None, prepared=False):
     assert base in (root / "PROJECT.md").read_text()
     config = json.loads((root / "PROJECT.json").read_text())
     assert config["schema_version"] == 2 and config["tex"]["targets"] == target
+    if prepared:
+        assert config["tex"]["portable"] == portable and not list(delivery.iterdir())
     if prepared or fixture:
         assert (repo / "PROJECT.json").read_text() == "unrelated research format"
     if prepared:

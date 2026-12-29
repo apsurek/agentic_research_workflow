@@ -5,7 +5,11 @@ description: Inventory document versions and tracked build products during insta
 
 For installation or upgrade, run `scripts/inventory_tex.py /path/to/research --accepted COMMIT` from this skill directory. Repeat `--pending REF` for relevant proposals. Review draft designations, ambiguous candidates, and the proposed cleanup with the researcher.
 
-Run from the workspace containing research/ and tex-build/. Look up document roles in workspace PROJECT.md and target IDs in workspace PROJECT.json. For a new standalone document, register its ID and role in the Markdown profile and its source and final PDF paths in the JSON before building. Track the source, required project inputs, and successfully published PDF in the research session branch.
+Run from the workspace containing research/ and tex-build/. Look up document roles in workspace PROJECT.md and target IDs in workspace PROJECT.json. For a new standalone document, register its ID and role in the Markdown profile and its source and final PDF paths in the JSON before building. Track authorized research sources and required inputs. Follow the project's PDF tracking policy.
+Use --plan with a selection to inspect tex.portable version 1 without running
+an engine or script. Report planning-only profiles and never substitute a
+different engine. Keep empirical regeneration separate from compilation.
+See Build TeX drafts in WORKFLOW.md for the private profile contract.
 
 Invoke the bundled script with one ID, several IDs, or --all. Example:
 

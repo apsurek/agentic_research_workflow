@@ -32,36 +32,16 @@ def unique_fields(pairs):
     return result
 
 
-def project_path(root, name, suffix):
-    if not isinstance(name, str) or Path(name).is_absolute():
-        raise ValueError(f"Expected a research-relative {suffix} path: {name!r}")
-    path = (root / name).resolve()
-    if root not in path.parents or path.suffix != suffix or ".git" in path.relative_to(root).parts:
-        raise ValueError(f"Invalid {suffix} path: {name}")
-    return path
-
-
-def target_paths(root, profile):
+def target_paths(root, profile, *, inventory=False):
     config = json.loads(profile, object_pairs_hook=unique_fields)
     if not isinstance(config, dict) or type(config.get("schema_version")) is not int or config["schema_version"] != 2:
         raise ValueError("Expected workspace schema 2, migrate first")
     tex = config.get("tex")
-    if not isinstance(tex, dict) or tex.get("build_profile") != "latexmk-pdf":
-        raise ValueError("Expected shared tex.build_profile latexmk-pdf")
-    targets = {}
-    outputs = set()
-    if not isinstance(tex.get("targets"), dict):
+    if not isinstance(tex, dict) or not isinstance(tex.get("targets"), dict):
         raise ValueError("tex.targets must be an object")
-    for name, entry in tex["targets"].items():
-        if not re.fullmatch(r"[a-z0-9][a-z0-9-]*", name) or not isinstance(entry, dict) or set(entry) != {"source", "pdf"}:
-            raise ValueError(f"Invalid target registration: {name}")
-        source = project_path(root, entry["source"], ".tex")
-        pdf = project_path(root, entry["pdf"], ".pdf")
-        if pdf in outputs:
-            raise ValueError(f"Duplicate PDF destination for {name}")
-        targets[name] = source, pdf
-        outputs.add(pdf)
-    return targets
+    from build_profiles import resolve
+    return {name:(Path(item["source"]), Path(item["pdf"]))
+            for name,item in resolve(root,config,inventory=inventory).items()}
 
 
 def registry(root):
@@ -125,7 +105,9 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("targets", nargs="*")
     parser.add_argument("--all", action="store_true")
-    parser.add_argument("--trace-only", action="store_true")
+    action = parser.add_mutually_exclusive_group()
+    action.add_argument("--trace-only", action="store_true")
+    action.add_argument("--plan", action="store_true", help="Print resolved profiles without building")
     parser.add_argument("--mode", choices=("draft", "work-in-progress", "working-paper"), default="draft")
     args = parser.parse_args()
     if args.all == bool(args.targets):
@@ -137,6 +119,12 @@ def main():
         raise ValueError(f"Select distinct registered targets. Available: {', '.join(targets)}")
     import tex_dependencies
     ws = Workspace.open(root.parent)
+    from build_profiles import plan, require_supported
+    if args.plan:
+        print(json.dumps(plan(ws.research, ws.config, selected), indent=2))
+        return 0
+    for name in selected:
+        require_supported(ws.config, name)
     traces = {}
     if args.trace_only:
         for name in selected:
