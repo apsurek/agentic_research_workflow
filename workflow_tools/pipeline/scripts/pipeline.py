@@ -15,7 +15,7 @@ import sys
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-from workspace import project_path
+from workspace import installed_workspace, overlaps, project_path
 from scientific_records import Records
 import tempfile
 from datetime import datetime, timezone
@@ -304,6 +304,11 @@ def main():
     p.add_argument("--finding")
     p.add_argument("--reviewer")
     args = p.parse_args()
+    ws = installed_workspace(args.repo)
+    if ws:
+        for mapping in args.mount:
+            if overlaps(ws.trials, Path(mapping.partition("=")[2]).resolve()):
+                p.error("Production mounts must exclude test_space")
     records = Records(args.repo)
     args.out = records.path("coverage", override=args.out)
     args.receipts = records.path("runs", override=args.receipts)

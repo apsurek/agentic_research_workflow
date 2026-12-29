@@ -108,3 +108,7 @@ trace their evidence and reassess the whole table and its dependent claims.
 Review numerical prose by scientific statement. Keep estimates, uncertainty
 and tests together where they support one claim. Inspect automatic sentence
 boundaries and retain all component checks. Never request per-number approval.
+
+Reserve test_space/acquisitions/ for original downloads. Follow Raw acquisitions
+in WORKFLOW.md. Never run production promotion or write external storage as the
+agent. Only the researcher promotes originals and executes production processing.

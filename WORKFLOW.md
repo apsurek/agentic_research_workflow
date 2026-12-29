@@ -760,3 +760,40 @@ files manually. Use --previous OLD_AUDIT_SHA to compare prose_changes. Edited
 wording may appear as removal and addition. Recheck all the components and
 linked interpretations after an evidence change. Present every affected
 statement explicitly in the existing grouped scientific decision.
+
+## Raw acquisitions
+
+Keep external storage read-only for agents. Register the existing external raw/
+directory in private PROJECT.json under external as alias raw with access input.
+Register processed/ separately for reading. Check effective sandbox permissions.
+Never grant external write access to the agent or run promotion via escalation.
+
+Download authorized original bytes into test_space/acquisitions/<dataset>/<filename>.
+Create this directory on demand. Keep publisher archives intact. Put exploratory
+extraction, transformations and test outputs in ordinary trial directories.
+Never promote trial results or derived files. Use a credential-free source URL.
+From the workspace root, using the installed tools directory, for example
+
+    python3 workflow_tools/acquisition.py prepare --dataset survey --filename survey.zip --publisher Agency --source https://example.org/survey.zip --retrieved 2026-01-01T00:00:00Z --method 'Direct HTTPS download' --rights 'Public use'
+
+Review the source, retrieval details, rights, size, hash and destination with
+the researcher. Check publisher checksums when available. Record the acquisition
+script revision and parameters in --method if applicable. Stop at awaiting
+researcher execution. Only the researcher runs the following outside the agent
+sandbox after checking the tool, original bytes and manifest in a quiet workspace.
+
+    python3 workflow_tools/acquisition.py promote MANIFEST_SHA256 --raw /absolute/project/raw --confirm-original
+
+The command relies on human confirmation of origin. It verifies byte identity,
+publishes raw/<dataset>/<sha256>/<filename> without replacement and records a
+receipt in memory/inventory/acquisitions/ alongside the manifest. Keep both in
+private history. Retry the same manifest after interruption. Retain staged bytes
+until the receipt and destination are verified. No automatic cleanup.
+
+Register the versioned input and hash. Record origin and summary statistics in
+research. Only the researcher runs registered repository code to regenerate
+processed/ from raw inputs and recorded dependencies. Each processed file needs
+one producer. Use the same code with trial output paths for agent tests. Never
+use test_space as a production input. Verify production input, code and output
+hashes and trace changed results before requesting affected final approvals.
+Execution alone grants no scientific approval.

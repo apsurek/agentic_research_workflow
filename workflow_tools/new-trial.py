@@ -11,6 +11,8 @@ from workspace import Workspace
 
 
 def create(root, name, question, benchmark):
+    if name == "acquisitions":
+        raise ValueError("Reserved for original acquisitions")
     if not re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", name):
         raise ValueError("Use a lowercase trial name with words separated by hyphens")
     if not question.strip() or not benchmark.strip():
