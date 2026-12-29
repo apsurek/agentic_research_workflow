@@ -1,0 +1,79 @@
+"""Exercise source-bound numerical claims and strict comparison failures."""
+from pathlib import Path
+import json
+import subprocess
+import sys
+import tempfile
+
+source = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(source/"workflow_tools"))
+import workspace
+from research_review import read
+from operations import fingerprint
+from tex_dependencies import record
+from numerical_claims import audit, discover
+
+with tempfile.TemporaryDirectory() as tmp:
+    root = Path(tmp).resolve()
+    for name in ("memory","research","wiki"):
+        subprocess.run(["git","init","-q",root/name],check=True)
+    for name in ("tex-build","test_space","workflow_tools"):
+        (root/name).mkdir()
+    for name in ("AGENTS.md","WORKFLOW.md","PROJECT.md"):
+        (root/name).write_text("fixture")
+    cfg = read(source/"PROJECT.template.json")
+    cfg["tex"]["targets"] = {"paper":dict(source="paper.tex", pdf="paper.pdf")}
+    (root/"PROJECT.json").write_text(json.dumps(cfg))
+    ws = workspace.Workspace.open(root)
+    paper = ws.source("paper.tex")
+    prose = "Effect $-0.125$; change 30.0\\%; p<0.05.\\label{tab:45} % 99\n"
+    paper.write_text(prose)
+    table = ws.source("values.csv")
+    values = "id,estimate,change,mean,p\nA,-0.1251,0.12,0.4,0.049\n"
+    table.write_text(values)
+    token = record(ws, "paper", paper)
+    def check():
+        return read(Path(audit(ws, "paper", token)["path"]))
+    first = check()
+    assert first["counts"] == {"unresolved":3}, first
+    ids = sorted(first["candidates"], key=lambda k:first["candidates"][k]["column"])
+    def rule(formula, units, **fields):
+        return dict(formula=formula, units=units, operands={
+            k:dict(path="values.csv",sha256=fingerprint(table),key={"id":"A"},column=v)
+            for k,v in fields.items()})
+    rules = {ids[0]:rule("x","coefficient",x="estimate"),
+             ids[1]:rule("x / m * 100","percent",x="change",m="mean"),
+             ids[2]:rule("p","probability",p="p")}
+    def register():
+        ws.record("validation","claims/numerical.json").write_text(json.dumps(dict(version=1,targets={"paper":rules})))
+    register()
+    assert check()["counts"] == {"matched":3}
+    for replacement, expected in [("0.05","discrepancy"),("NaN","blocked")]:
+        table.write_text(values.replace("0.049",replacement))
+        assert check()["counts"]=={"blocked":3}
+        rules[ids[2]]=rule("p","probability",p="p")
+        register()
+        assert check()["candidates"][ids[2]]["status"]==expected
+    table.write_text(values+values.splitlines(True)[1])
+    rules[ids[2]]=rule("p","probability",p="p")
+    register()
+    assert "ambiguous" in check()["candidates"][ids[2]]["reason"]
+    table.write_text(values)
+    rules[ids[2]]=rule("p","probability",p="p")
+    for invalid in ("x / 0","open(x)"):
+        rules[ids[1]]=rule(invalid,"percent",x="change")
+        register()
+        assert check()["counts"]=={"blocked":1,"matched":2}
+    paper.write_text("Other text.\n"+prose)
+    try:
+        check()
+        raise AssertionError("stale trace accepted")
+    except ValueError as e:
+        assert "Rebuild" in str(e)
+    token = record(ws,"paper",paper)
+    assert not check()["stale"]
+    paper.write_text(prose.replace("30.0","31.0"))
+    token = record(ws,"paper",paper)
+    assert len(check()["stale"])==3 and check()["counts"]=={"unresolved":3}
+    assert first["counts"]=={"unresolved":3}
+    print("PASS direct, negative, relative percent, strict inequality, drift, stale claims, ambiguity and unsafe expressions")

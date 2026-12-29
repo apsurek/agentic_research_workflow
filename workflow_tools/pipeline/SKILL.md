@@ -200,3 +200,48 @@ Review the staged diff. The tool adds exact TeX byproduct paths and a .DS_Store
 rule when found, and removes tracked copies from the index only. Keep these
 changes in the research review. Preserve the existing local bytes and commit
 history. Never perform this during read-only installation or baseline inspection.
+
+## Numerical claim audit
+
+The installed TeX build saves a private candidate inventory for each target.
+Read numerical_claims in the deliverable report. To repeat a scan from the
+workspace root with the recorded trace digest, run the following.
+
+    python3 workflow_tools/numerical_claims.py scan --target manuscript --trace "$digest"
+
+Inspect the returned private JSON file. Candidate IDs bind target, path, exact
+source line bytes, repeated-line occurrence and numerical position within the
+line. A line move alone preserves the ID. An edited line requires fresh mapping.
+The agent registers evidence in validation/claims/numerical.json under the
+configured validation directory. Example structure, with placeholders:
+
+    {
+      "version": 1,
+      "targets": {
+        "manuscript": {
+          "<candidate ID>": {
+            "units": "percent",
+            "formula": "effect / mean * 100",
+            "operands": {
+              "effect": {"path":"results.csv","sha256":"<digest>","key":{"model":"A"},"column":"estimate"},
+              "mean": {"path":"results.csv","sha256":"<digest>","key":{"model":"A"},"column":"control_mean"}
+            }
+          },
+          "<another candidate ID>": {"nonclaim":"Table layout parameter"}
+        }
+      }
+    }
+
+Use research-relative paths or registered external aliases and exact string keys
+unique across the CSV. Use a single operand name for a direct check. Arithmetic
+allows addition, subtraction, multiplication, division, unary minus and numeric
+constants. Supply the result in displayed units. Use percent for a percent sign.
+Strict thresholds compare the unrounded number. Integers require exact agreement.
+Decimals use round-half-even at the displayed precision. Review other formatting
+conventions manually. Never change a formula just to make a discrepancy disappear.
+
+Run check in place of scan to require complete candidate reconciliation. Inspect
+unresolved, blocked, stale and discrepant entries, and retain the mapping and
+audit history in private memory. Rebuild after source changes. A changed input
+hash requires tracing and remapping. Related operations provide leads for
+investigation and do not by themselves establish scientific provenance.

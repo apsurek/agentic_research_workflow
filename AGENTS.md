@@ -84,3 +84,8 @@ argument and evidence in private memory. Present the specific remaining
 question. Require the researcher's substantive written argument before
 resolving the interpretation. Preserve it verbatim with the verification
 record following WORKFLOW.md. Never substitute agent text or a bare approval.
+
+For numerical verification use the private numerical_claims.py audit described
+in the pipeline skill. Investigate unmapped candidates, record reasons for
+excluding nonclaims and distinguish arithmetic agreement from scientific
+approval. Preserve previous audits when claims or their evidence change.

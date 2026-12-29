@@ -455,3 +455,20 @@ Keep prior versions when wording or evidence changes. Reassess affected claims
 with those arguments in view. Record a retained interpretation separately from
 a demonstrated numerical match. Never clear an arithmetic discrepancy by
 interpretive approval or silently change the manuscript.
+
+### Numerical claim verification
+
+Use the pipeline skill's numerical audit on each traced manuscript, appendix
+and presentation. Keep claim mappings, results and exclusions in private memory.
+Separate discovery of possible numbers from verification of scientific claims.
+Record each numerical statement's location, units, source artifact hash, row
+keys, fields and calculation. Inspect the producing code and sample definition.
+Do not accept a coincidentally matching value as evidence of the intended source.
+
+Compare direct results and independently reconstruct derived quantities at full
+precision before checking the displayed rounding or inequality. Report matches
+in aggregate and show discrepancies with location, evidence and calculation.
+Investigate ambiguous mappings, unsupported syntax, macro-generated values,
+figures, PDF-only material and numbers expressed in words separately. Source
+matching alone does not certify their rendering or scientific interpretation.
+Keep provisional outputs available while any issue remains open.

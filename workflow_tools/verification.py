@@ -197,14 +197,21 @@ def report_for(ws, mode, paths, traces=None):
     import tex_dependencies
     report["dependency_traces"] = traces or {}
     report["dependency_issues"] = {}
+    report["numerical_claims"] = {}
     for target, definition in ws.config["tex"]["targets"].items():
         if definition["pdf"] not in outputs:
             continue
         token = report["dependency_traces"].get(target, "")
         try:
             findings = tex_dependencies.verify(ws, token, target, outputs[definition["pdf"]])
+            from numerical_claims import audit
+            numerical = audit(ws, target, token)
+            report["numerical_claims"][target] = numerical
+            if not numerical["complete"]:
+                report["verified"] = False
         except (OSError, ValueError, KeyError, TypeError) as exc:
             findings = [str(exc)]
+            report["numerical_claims"][target] = {"error":str(exc), "complete":False}
         if findings:
             report["dependency_issues"][target] = findings
             report["verified"] = False
