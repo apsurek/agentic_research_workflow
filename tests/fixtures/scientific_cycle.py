@@ -46,22 +46,40 @@ def exercise(root, benchmark):
     dep = repo/"version.txt"
     dep.write_text("1")
     units["library"] = {dep.name:["file"]}
+    artifacts["registry"] = dict(role="raw",path="data-register.json")
+    numeric = dict(type="number", units="share", description="Observed share",
+                   nullable=False, use="published_field")
+    write(repo/"data-register.json",dict(version=1,datasets=dict(
+        raw=dict(root="data",path="raw.txt",primary_key=[],fields={"b":numeric}),
+        results=dict(root="research",path="results.csv",producer="estimate",primary_key=["id"],
+                     fields={"id":dict(numeric,type="string",description="ID",units="identifier"),"b":numeric})),
+        non_data={"data-register.json":"Dataset paths","figure.svg":"Figure","paper.pdf":"Manuscript","table.tex":"Table"}))
+    write(repo/"environment.json",dict(version=1,operations={
+        op:dict(runtime="python", packages=[]) for op in ("estimate","render","draw")}))
+    resolver = """import json
+import sys
+from pathlib import Path
+def data_path(key, *, producer=None):
+    entry = json.loads(Path("data-register.json").read_text())["datasets"][key]
+    root = {"research":Path.cwd(), "data":Path(sys.argv[-1]).resolve().parent}[entry["root"]]
+    return root / entry["path"]
+"""
     for op, path, inp, output, body in [
         ("estimate","code/10_process_raw/001_estimate.py","data","results.csv",
-         """open('results.csv','w').write('id,b\\nx,' + open(__import__('sys').argv[1]).read() + '\\n')"""),
+         """open(data_path('results', producer='estimate'),'w').write('id,b\\nx,' + open(data_path('raw')).read() + '\\n')"""),
         ("render","code/40_exhibits/001_render.py","estimate","table.tex",
-         r"""open('table.tex','w').write('\\begin{table}\\label{tab:a} ' + open('results.csv').read().split(',')[-1].strip() + '\\end{table}\n')"""),
+         r"""open('table.tex','w').write('\\begin{table}\\label{tab:a} ' + open(data_path('results')).read().split(',')[-1].strip() + '\\end{table}\n')"""),
         ("draw","code/40_exhibits/002_draw.py","estimate","figure.svg",
-         """open('figure.svg','w').write('<svg xmlns="http://www.w3.org/2000/svg"><rect height="10" width="%s"/></svg>' % (100*float(open('results.csv').read().split(',')[-1]) + (int(open('version.txt').read())>2)))""")]:
+         """open('figure.svg','w').write('<svg xmlns="http://www.w3.org/2000/svg"><rect height="10" width="%s"/></svg>' % (100*float(open(data_path('results')).read().split(',')[-1]) + (int(open('version.txt').read())>2)))""")]:
         script = repo/path
         script.parent.mkdir(parents=True, exist_ok=True)
-        script.write_text(body+"\n")
-        units[op] = {path:["statement"]}
+        script.write_text(resolver+body+"\n")
+        units[op] = {path:["import:json","import:sys","import:pathlib","definition:data_path","statement"]}
         artifacts[op+"out"] = dict(role="generated",path=output)
         source = "data" if inp=="data" else inp+"out"
-        steps[op] = dict(script=path, inputs=[source], outputs=[op+"out"], purpose=op,
+        steps[op] = dict(script=path, inputs=[source,"registry"], outputs=[op+"out"], purpose=op,
                          command=[sys.executable,"-B","{script}"]+([str(raw)] if inp=="data" else []), anchor="write")
-        components = dict(input=["data:raw.txt" if inp=="data" else "results.csv"],implementation=[op])
+        components = dict(input=["data:raw.txt" if inp=="data" else "results.csv","data-register.json"],implementation=[op])
         if op=="draw":
             components["dependency"] = ["library"]
         ops[op] = dict(description=op, components=components, outputs=[output],
@@ -123,7 +141,9 @@ def exercise(root, benchmark):
     review(ws,"paper",numbers,"Half",question,inspect()["digest"])
     def report(decision=None):
         return report_for(ws,"fully-verified",["paper.pdf","figure.svg"],{"paper":trace},decision)
-    assert report()["publication_readiness"]["blockers"] == ["paper/interpretations"]
+    disputed = report()
+    assert disputed["publication_readiness"]["blockers"] == ["paper/interpretations"], disputed["publication_readiness"]
+    assert disputed["integrated_review"]["summary"]["researcher"]["interpretations"] == ["paper/Half"]
     ticket = inspect()
     answer = dict(status="retained", reviewer="Synthetic", reference="fixture", meaning="Sample only.",
                   support="The export shows half.", response="I make no population inference.",
@@ -133,6 +153,7 @@ def exercise(root, benchmark):
     assert waiting["benchmarks"]["paper"]["comparisons"]["tab:a"]["reference"] == benchmark
     ready = waiting["publication_readiness"]
     assert ready["status"]=="awaiting-researcher", waiting
+    assert waiting["integrated_review"]["summary"]["researcher"]["scientific_approval_due"]
     approved = report(dict(reply="APPROVE SCIENCE "+ready["review_sha256"],
                            reviewer="Synthetic", reference="fixture"))
     assert approved["verified"] and not approved["circulation_authorized"]
@@ -147,6 +168,7 @@ def exercise(root, benchmark):
     regenerate()
     drift = report()
     assert not drift["verified"] and "data:raw.txt" in drift["changes"]["estimate"]
+    assert "data:raw.txt" in drift["integrated_review"]["summary"]["investigate_first"]["changed_evidence"]
     assert not drift["benchmarks"]["paper"]["complete"]
     assert drift["final_review"]["paper.pdf"]["needs_review"] and drift["final_review"]["figure.svg"]["needs_review"]
     raw.write_text("0.5")
@@ -169,7 +191,7 @@ def exercise(root, benchmark):
     repo.rename(standalone)
     try:
         assert snapshot(standalone) == before
-        allowed = {"paper.tex","results.csv","table.tex","version.txt","figure.svg","paper.pdf"}
+        allowed = {"data-register.json","environment.json","paper.tex","results.csv","table.tex","version.txt","figure.svg","paper.pdf"}
         allowed.update(step["script"] for step in steps.values())
         assert {str(p.relative_to(standalone)) for p in standalone.rglob("*")
                 if p.is_file() and ".git" not in p.parts} == allowed

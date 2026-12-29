@@ -196,6 +196,14 @@ with tempfile.TemporaryDirectory() as tmp:
     approved = publication(0, decision)
     assert approved["verified"] and not approved["circulation_authorized"]
     assert approved["capabilities"] == caps
+    from hashlib import sha256
+    prior = sha256((json.dumps(approved,sort_keys=True,indent=2)+"\n").encode()).hexdigest()
+    compact = publication(0, ["--summary","--since",prior])
+    assert compact["verified"] and not compact["agent_tasks"]
+    assert not compact["comparison"]["changed_evidence"]
+    assert not compact["researcher"]["scientific_approval_due"]
+    assert (memory/"validation/deliverables"/(compact["report_sha256"]+".json")).exists()
+    print("PASS compact comparison preserves existing scientific approval")
     assert not caps["optional"].keys() & approved["checks"].keys()
     packet = memory/"validation/publication/reviews"/(ready["review_sha256"]+".json")
     assert "capabilities" not in json.loads(packet.read_bytes())

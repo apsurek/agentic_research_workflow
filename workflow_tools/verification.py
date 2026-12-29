@@ -421,7 +421,7 @@ def diagnostics(report):
                               for key in ready["blockers"]})
 
 
-def report_for(ws, mode, paths, traces=None, decision=None):
+def report_for(ws, mode, paths, traces=None, decision=None, previous=None):
     proof = {}
     try:
         report, proof = evaluate(ws)
@@ -469,6 +469,11 @@ def report_for(ws, mode, paths, traces=None, decision=None):
         mode = "verification-blocked"
     report.update(mode=mode, deliverables=outputs, circulation_authorized=False,
                   generated=datetime.now(timezone.utc).isoformat())
+    # This view is derived only after all scientific checks and decisions.
+    import integrated_review
+    report["integrated_review"] = integrated_review.index(report)
+    if previous is not None:
+        report["integrated_review"]["summary"]["comparison"] = integrated_review.compare(previous, report)
     destination = ws.record("validation", f"deliverables/{digest(report)}.json")
     save(destination, report)
     print("Private verification report", destination)
@@ -483,10 +488,14 @@ def main():
     parser.add_argument("--mode", choices=MODES, default="draft")
     parser.add_argument("--output", action="append")
     parser.add_argument("--trace", action="append", default=[], metavar="TARGET=SHA256")
+    parser.add_argument("--summary", action="store_true", help="Print a compact review and retain full evidence")
+    parser.add_argument("--since", metavar="REPORT_SHA256", help="Compare with a prior private deliverable report")
     parser.add_argument("--scientific-reply")
     parser.add_argument("--reviewer")
     parser.add_argument("--reference")
     args = parser.parse_args()
+    require(args.action == "report" or not (args.summary or args.since is not None),
+            "Use --summary and --since with report")
     decision = None
     if any(x is not None for x in (args.scientific_reply, args.reviewer, args.reference)):
         require(args.action == "report" and args.mode == "fully-verified" and args.reviewer
@@ -502,11 +511,16 @@ def main():
         return int(not matched)
     if args.action == "report":
         require(args.output, "Specify --output")
-        report = report_for(ws, args.mode, args.output, workspace.unique(t.split("=", 1) for t in args.trace), decision)
+        import integrated_review
+        previous = integrated_review.load_previous(ws, args.since, args.output) if args.since is not None else None
+        report = report_for(ws, args.mode, args.output, workspace.unique(t.split("=", 1) for t in args.trace),
+                            decision, previous)
+        if args.summary:
+            report = dict(report["integrated_review"]["summary"], report_sha256=digest(report))
     else:
         report, _ = evaluate(ws)
         report["capabilities"] = capabilities()
-    print(json.dumps(report, sort_keys=True, indent=2))
+    print(json.dumps(report, sort_keys=not args.summary, indent=2))
     return int(not report["verified"] and (args.action == "status" or args.mode == "fully-verified"))
 
 
