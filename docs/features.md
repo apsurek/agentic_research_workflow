@@ -133,7 +133,7 @@ unresolved reads. Trace outputs backward and sources forward. Review computed
 paths, manual steps and unsupported languages explicitly. Use the standalone
 practice override only inside a disposable example.
 
-The workflow applies seven coverage rules.
+The workflow defines eleven coverage rules.
 
 1. Every scientific output has exactly one producing operation.
 2. Every code unit belongs to at least one operation.
@@ -142,6 +142,14 @@ The workflow applies seven coverage rules.
 5. Every repository file has an identified role.
 6. Every project-controlled deliverable dependency has a classification and traceable origin.
 7. Every substantive claim has evidence or an explicit unresolved status.
+
+8. Identify, classify and trace every external input, data read, code import, sourced script and computational dependency.
+9. Resolve every production dependency through an approved research location or a registered computational environment.
+10. Match every observed production dependency to the executing operation's registered dependencies or their registered dependency chain.
+11. Withhold scientific verification of the affected operation and all downstream outputs while any dependency is unresolved, unauthorized or unregistered.
+
+Rules 8–11 require agent review. The tools do not automatically observe all
+runtime access or enforce a filesystem boundary. See [Production dependencies](../WORKFLOW.md#production-dependencies).
 
 [File classification](../workflow_tools/file_roles.py) distinguishes code,
 inputs, generated outputs, manuscripts, presentation assets, bibliography,

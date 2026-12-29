@@ -886,3 +886,36 @@ Review computed paths and subprocesses explicitly. Literal code checks and
 TeX recorder checks cannot detect every undeclared read by arbitrary scripts.
 Keep scripts independent of private notes and trial paths. When uncertain,
 reproduce from declared inputs in isolation before accepting evidence.
+
+## Production dependencies
+
+Apply rules 8–11 in AGENTS.md before reporting scientific verification.
+Review declarations against source and available execution evidence, including
+indirect dependencies. Record discrepancies and observation gaps privately.
+If coverage cannot be established, keep the affected results unresolved even
+when automated checks pass. Drafts may identify outstanding work.
+
+Keep the portable data register, resolver and setup instructions in research.
+Map dataset IDs to storage roles and relative locations. Configure machine
+roots separately so a recipient can run the analysis without workflow tools.
+Require registered IDs for production dataset reads and writes. Forbid direct
+absolute or relative paths, arbitrary environment paths and network URLs in
+analysis code even when they point to registered files. Only the resolver
+may translate IDs to paths under configured roots. Reject unknown IDs, root
+escapes including symlinks, and unauthorized writes. Acquire remote data
+separately. Preserve human control of raw promotion and processed production.
+
+Trace apparently unused reads and fields through later operations and exported
+datasets. A dataset can itself be a final scientific output. Register its
+producer and final output even if no regression consumes it. A dataset schema
+can document field names, types, units, keys, missingness and intended uses.
+For example, keep income_sq if promised in the released panel or consumed by
+a later regression. For planned use, record the intended consumer and revisit
+at the next relevant review. A plan alone cannot establish a live dependency
+or justify an otherwise disconnected production operation.
+
+Label validation code and unit tests explicitly and link them to the operation
+or invariant they check. Exercise defensive branches with appropriate fixtures.
+Test evidence does not replace production execution. Investigate unexplained
+unused code for omitted scientific steps before proposing removal. Preserve
+the investigation record and obtain authorization before deleting dead code.

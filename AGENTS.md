@@ -85,6 +85,16 @@ question. Require the researcher's substantive written argument before
 resolving the interpretation. Preserve it verbatim with the verification
 record following WORKFLOW.md. Never substitute agent text or a bare approval.
 
+Rule 8. Identify, classify and trace every external input, data read, code import, sourced script and computational dependency.
+Rule 9. Resolve every production dependency through an approved research location or a registered computational environment.
+Rule 10. Match every observed production dependency to the executing operation's registered dependencies or their registered dependency chain.
+Rule 11. Withhold scientific verification of the affected operation and all downstream outputs while any dependency is unresolved, unauthorized or unregistered.
+
+Require production data access by registered ID through the research repository's
+portable resolver. Forbid direct paths, arbitrary environment lookups and URLs
+in production data calls. Follow WORKFLOW.md under Production dependencies
+for dataset products, planned uses, validation and unit tests.
+
 For numerical verification use the private numerical_claims.py audit described
 in the pipeline skill. Investigate unmapped candidates, record reasons for
 excluding nonclaims and distinguish arithmetic agreement from scientific
