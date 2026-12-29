@@ -272,6 +272,10 @@ def readiness(ws, report, proof, mode, decision):
         checks[f"{target}/dependencies"] = target not in report["dependency_issues"]
         for field in ("numerical_claims", "interpretations"):
             checks[f"{target}/{field}"] = report[field][target]["complete"]
+    report["table_review_items"] = {
+        target:{name:unit["review_sha256"] for name,unit in
+                audit.get("table_review", {}).get("units", {}).items()}
+        for target,audit in report["numerical_claims"].items()}
     report["operation_evidence"] = digest(proof)
     report["checks"] = checks
     report["operations_verified"] = report.pop("verified")
@@ -300,6 +304,44 @@ def readiness(ws, report, proof, mode, decision):
     status = "blocked" if blockers else "verified" if approved else "awaiting-researcher"
     report.update(verified=approved, publication_readiness=dict(status=status, blockers=blockers,
                   review_sha256=token, scientific_approval=approved, decision=str(path) if approved else None))
+
+
+def diagnostics(report):
+    """Count review items separately from the work needed to prepare them."""
+    targets, questions, work = {}, [], []
+    for target, audit in report["numerical_claims"].items():
+        summary = audit.get("table_review", {})
+        items = summary.get("units", {})
+        interpretation = report["interpretations"][target]
+        linked = {}
+        if "path" in interpretation:
+            for key, row in read(Path(interpretation["path"]))["claims"].items():
+                if row["status"] in {"ambiguous","disputed","dubious","unattested"}:
+                    questions.append(f"{target}/{key}")
+                for link in row.get("snapshot", {}).get("numerical", {}).values():
+                    for table in (link.get("candidate") or {}).get("tables", {}):
+                        linked.setdefault(table, {})[key] = row["status"]
+        pending = [k for k,v in items.items() if not v["complete"]]
+        work.extend(f"{target}/{key}" for key in pending)
+        targets[target] = dict(numerical_candidates=audit.get("candidates"),
+            table_candidates=summary.get("table_candidates"), outside_tables=summary.get("outside_tables"),
+            table_units=len(items) if summary else None, tables_needing_investigation=pending,
+            related_interpretations=linked, uncovered_sources=interpretation.get("uncovered", []))
+    ready = report["publication_readiness"]
+    actions = {"operations":"Assign unclaimed code and resolve operation reviews",
+               "outputs":"Register final producers and PDF targets",
+               "execution":"Reconcile pipeline steps and rerun missing or stale receipts",
+               "dependencies":"Resolve missing, ambiguous or changed build inputs",
+               "benchmarks":"Reconcile exhibit labels and compare current exports",
+               "numerical_claims":"Investigate table exceptions and remaining numerical candidates",
+               "interpretations":"Review uncovered sources and reassess unresolved claims"}
+    operations = [op for op, reasons in report.get("operations", {}).items()
+                  if "unreviewed" in reasons or "renew final output review" in reasons]
+    return dict(targets=targets, table_worklist=work, researcher_questions=questions,
+                operations_needing_review=operations,
+                scientific_decisions_due=int(ready["status"] == "awaiting-researcher"),
+                next_actions={key:actions.get(key.split("/")[-1],"Inspect decision evidence")
+                              for key in ready["blockers"]})
 
 
 def report_for(ws, mode, paths, traces=None, decision=None):
@@ -341,6 +383,7 @@ def report_for(ws, mode, paths, traces=None, decision=None):
             report["dependency_issues"][target] = findings
     report["deliverables"] = outputs
     readiness(ws, report, proof, mode, decision)
+    report["diagnostics"] = diagnostics(report)
     if mode == "fully-verified" and not report["verified"]:
         mode = "verification-blocked"
     report.update(mode=mode, deliverables=outputs, circulation_authorized=False,

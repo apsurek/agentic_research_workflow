@@ -557,3 +557,29 @@ without authenticating the speaker. Recheck immediately before use. Any
 changed packet needs its own decision. Preserve packets and decisions in
 private memory. A verified selection grants no permission to circulate.
 Draft, work-in-progress and working-paper reports remain available.
+
+### Table review and verification diagnostics
+
+Review each logical table once, including all panels, headings, notes and
+nested TeX inputs. Present its label, sources, producing operations, evidence,
+direct and derived checks, outstanding exceptions and linked interpretations.
+Show every table explicitly when grouping decisions. The existing scientific
+decision covers the listed table hashes together. Never request approval per
+cell. A matched count alone cannot establish scientific approval.
+
+Read diagnostics in the private deliverable report. Separate raw candidate
+counts, table units, outstanding agent investigations, operation reviews,
+questions requiring human judgment and the final scientific decision.
+Outside-table counts are candidates, not a count of distinct prose claims.
+Use numerical_claims/TARGET/table_review/units in the report and follow the
+audit path to tables/LABEL/cells and candidates for the individual checks.
+Classify nonclaims with reasons. Check empty tables and custom or dynamic
+environments manually. Resolve ambiguous boundaries before relying on totals.
+Use stable unique labels. Unlabelled tables use source and ordinal as a fallback.
+
+To compare with an earlier grouped audit run numerical_claims.py scan with
+--target NAME --trace SHA --previous OLD_AUDIT_SHA. Use the old audit filename
+without .json. Review changed spans against the actual rows and columns,
+especially with repeated values. Trace the cause through the mappings and
+evidence. Recheck the entire affected table and linked claims. Present old
+and new values and evidence changes for renewed review. Preserve prior audits.

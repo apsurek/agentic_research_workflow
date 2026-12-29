@@ -6,7 +6,7 @@ import sys
 import tempfile
 
 source = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(source/"workflow_tools"))
+sys.path.insert(0, sys.argv[1] if len(sys.argv)>1 else str(source/"workflow_tools"))
 import workspace
 from research_review import read
 from operations import fingerprint
@@ -77,3 +77,34 @@ with tempfile.TemporaryDirectory() as tmp:
     assert len(check()["stale"])==3 and check()["counts"]=={"unresolved":3}
     assert first["counts"]=={"unresolved":3}
     print("PASS direct, negative, relative percent, strict inequality, drift, stale claims, ambiguity and unsafe expressions")
+
+    from table_reviews import changes
+    paper.write_text(r"""Outside 99. \begin{table*}\label{tab:one}
+\begin{tabular}{lr}\input{panel}\end{tabular}
+\begin{tabular}{lr}Second & 7\end{tabular}
+\end{table*} See \ref{tab:one} and \ref{tab:one}.
+% \begin{table} 999
+\begin{longtable}{r}\label{tab:two} 8\end{longtable}
+""")
+    ws.source("panel.tex").write_text(r"\input{row}")
+    cell = ws.source("row.tex")
+    cell.write_text("First & 3\n")
+    token = record(ws,"paper",paper)
+    grouped = check()
+    assert not grouped["table_issues"] and len(grouped["tables"]) == 2
+    one = grouped["tables"]["tab:one"]
+    assert len(one["cells"]) == 2 and len(one["sources"]) == 3, one
+    assert len(grouped["tables"]["tab:two"]["cells"]) == 1 and len(grouped["candidates"]) == 4
+    sibling = one["cells"][1]
+    cell.write_text("First & 4\n")
+    token = record(ws,"paper",paper)
+    changed = check()
+    delta = changes(grouped, changed)
+    assert list(delta) == ["tab:one"] and len(delta["tab:one"]["edits"]) == 1
+    edit = delta["tab:one"]["edits"][0]
+    assert edit["previous"][0]["number"] == "3" and edit["current"][0]["number"] == "4"
+    assert grouped["candidates"][sibling]["tables"] != changed["candidates"][sibling]["tables"]
+    paper.write_text(r"\begin{table} 3")
+    token = record(ws,"paper",paper)
+    assert check()["table_issues"] and not check()["complete"]
+    print("PASS nested table files, panels, repeated references, old/new cells, unrelated table, malformed TeX")

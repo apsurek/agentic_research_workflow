@@ -263,3 +263,8 @@ in WORKFLOW.md under Publication readiness. Operation status alone cannot
 clear a deliverable. Include every selected output and its applicable TeX trace.
 Check receipts, benchmark scope, numerical evidence and interpretations before
 requesting the researcher's exact scientific decision. Never infer circulation rights.
+
+Use the report diagnostics and table_review_items as described in WORKFLOW.md.
+Group checks by table, present each table once, and distinguish outstanding
+agent investigations from questions requiring researcher judgment. Compare
+with --previous OLD_AUDIT_SHA and show changed values before renewed review.

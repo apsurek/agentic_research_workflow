@@ -106,13 +106,14 @@ def audit(ws, target, token):
                                        "inputfrom","subinputfrom","includefrom","subincludefrom"}}
     def locate(name):
         return ws.external(name) if ":" in name else ws.source(name)
-    sources = {}
+    sources, content = {}, {}
     for name, item in trace["nodes"].items():
         if (Path(name).suffix.lower() not in (".tex", ".ltx", ".sty", ".cls")
                 and name != trace["entry"] and name not in included):
             continue
         raw = locate(name).read_bytes()
         require(hashlib.sha256(raw).hexdigest() == item["sha256"], f"Rebuild changed source: {name}")
+        content[name] = raw
         sources[name] = item["sha256"]
         claims.update(discover(target, name, raw))
 
@@ -172,9 +173,13 @@ def audit(ws, target, token):
     result = dict(version=1, target=target, trace=token, mappings=rules, evidence=results,
                   candidates=claims, stale=stale, counts=dict(counts), register_sha256=digest(spec),
                   complete=bool(claims) and not stale and set(counts) <= {"matched","nonclaim"})
+    from table_reviews import aggregate
+    tables = aggregate(trace, content, result)
+    if tables["issues"]:
+        result["complete"] = False
     location = ws.record("validation", f"claims/numerical/{digest(result)}.json")
     save(location, result)
-    return dict(path=str(location), sources=sources, complete=result["complete"], counts=result["counts"],
+    return dict(path=str(location), table_review=tables, sources=sources, complete=result["complete"], counts=result["counts"],
                 stale=len(stale), candidates=len(claims))
 
 
@@ -182,11 +187,20 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("action", choices=["scan","check"])
     parser.add_argument("--workspace", type=Path)
+    parser.add_argument("--previous", help="Earlier numerical audit SHA-256 for table comparison")
     parser.add_argument("--target", required=True)
     parser.add_argument("--trace", required=True)
     args = parser.parse_args()
     try:
-        summary = audit(workspace.Workspace.open(args.workspace), args.target, args.trace)
+        ws = workspace.Workspace.open(args.workspace)
+        summary = audit(ws, args.target, args.trace)
+        if args.previous:
+            from table_reviews import changes
+            require(re.fullmatch("[0-9a-f]{64}", args.previous), "Invalid prior audit digest")
+            prior = read(ws.record("validation", f"claims/numerical/{args.previous}.json"))
+            require(digest(prior) == args.previous and prior["target"] == args.target
+                    and "tables" in prior, "Expected a table audit of this target")
+            summary["table_changes"] = changes(prior, read(Path(summary["path"])))
         print(json.dumps(summary, indent=2))
         sys.exit(int(args.action == "check" and not summary["complete"]))
     except (OSError, ValueError, KeyError, TypeError, AttributeError) as error:

@@ -100,3 +100,7 @@ researcher approval from that finding, a build or a software-stage approval.
 Before describing a deliverable as fully verified, follow Publication readiness
 in WORKFLOW.md. Present all blockers and obtain the researcher's explicit
 scientific decision on the current packet. Obtain separate permission to circulate.
+
+Present each table as one review item including all panels and nested inputs.
+Keep individual numerical checks in private memory. Highlight changed cells,
+trace their evidence and reassess the whole table and its dependent claims.
