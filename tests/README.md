@@ -1,9 +1,30 @@
-# Research independence regression coverage
+# Workflow regression tests
 
-The numbers follow section 13 of the repository independence plan. Each row
-names the script under tests/ and the observation that must hold. A mapping
-identifies coverage. Record pass, failure or skip against the revision tested
-in the release report.
+Use this directory for repeatable tests and the synthetic inputs they need.
+For a researcher-facing overview see the [feature guide](../docs/features.md).
+Start with [running the suite](#running-the-suite) or find a test below.
+
+## Feature coverage
+
+| Area | Scripts | What to inspect |
+|---|---|---|
+| Installation and permissions | [fresh-install.py](fresh-install.py), [install-recovery.py](install-recovery.py), [inspect-workspace.py](inspect-workspace.py) | Baseline identity, hidden changes, mixed umasks, protected .codex, superseded record privacy, exact retry after repeated faults and preservation of user edits |
+| Upgrade and migration | [upgrade-closeout.py](upgrade-closeout.py), [workspace-paths.py](workspace-paths.py) | Existing decisions, required migration, private paths, directory repair evidence and safe refusal |
+| Sessions and review | [session-lifecycle.py](session-lifecycle.py), [local-review.sh](local-review.sh), [sibling-memory.sh](sibling-memory.sh) | Checkpoints, branch continuity, review fetch, merge and cleanup in temporary repositories |
+| Private tools and trials | [private-tools.py](private-tools.py), [acquisition.py](acquisition.py) | Installed roots, wiki and trial isolation, read-only refusal, raw versioning and receipt integrity |
+| Inventory and file roles | [file-roles.py](file-roles.py), [source-pdf.py](source-pdf.py), [operations.py](operations.py) | Classification, protected source documents, complete producer coverage and dependency edges |
+| Execution and trust | [pipeline-adoption.py](pipeline-adoption.py), [unit-trust.py](unit-trust.py), [caller-expressions.py](caller-expressions.py) | Inherited approvals, exact code changes, rollback and stale results |
+| Human decisions | [research-review.py](research-review.py), [verification.py](verification.py) | Review packets, stale receipts, external processed outputs, scientific approval, empty trial space and provisional reports |
+| Evidence and benchmarks | [provenance.py](provenance.py), [exhibit-benchmark.py](exhibit-benchmark.py), [private-benchmark.py](private-benchmark.py) | Lineage, keyed values, accepted revision, historical evidence and an integrated synthetic scientific review |
+| Link map | [link-map.py](link-map.py), [link-map-example.py](link-map-example.py) | CLI, browser, startup failures, private drafts and worked example |
+| Claims | [numerical-claims.py](numerical-claims.py), [interpretations.py](interpretations.py), [substantive-review.py](substantive-review.py) | Numerical mappings, grouped tables and prose, interpretation history and researcher attestations |
+| Document inventory | [tex-inventory.py](tex-inventory.py), [tex-dependencies.py](tex-dependencies.py) | Candidate targets, nested source tracing, recorder observations and unresolved inputs |
+| Compilation and independence | [build-profiles.py](build-profiles.py), [build-drivers.py](build-drivers.py), [build-coordination.py](build-coordination.py), [build-tex.sh](build-tex.sh), [standalone.py](standalone.py) | Engines, repository drivers, linked targets, external delivery, rollback and independent reproduction |
+
+## Research independence requirements
+
+These stable IDs identify the original research independence checks. A mapping
+identifies coverage. Record pass, failure or skip against the revision tested.
 
 | ID | Requirement | Test and observable result |
 |---|---|---|
@@ -58,3 +79,21 @@ command. The isolation checks use temporary paths and clean environments,
 without an OS sandbox denying access to every other file. Snapshot comparisons
 cover observable state at checkpoints, not transient writes between checks.
 Scientific approval records in these fixtures are synthetic.
+
+
+## Fixture and maintenance policy
+
+- [The example provenance register](fixtures/provenance/PROVENANCE.json) and
+  [its generator](fixtures/provenance/pipeline.py) support provenance and
+  link-map tests. The provenance tool guide also references this register.
+- [The scientific cycle](fixtures/scientific_cycle.py) is imported by the
+  private benchmark test. Keep it with the suite.
+- Run experimental faults and destructive independence checks only inside
+  disposable fixtures. Never point these tests at a live research checkout
+  or clear a real project's trial directory.
+- Keep generated outputs, temporary clones, local plans, session notes and
+  one-off audit reports outside this directory. Preserve reusable regression
+  cases here. Update the feature map when adding or retiring a test.
+- When reporting a run, distinguish synthetic approvals from real research
+  decisions, and document which data, builds and review routes were exercised.
+  The browser test needs loopback access. Report any blocked checks explicitly.

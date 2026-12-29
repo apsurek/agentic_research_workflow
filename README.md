@@ -1,5 +1,12 @@
 # A research workflow with human review
 
+**[Explore the complete feature guide](docs/features.md)** · [Operating procedures](WORKFLOW.md) · [Regression tests](tests/README.md)
+
+The guide covers installation and recovery, Git review, data acquisition,
+scientific approvals, provenance, manuscript builds and the literature wiki.
+Follow [one survey result](docs/features.md#a-survey-result-from-download-to-publication)
+from the original download to a verified paper.
+
 You delegate one research task and approve its scope. The agent starts from the accepted `main`, creates a session branch in its own local clone, commits its changes, and runs the agreed checks. You review the resulting diff and decide whether to merge. **Local Git and GitHub use this same workflow. What you choose for the session is how the branch reaches you and where you approve it.**
 
 | | Local Git | GitHub |
