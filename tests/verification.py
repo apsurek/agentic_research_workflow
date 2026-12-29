@@ -103,7 +103,11 @@ with tempfile.TemporaryDirectory() as tmp:
     def status(expected):
         return json.loads(run("verification","status",expected=expected))
 
-    assert not status(1)["verified"]
+    caps = json.loads(run("verification","capabilities"))
+    assert caps["edition"] == "base" and not caps["docker_required"] and not caps["pro_available"]
+    assert caps["optional"] and set(caps["optional"].values()) == {"not_enabled"}
+    initial_status = status(1)
+    assert not initial_status["verified"] and initial_status["capabilities"] == caps
     group = ["--operation", "table"]
     template = json.loads(run("research_review","template",*group))
     notes = {k: dict.fromkeys(v,"Synthetic fixture") for k,v in template.items()}
@@ -187,6 +191,11 @@ with tempfile.TemporaryDirectory() as tmp:
         cwd=ws,text=True,capture_output=True).stderr
     approved = publication(0, decision)
     assert approved["verified"] and not approved["circulation_authorized"]
+    assert approved["capabilities"] == caps
+    assert not caps["optional"].keys() & approved["checks"].keys()
+    packet = memory/"validation/publication/reviews"/(ready["review_sha256"]+".json")
+    assert "capabilities" not in json.loads(packet.read_bytes())
+    print("PASS Base scientific approval independent of optional Pro capabilities")
     assert publication(0)["publication_readiness"]["scientific_approval"]
     if mounted:
         before = status(0)
@@ -251,7 +260,7 @@ with tempfile.TemporaryDirectory() as tmp:
     for mode in ("draft","work-in-progress","working-paper","fully-verified"):
         run("verification","report","--mode",mode,"--output","result.txt",expected=int(mode=="fully-verified"))
     reports = [json.loads(p.read_text()) for p in (memory/"validation/deliverables").glob("*.json")]
-    assert all(not r["circulation_authorized"] for r in reports)
+    assert all(not r["circulation_authorized"] and r["capabilities"] == caps for r in reports)
     assert {r["mode"] for r in reports if not r["verified"]} == {
         "draft","work-in-progress","working-paper","verification-blocked"}
     print("PASS dependency reruns, identical renewal, different bytes, external drift and provisional reports")

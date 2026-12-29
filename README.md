@@ -2,6 +2,10 @@
 
 **[Explore the complete feature guide](docs/features.md)** · [Operating procedures](WORKFLOW.md) · [Regression tests](tests/README.md)
 
+The current **Base edition** supports native execution and full scientific
+verification without Docker. See [Future features](docs/future-features.md)
+for the proposed Docker-based Pro edition.
+
 The guide covers installation and recovery, Git review, data acquisition,
 scientific approvals, provenance, manuscript builds and the literature wiki.
 Follow [one survey result](docs/features.md#a-survey-result-from-download-to-publication)

@@ -2,6 +2,23 @@
 
 Use this guide to start a project, revise an existing analysis, or transfer work between people or agent sessions. Put it beside the repository’s AGENTS.md. The guide describes how to do the work. AGENTS.md gives the agent its operating instructions. Both files are designed to travel together.
 
+## Workflow capabilities
+
+Base uses native execution and needs no Docker installation or background
+service. Project software and existing sandbox requirements still apply.
+Run `python3 workflow_tools/verification.py capabilities` from the workspace,
+substituting the installed tools directory when necessary. This command
+describes the release without inspecting Docker, executing research code
+or requiring completed registration.
+
+The same capabilities object appears in status and saved publication reports.
+An available scientific verification feature does not mean a project passed.
+Read publication_readiness for the decision. Optional execution controls
+marked not_enabled are separate from mandatory checks and never block Base
+verification. Native execution does not demonstrate independent monitoring
+or isolation of the production process. Preserve all agent sandbox boundaries.
+Pro is planned and cannot be enabled in this release.
+
 ## Install a new workspace
 
 For local Git installation from an available human checkout, run the manage-workspace fresh-install commands from the proposed workflow source. Planning accepts an existing empty workspace directory or prepared sibling repositories. It shows which repositories apply will create. The same commands support projects allowing both review methods when installation uses local review. Use the hosted setup in README.md for a hosted-only source.

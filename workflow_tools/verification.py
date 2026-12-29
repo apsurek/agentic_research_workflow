@@ -14,6 +14,16 @@ from research_review import read, save, digest
 MODES = ("draft", "work-in-progress", "working-paper", "fully-verified")
 
 
+def capabilities():
+    """Describe this release, never infer assurance from software on the host."""
+    return dict(version=1, edition="base", execution="native", docker_required=False,
+                scientific_verification="available", pro_available=False,
+                optional={key: "not_enabled" for key in (
+                    "container_execution", "operation_isolation", "network_isolation",
+                    "runtime_observation", "runtime_reconciliation",
+                    "transactional_publication", "independent_receipts")})
+
+
 def history(ws):
     latest = {}
     folder = ws.record("validation", "approvals/operations")
@@ -448,6 +458,8 @@ def report_for(ws, mode, paths, traces=None, decision=None):
             report["dependency_issues"][target] = findings
     report["deliverables"] = outputs
     readiness(ws, report, proof, mode, decision)
+    # Release metadata is separate from the evidence the researcher approved.
+    report["capabilities"] = capabilities()
     report["diagnostics"] = diagnostics(report)
     if mode == "fully-verified" and not report["verified"]:
         mode = "verification-blocked"
@@ -463,7 +475,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--researcher-production", action="store_true")
     parser.add_argument("--workspace", type=Path)
-    parser.add_argument("action", choices=("status", "retest", "report"))
+    parser.add_argument("action", choices=("status", "retest", "report", "capabilities"))
     parser.add_argument("--mode", choices=MODES, default="draft")
     parser.add_argument("--output", action="append")
     parser.add_argument("--trace", action="append", default=[], metavar="TARGET=SHA256")
@@ -476,6 +488,9 @@ def main():
         require(args.action == "report" and args.mode == "fully-verified" and args.reviewer
                 and args.reference and args.scientific_reply, "Incomplete scientific decision")
         decision = dict(reply=args.scientific_reply, reviewer=args.reviewer, reference=args.reference)
+    if args.action == "capabilities":
+        print(json.dumps(capabilities(), sort_keys=True, indent=2))
+        return 0
     ws = workspace.Workspace.open(args.workspace)
     if args.action == "retest":
         matched = retest(ws, researcher=args.researcher_production)
@@ -486,6 +501,7 @@ def main():
         report = report_for(ws, args.mode, args.output, workspace.unique(t.split("=", 1) for t in args.trace), decision)
     else:
         report, _ = evaluate(ws)
+        report["capabilities"] = capabilities()
     print(json.dumps(report, sort_keys=True, indent=2))
     return int(not report["verified"] and (args.action == "status" or args.mode == "fully-verified"))
 

@@ -108,6 +108,11 @@ justified pattern through the human indirection review. Preserve the warning,
 actual targets, rationale and exact decision. Never infer consent from a
 successful run or use this review to waive a separate registration gap.
 
+This release is Base. Keep Docker optional and never claim Pro safeguards
+for native runs. Use the capabilities report separately from scientific
+approval. If Pro execution is requested, explain that it is unavailable and
+obtain explicit authorization before any native alternative.
+
 Follow WORKFLOW.md under Computational environments. Register the runtime,
 packages and native requirements for new production operations. Present
 changed components and affected results before renewing trust. Keep machine

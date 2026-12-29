@@ -5,6 +5,13 @@ need to make a decision. The [setup guide](../README.md) gets you started.
 [WORKFLOW.md](../WORKFLOW.md) defines the procedures. The linked tool guides
 give commands and file formats. A project uses the versions pinned at installation.
 
+## Base edition
+
+Base includes all scientific review and approval procedures described here.
+It requires no Docker installation. Use the [capability report](../WORKFLOW.md#workflow-capabilities)
+to distinguish available tools from the evidence for a specific run.
+[Future features](future-features.md) describes the proposed Pro expansion.
+
 | I want to… | Start here |
 |---|---|
 | Set up, upgrade, recover or retire a workspace | [Installation and independence](#installation-and-independence) |
