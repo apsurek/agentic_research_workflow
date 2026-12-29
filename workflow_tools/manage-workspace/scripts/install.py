@@ -298,35 +298,34 @@ def check_history(memory, recovery):
     return prior
 
 
-def checkpoint_transition(memory, prior, replacement):
-    """Recognize only the two approved sides of an interrupted replacement."""
-    name = "memory/checkpoint.md"
-    before = prior["files"][name]["content"].encode()
-    after = replacement["files"][name]
-    path = checked_path(memory, "checkpoint.md")
-    check_private(path)
-    if inspect.digest(before) != after["before"] or path.read_bytes() != after["content"].encode():
-        return False
-    entries = inspect.git(memory, "ls-files", "--stage", "--", "checkpoint.md",
-                          check=True).stdout.splitlines()
-    if len(entries) != 1:
-        return False
-    mode, oid, stage, filename = entries[0].split()
-    return (mode == b"100644" and stage == b"0" and filename == b"checkpoint.md"
-            and inspect.git(memory, "cat-file", "blob", oid.decode(), check=True).stdout == before)
-
-
 def check_staging(memory, paths, transition=None):
-    for name in paths:
-        staged = inspect.git(memory, "diff", "--cached", "--quiet", "--", name)
-        if staged.returncode == 0:
-            continue
-        changed = inspect.git(memory, "diff", "--quiet", "--", name)
-        if staged.returncode == 1 and changed.returncode == 0:
-            continue
-        if (staged.returncode == changed.returncode == 1 and name == "checkpoint.md"
-                and transition and checkpoint_transition(memory, *transition)):
-            continue
+    # git diff --quiet can refresh the real index even with --no-optional-locks.
+    # Inspect staged blobs directly, without relying on cached worktree stats.
+    staged = inspect.git(memory, "diff", "--cached", "--no-renames", "--name-only",
+                         "-z", "--", *paths, check=True).stdout
+    for raw in staged.split(b"\0")[:-1]:
+        name = os.fsdecode(raw)
+        path = checked_path(memory, name)
+        entries = inspect.git(memory, "ls-files", "--stage", "-z", "--", name,
+                              check=True).stdout.split(b"\0")[:-1]
+        if len(entries) == 1 and path.is_file():
+            header, filename = entries[0].split(b"\t", 1)
+            mode, oid, stage = header.split()
+            if (filename == raw and mode == b"100644" and stage == b"0"
+                    and not path.stat().st_mode & 0o111):
+                indexed = inspect.git(memory, "cat-file", "blob", oid.decode(), check=True).stdout
+                working = path.read_bytes()
+                if indexed == working:
+                    continue
+                if name == "checkpoint.md" and transition:
+                    prior, replacement = transition
+                    key = "memory/checkpoint.md"
+                    before = prior["files"][key]["content"].encode()
+                    after = replacement["files"][key]
+                    check_private(path)
+                    if (indexed == before and inspect.digest(before) == after["before"]
+                            and working == after["content"].encode()):
+                        continue
         raise ValueError(f"Preserve staged private changes before recovery: {name}")
 
 

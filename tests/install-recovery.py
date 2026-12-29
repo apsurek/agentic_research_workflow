@@ -132,6 +132,8 @@ def exercise(base, stage):
         plan += ["--previous-plan", first]
     else:
         unsafe_evidence(root, archive / "installation.json", plan)
+        # Force stale Git stat metadata even on filesystems with coarse time.
+        os.utime(archive / "installation.json", (1000000000, 1000000000))
         path = root / "AGENTS.md"
         old = path.read_bytes()
         path.write_text("user edit")
