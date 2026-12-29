@@ -68,6 +68,9 @@ def exercise(tmp):
     run("git", "-C", repo, "add", "paper")
     (repo / "paper").write_text("unstaged")
     (repo / "ignored").write_text("keep")
+    (repo / "nested").mkdir()
+    (repo / "nested/untracked").write_text("preserve")
+    (repo / "nested/ignored").write_text("preserve too")
     (repo / "new").write_text("untracked")
     for folder in ["memory", "wiki"]:
         init(root / folder)
@@ -91,7 +94,8 @@ def exercise(tmp):
     def execute(action="apply", error=None, digest=None):
         return run(*cli, action, root, plan, "--sha256", digest or sha, error=error)
     def snapshot():
-        return ({p.name: p.read_bytes() for p in repo.iterdir() if p.is_file()},
+        return ({str(p.relative_to(repo)): (p.lstat().st_mode, p.read_bytes() if p.is_file() else None)
+                 for p in repo.rglob("*") if ".git" not in p.relative_to(repo).parts},
                 (repo / ".git/index").read_bytes(), run("git", "-C", repo, "show-ref"),
                 run("git", "-C", repo, "symbolic-ref", "HEAD"))
 

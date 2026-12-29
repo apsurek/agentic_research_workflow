@@ -45,9 +45,9 @@ with tempfile.TemporaryDirectory() as tmp:
     evidence = refs/"evidence"
     evidence.mkdir(parents=True)
     doc = human/"paper.tex"
-    doc.write_text("\\documentclass{article}\n\\begin{document}\n\\input{table}\n\\end{document}\n")
+    doc.write_text("\\documentclass{article}\n\\begin{document}\nThe observed share was 0.5.\n\\input{table}\n\\end{document}\n")
     table = human/"table.tex"
-    table.write_text("\\label{tab:a} 0.5\n")
+    table.write_text("\\begin{table}\\label{tab:a} 0.5\\end{table}\n")
     data = human/"results.csv"
     data.write_text("id,b\nx,0.5\n")
     commit(human)
@@ -106,6 +106,9 @@ with tempfile.TemporaryDirectory() as tmp:
         coverage.write_text(json.dumps({"targets":{"paper":{"review":"One included exhibit",
             "candidates":{"tab:a":"results.csv"}}}}))
         assert benchmarks(ws,"paper")["comparisons"]["tab:a"]["reference"] == token
+        sys.path.insert(0, str(source/"tests/fixtures"))
+        from scientific_cycle import exercise
+        exercise(root, token)
         (root/"research/results.csv").write_bytes(changed.read_bytes())
         try:
             benchmarks(ws,"paper")
