@@ -225,6 +225,14 @@ For the current status use [verification.py](../workflow_tools/verification.py).
 outputs. Use [the pipeline procedure](../workflow_tools/pipeline/SKILL.md#propagate-review-decisions)
 to decide which is appropriate.
 
+## Integrated scientific review
+
+Use [the compact report](../WORKFLOW.md#integrated-scientific-review) to see
+the first action, scientific decisions, changed results and grouped agent
+work. Compare a prior private report by its SHA-256. Every blocker remains
+visible and the full record links source groups to their original findings.
+Optional Pro capabilities remain outside scientific approval.
+
 ## Code use and retirement
 
 The [code-use review](../WORKFLOW.md#code-use-and-retirement) identifies

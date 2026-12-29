@@ -16,6 +16,7 @@ Start with [running the suite](#running-the-suite) or find a test below.
 | Dataset registration | [dataset-register.py](dataset-register.py) | Portable resolution, schema drift, planned fields, path confinement and missing registration |
 | Static dependencies | [static-dependencies.py](static-dependencies.py), [indirection-review.py](indirection-review.py) | Python, R and notebook parsing, Git baseline, package and operation checks |
 | Computational environments | [runtime-evidence.py](runtime-evidence.py), [verification.py](verification.py) | Python and R packages, native library drift, execution receipts and renewal |
+| Integrated review | [integrated-review.py](integrated-review.py), [verification.py](verification.py), [private-benchmark.py](private-benchmark.py) | Blocker preservation, comparisons, researcher questions, approval and drift across an installed scientific cycle |
 | Code use | [code-use.py](code-use.py) | Cross-cell references, coverage evidence, planned variables, decisions, retirement and stale reviews |
 | Execution and trust | [pipeline-adoption.py](pipeline-adoption.py), [unit-trust.py](unit-trust.py), [caller-expressions.py](caller-expressions.py) | Inherited approvals, exact code changes, rollback and stale results |
 | Human decisions | [research-review.py](research-review.py), [verification.py](verification.py) | Review packets, stale receipts, external processed outputs, Base approval without Pro, empty trial space and provisional reports |

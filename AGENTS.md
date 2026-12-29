@@ -119,6 +119,12 @@ changed components and affected results before renewing trust. Keep machine
 evidence private and preserve Rule 12 for legacy work. Never install or
 upgrade software merely to obtain a passing environment record.
 
+Start deliverable review with the integrated scientific review in WORKFLOW.md.
+Present material changes, unresolved scientific questions and prepared
+decisions first. Group repeated findings by cause and source. Retain every
+blocker and show the underlying evidence before seeking approval. Never
+treat a summary, an unchanged report or silence as authorization.
+
 Run the code-use audit in WORKFLOW.md before final verification. Investigate
 candidates across operations, dataset products and planned consumers. Label
 validation and unit tests and document their invariants. Distinguish missing

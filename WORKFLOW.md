@@ -1283,3 +1283,57 @@ until resolved. Obtain separate authorization, remove confirmed dead code on
 a review branch, update registers, rerun affected operations, compare outputs
 and rescan. Keep the old review and Git history. Never remove a branch solely
 because one sample failed to exercise it.
+
+## Integrated scientific review
+
+Use the installed tools directory for this workspace. For a draft or working
+paper start with a compact report. Supply every requested deliverable with
+--output and use current build trace digests for registered TeX targets.
+
+```sh
+python3 workflow_tools/verification.py report --mode working-paper \
+  --output paper.pdf --trace "paper=$TRACE" --summary
+```
+
+The first line gives the private evidence path. The JSON includes report_sha256,
+the digest of the complete saved report. To see what changed, use a previous
+report for exactly the same deliverables in this workspace.
+
+```sh
+python3 workflow_tools/verification.py report --mode working-paper \
+  --output paper.pdf --trace "paper=$TRACE" --summary --since "$PREVIOUS_REPORT_SHA256"
+```
+
+Comparison requires an integrated report. The tool verifies the prior contents,
+rejects mismatched output sets and retains continuing blockers alongside opened
+and cleared ones. A changed source group can reflect changed evidence, new work
+or resolution. Check the underlying records. Report timestamps alone do not
+change the scientific review digest.
+
+1. Check mode and publication_status separately. A provisional report can
+   succeed while final verification remains blocked. Start with first_action
+   and investigate_first. Trace changed inputs to every affected operation,
+   inspect numerical discrepancies, and check any rejected decisions. Retesting
+   still requires the applicable authorization.
+2. Present outstanding researcher questions with evidence and any prior
+   interpretation. Present the full scientific packet before asking for a
+   decision. Use its review_sha256 for scientific approval, never report_sha256.
+   Do not approve or circulate anything from the summary alone.
+3. Work through agent_tasks in order. Each blocker appears in one task.
+   Investigate registration gaps before attributing downstream failures.
+   Prepare code-use and indirection reviews where appropriate. Check
+   environments, execution receipts and relevant build traces. Retain
+   every table and prose check. Investigative work counts are not approval
+   requests. Missing registration may prevent discovery of additional work.
+4. In the full JSON, integrated_review.sources groups open findings once per
+   source file. Each dependencies entry is a zero-based index into
+   static_dependencies.findings. Each code_groups entry is a key in
+   code_use.groups. Consult diagnostics for table and prose worklists,
+   claim links and per-check actions. A previously reviewed warning remains
+   in its original record. Review preparation also lists separate schema
+   reviews and outstanding retirement groups.
+
+Omit --summary to print the complete report. The integrated view is derived
+after the existing scientific checks and approval digest. Sorting, grouping
+and comparison cannot clear findings or create decisions. Rule 12, the
+existing exit codes and Base capability limits continue to apply.
