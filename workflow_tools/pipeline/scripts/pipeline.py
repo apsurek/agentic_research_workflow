@@ -271,6 +271,10 @@ def execute(flow, selected, mounts, run_dir):
                     subprocess.run(cmd, cwd=cwd, check=True)
                     for check in step.get("checks", []):
                         subprocess.run(check, cwd=cwd, check=True)
+                    if (flow.binding(key) != entry["execution_sha256"]
+                            or digest(inside(flow.root, step["script"])) != entry["script_sha256"]
+                            or inputs != {i: digest(flow.path(i, mounts)) for i in step["inputs"]}):
+                        raise ValueError(f"{key}: execution inputs changed during run")
                     entry["outputs"] = {i: digest(p) for i, p in zip(step["outputs"], outputs)}
                 entry["status"] = "ok"
             finally:

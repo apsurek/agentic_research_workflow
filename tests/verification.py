@@ -193,3 +193,18 @@ with tempfile.TemporaryDirectory() as tmp:
         rerun()
         assert status(0)["verified"]
     print("PASS reapproval blocked for stale 7, rerun produced 8, transitive component drift")
+
+    # Simulate an edit between execution and recording the outputs.
+    manifest = memory/"inventory/PIPELINE.json"
+    plan = json.loads(manifest.read_bytes())
+    plan["steps"]["clean"]["checks"] = [[sys.executable, "-c",
+        "open('version.txt','w').write('4')"]]
+    write(manifest, plan)
+    (repo/"mid.txt").write_text("previous")
+    failed = subprocess.run([sys.executable,"-B",tools/(pipeline+".py"),"run","--repo",repo,
+                             "--step","clean","--mount","data="+str(external)],cwd=ws,
+                            capture_output=True,text=True)
+    assert failed.returncode and "execution inputs changed during run" in failed.stderr, failed
+    assert (repo/"mid.txt").read_text()=="previous"
+    assert json.loads((memory/"validation/runs/clean.json").read_bytes())["status"]=="failed"
+    print("PASS mid-run dependency drift blocked and prior output restored")
