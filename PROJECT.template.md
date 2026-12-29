@@ -34,7 +34,7 @@ Enter the exact file or directory for each applicable role. Split rows when sour
 
 ## TeX targets
 
-Register each standalone document by its PROJECT.json target ID and research role. Record “None” when the project has no TeX targets.
+Register each standalone document by its PROJECT.json target ID and research role. Link to the research README or equivalent instructions. Record the compilation command, working directory, dependencies, prepared inputs and output location. List regeneration separately and flag missing instructions. Record “None” when the project has no TeX targets.
 
 {{tex_target_roles}}
 

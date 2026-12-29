@@ -68,6 +68,29 @@ require private profiles, approval records or workflow software to compile
 a standalone research checkout. Compile existing publication inputs separately
 from empirical regeneration. PDF tracking is a project decision.
 
+### Standalone reproduction check
+
+Use a disposable export of the intended research revision. Exclude legacy
+management files, private settings, caches, Git metadata and prior target
+PDFs. Preserve research inputs, including PDFs embedded in the manuscript.
+Start with a clean home and environment, outside the installed workspace.
+Run the documented research command with only the documented dependencies.
+Check the recorder, warnings, output pages and changes to the entire export,
+including ignored files. Compare with a managed build from the same inputs
+and engine. Report any discrepancies and any undocumented commands used.
+
+Test compilation with prepared inputs first. Test regeneration separately
+only within the approved research scope and with authorized data. Report
+missing data or instructions explicitly. A successful compilation alone
+does not establish empirical reproducibility. Keep installation and upgrade
+read-only with respect to research documentation. Propose any necessary
+README or script changes separately.
+
+The example in examples/standalone runs both steps. To reuse its executable
+from a private script profile with the default source directory, configure
+compile.sh as the profile script with no arguments. A standalone caller
+passes the output directory as argument one.
+
 Existing targets retain the latexmk-pdf default using pdfLaTeX, the entry
 file's parent directory, latexmk's bibliography and multipass handling,
 workspace tex-build scratch storage and a research-relative PDF. The

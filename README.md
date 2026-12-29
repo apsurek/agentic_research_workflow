@@ -12,6 +12,11 @@ A **clone** is the agent’s local working copy in either case. A GitHub **fork*
 
 Start with a one-line documentation change in a disposable repository. Once you have seen the full review cycle work, repeat the setup in your research project.
 
+For a working example of a paper that can be built independently, copy
+[the standalone research example](examples/standalone/README.md) into an
+empty directory with its sibling files. Its README separates compilation
+from regenerating the result.
+
 ## Get the workflow
 
 Clone the [canonical workflow repository](https://github.com/apsurek/agentic_research_workflow) or use an existing local checkout of it. Keep the workflow and research project in separate directories. Choose one clone command below.

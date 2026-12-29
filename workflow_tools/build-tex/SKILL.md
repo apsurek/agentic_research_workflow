@@ -14,6 +14,9 @@ including their commands and any absolute writes. Use a compilation-only
 entry point with TEX_SOURCE, TEX_OUTPUT_DIR and TEX_TARGET. A temporary
 checkout isolates ordinary relative writes but cannot confine untrusted code.
 Require the PDF, log and recorder and keep empirical regeneration separate.
+For an independence check, follow Standalone reproduction check in WORKFLOW.md.
+Compare the documented research-only build against the managed build. Identify
+missing instructions, required private data and untested regeneration explicitly.
 See Build TeX drafts in WORKFLOW.md for the private profile contract.
 
 Invoke the bundled script with one ID, several IDs, or --all. Example:
