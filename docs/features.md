@@ -225,6 +225,15 @@ For the current status use [verification.py](../workflow_tools/verification.py).
 outputs. Use [the pipeline procedure](../workflow_tools/pipeline/SKILL.md#propagate-review-decisions)
 to decide which is appropriate.
 
+## Code use and retirement
+
+The [code-use review](../WORKFLOW.md#code-use-and-retirement) identifies
+possible unused imports, calculations and fields, branches needing evidence,
+tests and validation guards. It accepts optional line and branch evidence
+without requiring monitoring software. Investigate downstream use and schema
+commitments before proposing retirement. One decision can cover all listed
+items in a file. Open cases affect final verification only.
+
 ## Computational environments
 
 [Runtime recording](../WORKFLOW.md#computational-environments) captures Python

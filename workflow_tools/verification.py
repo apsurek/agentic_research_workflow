@@ -303,10 +303,13 @@ def benchmarks(ws, target):
 
 def readiness(ws, report, proof, mode, decision):
     import datasets
+    import code_use
+    report["code_use"] = code_use.audit(ws)
     import static_dependencies
     report["static_dependencies"] = static_dependencies.audit(ws, proof.get("register"))
     report["datasets"] = datasets.audit(ws, proof.get("register"))
-    checks = {"static_dependencies": report["static_dependencies"]["complete"],
+    checks = {"code_use": report["code_use"]["complete"],
+              "static_dependencies": report["static_dependencies"]["complete"],
               "datasets": report["datasets"]["complete"],
               "operations": report["verified"], "outputs": bool(report["deliverables"])
               and not report.get("unregistered_deliverables")}
@@ -398,7 +401,8 @@ def diagnostics(report):
             prose_needing_investigation=open_prose, prose_interpretations=linked_prose,
             related_interpretations=linked, uncovered_sources=interpretation.get("uncovered", []))
     ready = report["publication_readiness"]
-    actions = {"environments":"Register, review or retest the affected operation environments",
+    actions = {"code_use":"Review unused code and branch findings and retire approved obsolete code",
+               "environments":"Register, review or retest the affected operation environments",
                "static_dependencies":"Inspect unresolved source dependencies by operation and selector",
                "datasets":"Resolve the dataset registration issues in this report",
                "operations":"Assign unclaimed code and resolve operation reviews",

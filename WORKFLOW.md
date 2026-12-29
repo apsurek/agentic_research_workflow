@@ -1188,3 +1188,96 @@ outputs for all affected steps. A changed result requires investigation
 and fresh applicable decisions. A new scientific publication decision is
 separate. A missing or unavailable environment blocks final verification
 for executable steps. Continue authorized legacy work under Rule 12.
+
+## Code use and retirement
+
+Start with `python3 workflow_tools/code_use.py --summary` from the workspace.
+Use the actual installed tools folder. Omit --summary for details and add
+--strict for a nonzero exit on outstanding work. Final verification requires
+accounted findings and no outstanding retirements. Rule 12 preserves authorized
+execution, compilation and preliminary reports. This check neither executes
+research code nor changes research files.
+
+### Investigate before proposing changes
+
+Inspect Python and R scripts, notebook cells and fenced R chunks in R Markdown
+or Quarto. Static checks use names within the source, including other parseable
+Python cells. They cannot establish runtime use, precise scope, dynamic dispatch
+or downstream consumption. Python checks include unused imports, adjacent
+overwrites and simple unreachable paths. R package declarations need review
+because packages can supply functions without an explicit namespace. Unsupported
+or unparseable sources remain visible. Trace likely omissions through helpers,
+subsequent regressions, exported datasets and consumers. Ask the researcher
+about missing merges, variables or alternative specifications.
+
+Group the work by file and explain each proposed disposition. Show the
+relevant operation, code, evidence and consequences. A matching registered
+producer and field can supply schema context. Confirm the field belongs to
+that product. A planned use requires a named consumer and later reconsideration.
+A released dataset may itself be the product. Label defensive checks and
+unit tests and exercise failure cases using appropriate fixtures. Preserve
+exploratory history privately. Other provenance and approval gates still apply.
+
+### Optional evidence
+
+Base requires no coverage package. Missing measurement means unknown. Review
+unmeasured branches using documented evidence or justified conditional use.
+Where available, normalize a coverage tool's line and branch data into the
+following JSON in the private validation area under
+`code-use/coverage/<source-sha256>.json`. Obtain the digest from the exact
+source measured. Retain the original report and run reference privately.
+Use one-based lines and branch pairs of source and destination line numbers.
+A negative destination denotes exit. Use cell review for notebooks.
+
+```json
+{
+  "file": "code/clean.py",
+  "source_sha256": "<full SHA-256>",
+  "scope": "production",
+  "reference": "run identifier and retained report",
+  "executed_lines": [1, 2, 4],
+  "missing_lines": [3],
+  "executed_branches": [[2, 4]],
+  "missing_branches": [[2, 3]]
+}
+```
+
+Use scope test for test-only evidence. Only production evidence with at least
+two observed destinations and no missing edge at that line can account for a
+simple branch automatically. Investigate reported misses. The tool checks
+identity and consistency, without authenticating the origin of supplied data.
+Coverage of a line does not prove its scientific necessity or correctness.
+
+### Record a grouped disposition
+
+Register the operation and code units before review. Use the digest from
+outstanding as GROUP. Save the template privately and fill in each role,
+reason and evidence reference, preserving the original finding and order.
+Choose used, conditional, validation, unit-test, planned-use, published-field
+or retire. Specify invariant for checks and tests, consumer for planned-use
+and dataset for published-field. Use the configured private validation
+directory in place of the default below.
+
+```sh
+mkdir -p memory/validation/code-use/notes
+python3 workflow_tools/code_use.py --group "$GROUP" > memory/validation/code-use/notes/review.json
+# After filling the notes, preview the exact packet
+python3 workflow_tools/code_use.py --group "$GROUP" --notes review.json
+```
+
+Present every item and the SHA-256 to the researcher. For chat require
+`APPROVE USE <digest>` and preserve the exact reply and message reference.
+Alternatively the researcher can use the interactive terminal.
+
+```sh
+python3 workflow_tools/code_use.py --group "$GROUP" --notes review.json --reviewer "$reviewer" --reference "$message" --reply "$reply"
+python3 workflow_tools/code_use.py --group "$GROUP" --notes review.json --reviewer "$reviewer" --interactive
+```
+
+Chat identity is attested. These private decisions are specific to the file,
+findings, evidence and mappings. Changes reopen affected groups. Separate
+logical-unit approvals still operate independently. A retire item stays open
+until resolved. Obtain separate authorization, remove confirmed dead code on
+a review branch, update registers, rerun affected operations, compare outputs
+and rescan. Keep the old review and Git history. Never remove a branch solely
+because one sample failed to exercise it.

@@ -56,8 +56,9 @@ with tempfile.TemporaryDirectory() as tmp:
         (repo / path).parent.mkdir(parents=True)
         if op == "clean":
             expression += " + int(os.getenv('OMP_NUM_THREADS') == '7')"
-        (repo / path).write_text(f"import os\nopen('{out}.txt','w').write(str({expression}))\n")
-        units[op] = {path: ["import:os", "statement"]}
+        header = "import os\n" if op == "clean" else ""
+        (repo / path).write_text(f"{header}open('{out}.txt','w').write(str({expression}))\n")
+        units[op] = {path: ["import:os", "statement"] if header else ["statement"]}
         steps[op] = dict(script=path, inputs=[inp], outputs=[out], purpose=op,
                          command=[sys.executable, "-B", "{script}"], anchor="write")
         components = dict(input=["data:input.txt" if op == "clean" else "mid.txt"], implementation=[op])
@@ -179,6 +180,9 @@ with tempfile.TemporaryDirectory() as tmp:
     probe = repo / "unassigned.py"
     probe.write_text("open('untracked.csv')\n")
     assert "static_dependencies" in publication()["publication_readiness"]["blockers"]
+    run("verification", "report", "--mode", "working-paper", "--output", "result.txt")
+    probe.write_text("unused = 1\n")
+    assert "code_use" in publication()["publication_readiness"]["blockers"]
     run("verification", "report", "--mode", "working-paper", "--output", "result.txt")
     probe.unlink()
     waiting = publication()

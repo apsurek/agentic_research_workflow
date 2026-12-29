@@ -119,6 +119,13 @@ changed components and affected results before renewing trust. Keep machine
 evidence private and preserve Rule 12 for legacy work. Never install or
 upgrade software merely to obtain a passing environment record.
 
+Run the code-use audit in WORKFLOW.md before final verification. Investigate
+candidates across operations, dataset products and planned consumers. Label
+validation and unit tests and document their invariants. Distinguish missing
+measurements from unexecuted paths. Present grouped evidence before human
+review. Preserve investigation history. A retirement decision alone never
+authorizes deletion. Keep Rule 12 in force.
+
 Run the static dependency audit described in WORKFLOW.md before proposing
 production code changes and before final verification. Investigate new
 findings, including indirect paths and imports. Report unresolved legacy
