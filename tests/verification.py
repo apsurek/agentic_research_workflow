@@ -65,6 +65,8 @@ with tempfile.TemporaryDirectory() as tmp:
         p = subprocess.run([sys.executable, "-B", tools/(tool+".py"), *args],
                            cwd=ws, text=True, capture_output=True)
         assert p.returncode == expected, (args, p.stderr, p.stdout[-900:])
+        if args[0] == "status":
+            assert p.stdout, p.stderr
         return p.stdout
 
     def status(expected):
@@ -78,7 +80,7 @@ with tempfile.TemporaryDirectory() as tmp:
     token = run("research_review","prepare",*group,"--notes","test.json").split("Review SHA-256 ")[1].strip()
     run("research_review","chat",token,"--reviewer","Fixture","--reply","APPROVE "+token,
         "--reference","synthetic")
-    assert status(0)["verified"]
+    assert status(1)["final_review"]["result.txt"]["needs_review"]  # No run yet
     script = repo / steps["clean"]["script"]
     initial = script.read_bytes()
     script.write_bytes(initial + b"# unassigned\n")
@@ -110,6 +112,11 @@ with tempfile.TemporaryDirectory() as tmp:
     assert "execution" in publication()["publication_readiness"]["blockers"]
     receipt.write_bytes(original)
     assert publication(0)["verified"]
+    legacy = json.loads(original)
+    legacy.pop("execution_sha256")
+    write(receipt, legacy)
+    assert "execution" in publication()["publication_readiness"]["blockers"]
+    receipt.write_bytes(original)
     print("PASS exact scientific approval, receipt drift, circulation separation")
     dep.write_text("bad")
     run("verification","retest",expected=1)
@@ -132,3 +139,57 @@ with tempfile.TemporaryDirectory() as tmp:
     assert {r["mode"] for r in reports if not r["verified"]} == {
         "draft","work-in-progress","working-paper","verification-blocked"}
     print("PASS dependency reruns, identical renewal, different bytes, external drift and provisional reports")
+
+    # Restore the inputs before replaying the Stage 9 false positive.
+    raw.write_text("7")
+    pipeline = "pipeline/scripts/pipeline"
+    def rerun():
+        run(pipeline, "run", "--repo", str(repo), "--target", "paper", "--mount", "data="+str(external))
+
+    def approve_current():
+        template = json.loads(run("research_review","template",*group))
+        write(memory/"validation/reviews/test.json",
+              {k:dict.fromkeys(v,"Fixture reassessment") for k,v in template.items()})
+        token = run("research_review","prepare",*group,"--notes","test.json").split("Review SHA-256 ")[1].strip()
+        run("research_review","chat",token,"--reviewer","Fixture","--reply","APPROVE "+token,
+            "--reference","synthetic")
+
+    # Create successful receipts for 7 with version 2.
+    dep.write_text("2")
+    rerun()
+    dep.write_text("3")
+    approve_current()
+    assert (repo/"result.txt").read_text()=="7"
+    assert status(1)["final_review"]["result.txt"]["needs_review"]
+    stale = publication()
+    assert set(stale["execution"]["issues"]) == {"clean","table"}
+    assert "execution" in stale["publication_readiness"]["blockers"]
+    decision[-1] = "APPROVE SCIENCE "+stale["publication_readiness"]["review_sha256"]
+    refused = subprocess.run([sys.executable,"-B",tools/"verification.py",*strict,*decision],
+                             cwd=ws,capture_output=True,text=True)
+    assert refused.returncode and "Resolve verification blockers" in refused.stderr
+    rerun()
+    assert (repo/"result.txt").read_text()=="8"
+    assert not publication()["verified"]  # The reviewer saw 7.
+    approve_current()
+    assert publication()["publication_readiness"]["status"]=="awaiting-researcher"
+
+    # Editing any upstream unit must also invalidate the downstream receipt,
+    # even when all data, scripts and output bytes remain unchanged.
+    register = memory/"inventory/operations/register.json"
+    spec = json.loads(register.read_bytes())
+    for role in ("helper","configuration","invocation"):
+        spec["operations"]["clean"]["components"][role] = [role]
+        spec["units"][role] = {role+".txt":["file"]}
+        (repo/(role+".txt")).write_text("one")
+    write(register,spec)
+    rerun()
+    approve_current()
+    assert status(0)["verified"]
+    for role in ("helper","configuration","invocation"):
+        (repo/(role+".txt")).write_text("two")
+        approve_current()
+        assert set(publication()["execution"]["issues"])=={"clean","table"}
+        rerun()
+        assert status(0)["verified"]
+    print("PASS reapproval blocked for stale 7, rerun produced 8, transitive component drift")

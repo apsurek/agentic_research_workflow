@@ -68,7 +68,11 @@ class Pipeline:
     def __init__(self, repo, *, inventory=False):
         self.root = repo.resolve()
         project = read(project_path(self.root))
-        self.doc = read(Records(self.root).path("pipeline", project))
+        self.records = Records(self.root)
+        self.manifest = self.records.path("pipeline", project)
+        raw = self.manifest.read_bytes()
+        self.pipeline_hash = hashlib.sha256(raw).hexdigest()
+        self.doc = json.loads(raw, object_pairs_hook=unique)
         validate(self.doc, read(Path(__file__).resolve().parents[1] / "schema.json"))
         self.art = self.doc["artifacts"]
         self.steps = self.doc["steps"]
@@ -163,6 +167,14 @@ class Pipeline:
                     if actual.is_relative_to(self.root) and actual not in declared:
                         raise ValueError(f"{key}, {step['script']}:{line}: undeclared input {ref}")
 
+    def binding(self, key):
+        if digest(self.manifest) != self.pipeline_hash:
+            raise ValueError("Pipeline changed after loading")
+        if self.records.ws is None:
+            return None
+        from operations import run_binding
+        return run_binding(self.records.ws, key, self.pipeline_hash)
+
     def select(self, target, step, only):
         if only and not step:
             raise ValueError("--only requires --step")
@@ -242,6 +254,7 @@ def execute(flow, selected, mounts, run_dir):
             )
             entry["script_sha256"] = digest(inside(flow.root, step["script"]))
             try:
+                entry["execution_sha256"] = flow.binding(key)
                 inputs = {i: digest(flow.path(i, mounts)) for i in step["inputs"]}
                 entry["inputs"] = inputs
                 for i, h in inputs.items():
@@ -343,6 +356,7 @@ def main():
                 receipt["status"] != "ok"
                 or set(receipt["inputs"]) != set(s["inputs"])
                 or set(receipt["outputs"]) != set(s["outputs"])
+                or receipt.get("execution_sha256") != f.binding(k)
                 or receipt["command"] != f.command(k)
                 or receipt.get("script_sha256") != digest(inside(f.root, s["script"]))
                 or any(

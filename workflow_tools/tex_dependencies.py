@@ -162,6 +162,12 @@ def trace(ws, source, build=None, pdf=None, *, cwd=None, mirror=None):
             problems.append("Missing upstream evidence: " + op)
         for parent in entry["depends_on"]:
             upstream(parent)
+    # Include producer units even when a helper is absent from the TeX recorder.
+    from build_profiles import output_keys
+    for target, name in output_keys(ws.config).items():
+        if ws.config["tex"]["targets"][target]["source"] == identify(source):
+            for producer in audit["producers"].get(name, []):
+                upstream(producer)
     nodes = {}
     for path in sorted(static | observed):
         name = identify(path)

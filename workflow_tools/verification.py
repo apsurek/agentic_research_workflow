@@ -8,7 +8,7 @@ from pathlib import Path
 import sys
 
 import workspace
-from operations import inventory, fingerprint, require
+from operations import inventory, fingerprint, require, execution_bindings
 from research_review import read, save, digest
 
 MODES = ("draft", "work-in-progress", "working-paper", "fully-verified")
@@ -105,7 +105,8 @@ def evaluate(ws):
         hashes[op] = token
         if set(ops[op]["outputs"]) & set(spec["final_outputs"]) and why:
             why.append("renew final output review")
-    proof = dict(register=spec, reviews=hashes, files=audit["sha256"],
+    bindings = execution_bindings(spec, audit["units"], audit["pipeline_sha256"], profile)
+    proof = dict(register=spec, reviews=hashes, files=audit["sha256"], execution=bindings,
                  pipeline=audit["pipeline_sha256"], profile=profile, dependencies=pending)
     comparison = ws.record("validation", f"comparisons/{digest(proof)}.json")
     renewed = False
@@ -118,6 +119,13 @@ def evaluate(ws):
         else:
             for op in consumers:
                 reasons[op].append("retest required: " + uid)
+    # Operation review is distinct from a current run. Keep the retest path
+    # open while dependency comparison is pending, even for a first run.
+    if proof["pipeline"] and (not pending or renewed) and audit["complete"]:
+        runs = execution(ws, proof, spec["final_outputs"])
+        for op, issue in runs["issues"].items():
+            if op in reasons:
+                reasons[op].append("execution: " + issue)
     for op in order:
         for parent in graph[op]:
             if reasons[parent]:
@@ -175,10 +183,11 @@ def retest(ws):
         raise ValueError(f"Rerun failed, automatic renewal blocked: {exc}") from exc
     after, observed = evaluate(ws)
     checks = {k: read(workspace.below(runs, k + ".json")) for k in selected}
-    identical = (proof == observed and not any(after["coverage"].values())
-                 and all(r["status"] == "ok" and all(
-                     proof["files"][flow.art[i]["path"]] == h for i, h in r["outputs"].items())
-                         for r in checks.values()))
+    identical = proof == observed and not any(after["coverage"].values()) and all(
+        r["status"] == "ok" and r.get("execution_sha256") == proof["execution"][k]
+        and all(proof["files"][flow.art[i]["path"]] == h for i, h in r["outputs"].items())
+        for k, r in checks.items()
+    )
     record = dict(proof=proof, observed=observed["files"], receipts=checks, identical=identical)
     name = digest(proof) if identical else digest(record)
     save(ws.record("validation", f"comparisons/{name}.json"), record)
@@ -193,7 +202,7 @@ def execution(ws, proof, outputs):
     operations = proof["register"]["operations"]
     steps, issues = {}, {}
     from build_profiles import output_keys
-    pdfs = set(output_keys(ws.config).values()) & outputs.keys()
+    pdfs = set(output_keys(ws.config).values()).intersection(outputs)
     if proof["pipeline"]:
         sys.path.insert(0, str(Path(__file__).parent / "pipeline/scripts"))
         from pipeline import Pipeline
@@ -211,6 +220,8 @@ def execution(ws, proof, outputs):
                         and set(op["outputs"]) == {flow.art[k]["path"] for k in step["outputs"]},
                         "Pipeline differs from reviewed operation")
                 receipt = read(ws.record("validation", f"runs/{name}.json"))
+                require(receipt.get("execution_sha256") == proof["execution"][name],
+                        "Missing or stale implementation evidence, rerun the step")
                 require(receipt["step"] == name and receipt["status"] == "ok"
                         and receipt["command"] == flow.command(name)
                         and receipt["cwd"] == str(ws.source(step.get("cwd", ".")))

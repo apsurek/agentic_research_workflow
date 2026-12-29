@@ -89,6 +89,9 @@ def inventory(ws, spec):
         flow = json.loads(pipeline.read_bytes(), object_pairs_hook=workspace.unique)
         required.update(a["path"] for a in flow["artifacts"].values() if a["role"] == "generated")
         code.update(step["script"] for step in flow["steps"].values())
+    from build_profiles import output_keys
+    deliverables = set(output_keys(ws.config).values())
+    required.update(deliverables)
     declared = names(spec["outputs"])
     finals = names(spec["final_outputs"])
     require(finals <= declared, "Unknown final outputs")
@@ -156,6 +159,7 @@ def inventory(ws, spec):
         if roles[name]["role"] == "unresolved" and name not in hashes:
             roles[name]["legacy_note"] = other[name]
     issues = {
+        "missing_final_outputs": sorted(deliverables - finals),
         "unreachable_operations": sorted(operations.keys() - live),
         "source_errors": errors,
         "missing_selectors": [],
@@ -174,6 +178,53 @@ def inventory(ws, spec):
     return dict(roles=roles, units=records, fragments=sources, pipeline_sha256=fingerprint(pipeline) if pipeline.exists() else None,
                 register=spec, sha256=hashes, code=sorted(code), producers=producers,
                 owners=owners, issues=issues, complete=bool(operations) and not any(issues.values()))
+
+
+def execution_bindings(spec, units, pipeline_hash, profile_hash):
+    """Bind each operation to its exact logical units and transitive parents."""
+    result = {}
+    ops = spec["operations"]
+    graph = {k: v["depends_on"] for k, v in ops.items()}
+    for key in TopologicalSorter(graph).static_order():
+        entry = ops[key]
+        ids = {u for role, group in entry["components"].items() if role != "input" for u in group}
+        evidence = dict(version=1, operation=key, definition=entry,
+                        pipeline=pipeline_hash, profile=profile_hash,
+                        parents={k:result[k] for k in graph[key]},
+                        units={u:dict(selectors=spec["units"][u], sha256=units[u]["sha256"])
+                               for u in ids})
+        result[key] = hashlib.sha256(json.dumps(evidence, sort_keys=True).encode()).hexdigest()
+    return result
+
+
+def run_binding(ws, key, pipeline_hash):
+    """Read only the units needed for this step, including its prerequisites."""
+    register = ws.record("inventory", "operations/register.json")
+    if not register.exists():
+        return None
+    spec = json.loads(register.read_bytes(), object_pairs_hook=workspace.unique)
+    if key not in spec["operations"]:
+        return None
+    ops, mapping, sources = {}, {}, {}
+    pending = [key]
+    while pending:
+        name = pending.pop()
+        if name in ops:
+            continue
+        entry = ops[name] = spec["operations"][name]
+        pending.extend(entry["depends_on"])
+        for role, ids in entry["components"].items():
+            if role != "input":
+                for uid in ids:
+                    mapping[uid] = spec["units"][uid]
+    for filename in {path for paths in mapping.values() for path in paths}:
+        path = ws.external(filename) if ":" in filename else ws.source(filename)
+        sources[filename] = source_units.extract(path, fingerprint(path))
+    issues = {"missing_selectors": []}
+    units = source_units.reconcile(mapping, {}, sources, issues)
+    require(not issues["missing_selectors"], f"Missing execution units for {key}")
+    return execution_bindings(dict(operations=ops, units=mapping), units, pipeline_hash,
+                              fingerprint(ws.profiles["PROJECT.json"]))[key]
 
 
 def main():

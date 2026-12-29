@@ -45,6 +45,41 @@ with tempfile.TemporaryDirectory() as tmp:
     spec["final_outputs"] = ["panel.csv"]
     assert run("scan", 1)["issues"]["unreachable_operations"] == ["draw"]
     spec["final_outputs"] = ["fig.pdf"]
+    # A registered deliverable must have one producer and be a final output.
+    profile = root/"PROJECT.json"
+    original_profile = profile.read_bytes()
+    config = json.loads(original_profile)
+    config["tex"]["targets"]["paper"] = dict(source="paper.tex",pdf="paper.pdf")
+    (repo/"paper.tex").write_text(r"\documentclass{article}\begin{document}Paper\end{document}")
+    with tempfile.TemporaryDirectory() as output:
+        delivery = Path(output).resolve()
+        for name, destination in (("paper.pdf",repo),("delivery:paper.pdf",delivery)):
+            if destination == delivery:
+                config["external"]["delivery"] = dict(path=str(delivery),access="output")
+                config["tex"]["portable"] = dict(version=1,profiles={},bindings={"paper":dict(pdf_root="delivery")})
+            profile.write_text(json.dumps(config))
+            issues = run("scan",1)["issues"]
+            for field in ("missing_files","undeclared_outputs","unproduced_outputs","missing_final_outputs"):
+                assert issues[field] == [name], (field,issues)
+            pdf = destination/"paper.pdf"
+            pdf.write_bytes(b"fixture")
+            assert run("scan",1)["issues"]["unproduced_outputs"] == [name]
+            spec["outputs"].append(name)
+            ops["draw"]["outputs"].append(name)
+            assert run("scan",1)["issues"]["missing_final_outputs"] == [name]
+            spec["final_outputs"].append(name)
+            assert run("scan")["complete"]
+            ops["clean"]["outputs"].append(name)
+            assert run("scan",1)["issues"]["multiple_producers"] == [name]
+            ops["clean"]["outputs"].pop()
+            ops["draw"]["outputs"].pop()
+            spec["outputs"].pop()
+            spec["final_outputs"].pop()
+            pdf.unlink()
+    (repo/"paper.tex").unlink()
+    profile.write_bytes(original_profile)
+    assert run("check")["matches_snapshot"]
+    print("PASS registered local and external PDFs require one producer and final-output coverage")
     helper = repo / "helper.py"
     initial = helper.read_bytes()
     helper.write_bytes(initial.replace(b"return RATE", b"return RATE "))
