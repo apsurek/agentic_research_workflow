@@ -78,6 +78,14 @@ The installer needs no access to .codex/ and neither creates nor modifies it.
    draft. Keep the original until the replacement verifies and the private
    commit is confirmed. A verification file left by a failed private commit
    alone does not establish a completed installation.
+6. Keep the prior marker and all archived records in the replacement chain
+   owner-only (0400 or 0600) with a single link. Investigate altered modes,
+   links or bytes before retrying. Never silently repair the evidence.
+7. An interrupted replacement may leave the original approved checkpoint in
+   the index and the replacement checkpoint on disk. Retry the identical
+   approved replacement. The installer accepts this split only after checking
+   the active receipt, predecessor plan, exact checkpoint bytes and index
+   entry. Leave the index intact. Resolve any other conflict separately.
 
 For an interrupted fresh-3 **new** clone only, a uniform 022 versus 077
 creation difference can explain a mismatch with its original preview.

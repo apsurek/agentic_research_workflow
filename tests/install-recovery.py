@@ -42,6 +42,22 @@ def snapshot(root):
             if f.is_file() else None) for f in root.rglob("*")}
 
 
+def refuse_without_writes(root, cmd, reason):
+    before = snapshot(root)
+    run(*cmd, error=reason)
+    assert snapshot(root) == before
+
+
+def unsafe_evidence(root, path, cmd):
+    path.chmod(0o644)
+    refuse_without_writes(root, cmd, "Unsafe private file")
+    path.chmod(0o600)
+    alias = root.parent / "second-name"
+    os.link(path, alias)
+    refuse_without_writes(root, cmd, "Unsafe private file")
+    alias.unlink()
+
+
 def exercise(base, stage):
     root, human, flow = (base / n for n in ("workspace", "human", "workflow"))
     root.mkdir()
@@ -102,6 +118,7 @@ def exercise(base, stage):
         (root / "wiki/note").write_text("preserve")
         (memory / "local").write_text("unrelated staged work")
         git(memory, "add", "local")
+        (memory / "local").write_text("also unstaged")
         research = snapshot(root / "research")
         wiki = snapshot(root / "wiki")
         prior = snapshot(archive)
@@ -114,6 +131,7 @@ def exercise(base, stage):
         run(*plan, error="Missing or changed approved plan")
         plan += ["--previous-plan", first]
     else:
+        unsafe_evidence(root, archive / "installation.json", plan)
         path = root / "AGENTS.md"
         old = path.read_bytes()
         path.write_text("user edit")
@@ -133,6 +151,30 @@ def exercise(base, stage):
         run(*apply, error="Drift before installation")
         assert path.read_text() == "later edit" and marker.read_text() == token
         path.write_bytes(old)
+        unsafe_evidence(root, marker, apply)
+        unsafe_evidence(root, archive / "installation.md", apply)
+        fault = apply.copy()
+        stop = ("    if event == 'os.rename' and str(args[1]).endswith('/verification.json'): "
+                "raise RuntimeError('fixture interrupted replacement')")
+        fault[3] = DRIVER.replace("def deny(event, args):", "def deny(event, args):\n" + stop)
+        run(*fault, error="fixture interrupted replacement")
+        checkpoint = memory / "checkpoint.md"
+        staged = json.loads(raw)["files"]["memory/checkpoint.md"]["content"].encode()
+        working = json.loads(second.read_bytes())["files"]["memory/checkpoint.md"]["content"].encode()
+        assert checkpoint.read_bytes() == working and marker.read_text() == new
+        assert subprocess.check_output(["git", "-C", memory, "show", ":checkpoint.md"]) == staged
+        unsafe_evidence(root, archive / "verification.json", apply)
+        checkpoint.write_bytes(working + b"x")
+        refuse_without_writes(root, apply, "Drift before installation")
+        checkpoint.write_bytes(staged + b"x")
+        git(memory, "add", "checkpoint.md")
+        checkpoint.write_bytes(working)
+        refuse_without_writes(root, apply, "Preserve staged private changes")
+        checkpoint.write_bytes(staged)
+        git(memory, "add", "checkpoint.md")
+        checkpoint.write_bytes(working)
+        run(*fault, error="fixture interrupted replacement")
+        print("PASS repeated interruption, exact index and working checks, private archive guards")
     run(*apply, mask=0o022)
     verify = [*cmd, "verify", root, "--sha256", new]
     for mask in (0o022, 0o077):
@@ -143,6 +185,9 @@ def exercise(base, stage):
     assert first.read_bytes() == raw and marker.read_text() == new
     assert snapshot(human) == original
     if stage == "commit":
+        unsafe_evidence(root, archive / "installation.json", verify)
+        assert git(memory, "show", ":local") == "unrelated staged work"
+        assert (memory / "local").read_text() == "also unstaged"
         assert prior == snapshot(archive) and research == snapshot(root / "research")
         assert wiki == snapshot(root / "wiki") and (protected / "preserve").read_text() == "user"
         assert git(memory, "diff", "--cached", "--name-only") == "local"
