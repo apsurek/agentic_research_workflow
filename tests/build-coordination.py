@@ -25,6 +25,8 @@ with tempfile.TemporaryDirectory() as tmp:
     from unittest.mock import patch
     sys.path.insert(0,str(script.parent))
     import build_tex
+    cfg = json.loads((source/"PROJECT.template.json").read_text())
+    cfg["external"] = {k:dict(path=str(base/k),access="output") for k in ("scratch","delivery")}
     cfg["tex"]["targets"] = {}
     bindings = {}
     for name, peer in (("paper","app"),("app","paper")):
