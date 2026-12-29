@@ -72,3 +72,15 @@ Mark superseded materials for retirement and preserve reference evidence.
 On an authorized research branch, ignore and untrack identified build and
 system artifacts. Preserve local files and prior history. Never change the
 research index or ignore rules as a side effect of installation or upgrade.
+
+Rule 6. Identify and classify every project-controlled dependency of each
+registered deliverable and trace it to its origin. Reconcile recursive source
+inspection against the actual build. Keep unmatched inputs visible.
+
+Rule 7. Every substantive scientific claim requires an identified evidence
+basis or an explicit unresolved status. Investigate claims independently.
+For disputed, ambiguous or dubious claims, first read the prior researcher
+argument and evidence in private memory. Present the specific remaining
+question. Require the researcher's substantive written argument before
+resolving the interpretation. Preserve it verbatim with the verification
+record following WORKFLOW.md. Never substitute agent text or a bare approval.

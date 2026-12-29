@@ -60,8 +60,19 @@ grep -q 'appendix: intermediate PDF' transcript
 cmp research/manuscript/draft.pdf original.pdf
 cmp research/appendix/draft.pdf appendix.pdf
 
-write_tex manuscript 'Replacement manuscript'
+printf '%s\n' 'Nested text.' > research/manuscript/nested.tex
+printf '%s\n' '\input{nested}' > research/manuscript/child.tex
+write_tex manuscript 'Replacement manuscript \newcommand{\loadfile}[1]{\input{#1}}\loadfile{child}'
 expect_build 0 manuscript
+python3 - <<'CHECK'
+from pathlib import Path
+import json
+traces = [json.loads(p.read_text()) for p in Path('memory/provenance/dependencies').glob('*.json')]
+trace = next(t for t in traces if 'manuscript/child.tex' in t['nodes'])
+assert trace['recorder_sha256'] and trace['pdf_sha256']
+assert trace['nodes']['manuscript/child.tex']['discovery'] == 'observed-only'
+assert trace['nodes']['manuscript/nested.tex']['discovery'] == 'both'
+CHECK
 if cmp -s research/manuscript/draft.pdf original.pdf; then exit 1; fi
 cmp research/appendix/draft.pdf appendix.pdf
 expect_build 2 unknown

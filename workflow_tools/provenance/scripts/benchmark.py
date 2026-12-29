@@ -78,6 +78,7 @@ def resolve(args):
 
     main = git("rev-parse", "refs/heads/main^{commit}").decode().strip()
 
+    sys.path.append(str(Path(__file__).resolve().parents[2]))
     import private_reference as private
     prior = None
     installed = Path(__file__).resolve().parents[3] if len(Path(__file__).resolve().parents) > 3 else None

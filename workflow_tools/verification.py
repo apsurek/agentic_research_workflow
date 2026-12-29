@@ -185,7 +185,7 @@ def retest(ws):
     return identical
 
 
-def report_for(ws, mode, paths):
+def report_for(ws, mode, paths, traces=None):
     try:
         report, _ = evaluate(ws)
     except (ValueError, OSError, KeyError, TypeError, AttributeError) as exc:
@@ -194,6 +194,20 @@ def report_for(ws, mode, paths):
     if any(not report["final_outputs"].get(name) for name in outputs):
         report["verified"] = False
         report["unregistered_deliverables"] = sorted(set(outputs) - report["final_outputs"].keys())
+    import tex_dependencies
+    report["dependency_traces"] = traces or {}
+    report["dependency_issues"] = {}
+    for target, definition in ws.config["tex"]["targets"].items():
+        if definition["pdf"] not in outputs:
+            continue
+        token = report["dependency_traces"].get(target, "")
+        try:
+            findings = tex_dependencies.verify(ws, token, target, outputs[definition["pdf"]])
+        except (OSError, ValueError, KeyError, TypeError) as exc:
+            findings = [str(exc)]
+        if findings:
+            report["dependency_issues"][target] = findings
+            report["verified"] = False
     if mode == "fully-verified" and not report["verified"]:
         mode = "verification-blocked"
     report.update(mode=mode, deliverables=outputs, circulation_authorized=False,
@@ -210,6 +224,7 @@ def main():
     parser.add_argument("action", choices=("status", "retest", "report"))
     parser.add_argument("--mode", choices=MODES, default="draft")
     parser.add_argument("--output", action="append")
+    parser.add_argument("--trace", action="append", default=[], metavar="TARGET=SHA256")
     args = parser.parse_args()
     ws = workspace.Workspace.open(args.workspace)
     if args.action == "retest":
@@ -218,7 +233,7 @@ def main():
         return int(not matched)
     if args.action == "report":
         require(args.output, "Specify --output")
-        report = report_for(ws, args.mode, args.output)
+        report = report_for(ws, args.mode, args.output, workspace.unique(t.split("=", 1) for t in args.trace))
     else:
         report, _ = evaluate(ws)
     print(json.dumps(report, sort_keys=True, indent=2))

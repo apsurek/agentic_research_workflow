@@ -419,3 +419,39 @@ complete verification. Investigate before asking the researcher to confirm or
 correct the proposed role. Flag historical files for retirement from active
 use. Distinguish superseded material from the designated reference version.
 Retirement flags never authorize deletion, moving files or rewriting history.
+
+### Rule 6. Deliverable dependencies
+
+Every project-controlled dependency of a registered deliverable must be
+identified, classified and traceable to its origin. Run recursive tracing for
+each target and reconcile actual reads using the build-tex skill. Document
+conditional inputs, generated materials, indirect exports, unrecognized files
+and any differences between intended and observed inputs. Follow producers
+back to their operations, units and inputs. A successful build alone cannot
+resolve unknown provenance. Keep provisional production available.
+
+### Rule 7. Evidence and researcher reasoning
+
+Every substantive scientific claim must have an identified evidence basis
+or an explicit unresolved status. Investigate numerical, interpretive, causal,
+theoretical and literature claims. Aggregate routine successful checks. Bring
+the researcher the exact wording, evidence, alternatives and outstanding
+scientific question whenever a claim is ambiguous, disputed or dubious.
+
+Before raising a question, search memory/validation/claims/ under the configured
+validation area by stable claim ID, wording and related evidence. Read earlier
+arguments in full. Apply the existing reasoning to unchanged evidence. Explain
+what is new or still unresolved before asking again. If no substantive argument
+exists, keep the issue open and ask the researcher for one in writing. The
+argument must explain what the claim means, why the evidence supports that
+reading and how the objection or competing interpretation is addressed.
+A yes/no answer, status flag or agent paraphrase cannot settle it.
+
+Preserve the researcher's own words verbatim in a new private verification
+record under claims/<claim-id>/, alongside the exact claim and source location,
+wording hash, evidence paths and hashes, objection, researcher identity, message
+reference, date, disposition and link to the prior record. Commit it in memory.
+Keep prior versions when wording or evidence changes. Reassess affected claims
+with those arguments in view. Record a retained interpretation separately from
+a demonstrated numerical match. Never clear an arithmetic discrepancy by
+interpretive approval or silently change the manuscript.

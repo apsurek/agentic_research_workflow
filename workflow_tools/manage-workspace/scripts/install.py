@@ -224,6 +224,7 @@ def plan(args, root):
     with tempfile.TemporaryDirectory() as temp:
         resolver = Path(temp) / "benchmark.py"
         resolver.write_bytes(bundle["workflow_tools/provenance/scripts/benchmark.py"])
+        (resolver.parent / "tex_dependencies.py").write_bytes(bundle["workflow_tools/tex_dependencies.py"])
         (resolver.parent / "private_reference.py").write_bytes(
             bundle["workflow_tools/provenance/scripts/private_reference.py"])
         pins = verify_references(human, targets, scope, mounts, resolver,

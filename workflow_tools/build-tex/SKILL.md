@@ -22,3 +22,20 @@ Use --mode draft (default), work-in-progress or working-paper. For example,
 Successful builds record a private report under validation/deliverables.
 Report the path and unresolved issues. Publication here means local PDF creation.
 External circulation requires the researcher's explicit decision.
+
+### Inspect dependencies
+
+Use --trace-only with target IDs or --all to inspect sources without compilation.
+Normal builds request the TeX recorder. Each target prints a private JSON path
+under provenance/dependencies. The deliverable report links the exact trace by
+digest. For a later strict report pass --trace TARGET=DIGEST to verification.py
+report for each TeX target. A changed PDF, input, register or upstream file
+requires fresh verification.
+
+Review the edges, nodes, recorded environment, build inputs and unresolved
+findings. Follow literal inputs, imports and subfiles in their build context.
+Check figures, appended PDFs, bibliography and code listings. Inspect observed-only
+reads, especially custom macros. Review static-only references for conditions or
+unused material. A recorder identifies files opened in one build configuration.
+It cannot identify every possible branch or establish which claim a file supports.
+Do not infer that a missing recorder, dynamic path or unknown origin is resolved.

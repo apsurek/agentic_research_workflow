@@ -79,7 +79,7 @@ def compile_target(name, source, output):
     print(f"{name}: {transcript}", flush=True)
     with transcript.open("w") as stream:
         result = subprocess.run(
-            ["latexmk", "-norc", "-pdf", "-interaction=nonstopmode", "-halt-on-error",
+            ["latexmk", "-norc", "-pdf", "-recorder", "-interaction=nonstopmode", "-halt-on-error",
              f"-outdir={output}", "./" + source.name],
             cwd=source.parent, stdout=stream, stderr=subprocess.STDOUT,
         )
@@ -125,6 +125,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("targets", nargs="*")
     parser.add_argument("--all", action="store_true")
+    parser.add_argument("--trace-only", action="store_true")
     parser.add_argument("--mode", choices=("draft", "work-in-progress", "working-paper"), default="draft")
     args = parser.parse_args()
     if args.all == bool(args.targets):
@@ -134,6 +135,13 @@ def main():
     selected = list(targets) if args.all else args.targets
     if not selected or set(selected) - targets.keys() or len(set(selected)) != len(selected):
         raise ValueError(f"Select distinct registered targets. Available: {', '.join(targets)}")
+    import tex_dependencies
+    ws = Workspace.open(root.parent)
+    traces = {}
+    if args.trace_only:
+        for name in selected:
+            tex_dependencies.record(ws, name, targets[name][0])
+        return 0
     build = Path.cwd() / "tex-build"
     if build.is_symlink() or not build.is_dir():
         raise ValueError("Expected the installed tex-build/ workspace directory")
@@ -150,12 +158,14 @@ def main():
             except OSError as error:
                 print(f"{name}: {error}", file=sys.stderr)
                 code = 2
+            traces[name] = tex_dependencies.record(ws, name, source, run / name,
+                                                    pdf if code != 2 else None, code)
             status = max(status, code)
         if status == 0:
             publish(candidates)
             from verification import report_for
             report_for(Workspace.open(root.parent), args.mode,
-                       [str(dest.relative_to(root)) for _, dest in candidates])
+                       [str(dest.relative_to(root)) for _, dest in candidates], traces)
         else:
             print(f"Publication withheld for this selection. Build files: {run}")
         return status

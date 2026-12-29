@@ -37,22 +37,25 @@ def preserve(path, value):
 
 def document(tracked, entry, label):
     """Walk literal TeX inputs in the document's compilation directory."""
-    sources, found = {}, []
-    def walk(name):
-        if name in sources:
-            raise ValueError(f"Repeated or cyclic TeX inclusion: {name}")
+    from tex_dependencies import clean, references, INCLUDES, IMPORTS
+    sources, found, constants = {}, [], {}
+    def walk(name, directory, stack):
+        if name in stack:
+            raise ValueError(f"Circular TeX inclusion: {name}")
         raw = tracked(name)
         sources[name] = sha(raw)
-        text = re.sub(r"(?<!\\)%[^\n]*", "", raw.decode())
-        text = text.split(r"\end{document}", 1)[0]
+        text = clean(raw.decode())
         found.extend([name] * re.findall(r"\\label\s*\{([^}]+)\}", text).count(label))
-        for match in re.finditer(r"\\(?:input|include)\b\s*", text):
-            literal = re.match(r"\{([^{}\\]+)\}", text[match.end():])
-            if not literal:
-                raise ValueError(f"Resolve nonliteral inclusion in {name}")
-            child = Path(entry).parent / literal[1]
-            walk(str(child if child.suffix else child.with_suffix(".tex")))
-    walk(entry)
+        for cmd, line, prefix, value in references(text, constants):
+            if cmd not in INCLUDES:
+                continue
+            if value is None:
+                raise ValueError(f"Resolve nonliteral inclusion in {name}:{line}")
+            base = directory / prefix
+            child = base / value
+            walk(str(child if child.suffix else child.with_suffix(".tex")),
+                 base if cmd in IMPORTS else directory, (*stack, name))
+    walk(entry, Path(entry).parent, ())
     if len(found) != 1:
         raise ValueError(f"Expected exactly one included label {label}, found {len(found)}")
     return dict(document=entry, source=found[0], sources=sources)
