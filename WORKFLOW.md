@@ -583,3 +583,34 @@ without .json. Review changed spans against the actual rows and columns,
 especially with repeated values. Trace the cause through the mappings and
 evidence. Recheck the entire affected table and linked claims. Present old
 and new values and evidence changes for renewed review. Preserve prior audits.
+
+### Prose review
+
+Present one scientific statement with all its component checks. For example,
+an estimate, standard error, confidence interval and p-value can form one
+review item. Retain both interval bounds and each displayed comparison.
+Read diagnostics by target and follow prose_review/units to the exact wording,
+source, first numerical line, evidence hashes and referenced tables. In the
+private numerical audit, prose/ID/candidates lists the individual checks.
+
+Sentence grouping is a starting point for agent investigation. Inspect
+headings, equation fragments, footnotes, dates and formatting separately.
+Record reasoned nonclaim mappings for nonclaims. A group of nonclaims stays
+in the audit and drops out of the review list. Use the interpretation register
+for scientific reasoning and human adjudication. A prose group is no approval.
+
+When one statement spans sentences or a sentence makes distinct claims, add
+an optional top-level prose object to the private claims/numerical.json,
+alongside version and targets. For example, the following single entry uses
+a stable ID and a unique, contiguous quote from the traced source.
+
+    {"prose":{"paper":{"Effect":{"source":"paper.tex",
+      "wording":"The difference was 0.5. Its standard error was 0.1."}}}}
+
+Provide nonoverlapping exact quotes for the relevant spans. Keep line breaks
+and TeX commands. Check prose_issues for stale quotes and overlaps. Automatic
+grouping stops at file boundaries. Inspect custom macros and claims spanning
+files manually. Use --previous OLD_AUDIT_SHA to compare prose_changes. Edited
+wording may appear as removal and addition. Recheck all the components and
+linked interpretations after an evidence change. Present every affected
+statement explicitly in the existing grouped scientific decision.

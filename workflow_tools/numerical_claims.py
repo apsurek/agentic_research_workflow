@@ -175,11 +175,13 @@ def audit(ws, target, token):
                   complete=bool(claims) and not stale and set(counts) <= {"matched","nonclaim"})
     from table_reviews import aggregate
     tables = aggregate(trace, content, result)
-    if tables["issues"]:
+    from prose_reviews import aggregate as group_prose
+    prose = group_prose(content, result, spec.get("prose", {}).get(target, {}))
+    if tables["issues"] or prose["issues"]:
         result["complete"] = False
     location = ws.record("validation", f"claims/numerical/{digest(result)}.json")
     save(location, result)
-    return dict(path=str(location), table_review=tables, sources=sources, complete=result["complete"], counts=result["counts"],
+    return dict(path=str(location), table_review=tables, prose_review=prose, sources=sources, complete=result["complete"], counts=result["counts"],
                 stale=len(stale), candidates=len(claims))
 
 
@@ -200,7 +202,11 @@ if __name__ == "__main__":
             prior = read(ws.record("validation", f"claims/numerical/{args.previous}.json"))
             require(digest(prior) == args.previous and prior["target"] == args.target
                     and "tables" in prior, "Expected a table audit of this target")
-            summary["table_changes"] = changes(prior, read(Path(summary["path"])))
+            from prose_reviews import changes as prose_changes
+            current = read(Path(summary["path"]))
+            summary["table_changes"] = changes(prior, current)
+            summary["prose_changes"] = (prose_changes(prior, current) if "prose" in prior
+                                        else {"unavailable":"Prior audit predates prose grouping"})
         print(json.dumps(summary, indent=2))
         sys.exit(int(args.action == "check" and not summary["complete"]))
     except (OSError, ValueError, KeyError, TypeError, AttributeError) as error:

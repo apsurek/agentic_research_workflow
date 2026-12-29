@@ -268,3 +268,8 @@ Use the report diagnostics and table_review_items as described in WORKFLOW.md.
 Group checks by table, present each table once, and distinguish outstanding
 agent investigations from questions requiring researcher judgment. Compare
 with --previous OLD_AUDIT_SHA and show changed values before renewed review.
+
+Follow Prose review in WORKFLOW.md. Inspect the prose worklist and correct
+ambiguous sentence boundaries with exact quotes. Present linked table changes
+and component exceptions under the affected statement. Distinguish these
+investigations from questions that need human scientific judgment.

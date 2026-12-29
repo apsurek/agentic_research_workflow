@@ -276,6 +276,10 @@ def readiness(ws, report, proof, mode, decision):
         target:{name:unit["review_sha256"] for name,unit in
                 audit.get("table_review", {}).get("units", {}).items()}
         for target,audit in report["numerical_claims"].items()}
+    report["prose_review_items"] = {
+        target:{name:unit["review_sha256"] for name,unit in
+                audit.get("prose_review", {}).get("units", {}).items()}
+        for target,audit in report["numerical_claims"].items()}
     report["operation_evidence"] = digest(proof)
     report["checks"] = checks
     report["operations_verified"] = report.pop("verified")
@@ -308,17 +312,22 @@ def readiness(ws, report, proof, mode, decision):
 
 def diagnostics(report):
     """Count review items separately from the work needed to prepare them."""
-    targets, questions, work = {}, [], []
+    targets, questions, work, prose_work = {}, [], [], []
     for target, audit in report["numerical_claims"].items():
         summary = audit.get("table_review", {})
         items = summary.get("units", {})
         interpretation = report["interpretations"][target]
-        linked = {}
+        linked, linked_prose = {}, {}
+        prose = audit.get("prose_review", {}).get("units", {})
+        open_prose = [k for k,v in prose.items() if not v["complete"]]
+        prose_work.extend(f"{target}/{k}" for k in open_prose)
         if "path" in interpretation:
             for key, row in read(Path(interpretation["path"]))["claims"].items():
                 if row["status"] in {"ambiguous","disputed","dubious","unattested"}:
                     questions.append(f"{target}/{key}")
                 for link in row.get("snapshot", {}).get("numerical", {}).values():
+                    for claim in (link.get("candidate") or {}).get("prose", {}):
+                        linked_prose.setdefault(claim, {})[key] = row["status"]
                     for table in (link.get("candidate") or {}).get("tables", {}):
                         linked.setdefault(table, {})[key] = row["status"]
         pending = [k for k,v in items.items() if not v["complete"]]
@@ -326,6 +335,8 @@ def diagnostics(report):
         targets[target] = dict(numerical_candidates=audit.get("candidates"),
             table_candidates=summary.get("table_candidates"), outside_tables=summary.get("outside_tables"),
             table_units=len(items) if summary else None, tables_needing_investigation=pending,
+            prose_units=len(prose) if "prose_review" in audit else None,
+            prose_needing_investigation=open_prose, prose_interpretations=linked_prose,
             related_interpretations=linked, uncovered_sources=interpretation.get("uncovered", []))
     ready = report["publication_readiness"]
     actions = {"operations":"Assign unclaimed code and resolve operation reviews",
@@ -337,7 +348,7 @@ def diagnostics(report):
                "interpretations":"Review uncovered sources and reassess unresolved claims"}
     operations = [op for op, reasons in report.get("operations", {}).items()
                   if "unreviewed" in reasons or "renew final output review" in reasons]
-    return dict(targets=targets, table_worklist=work, researcher_questions=questions,
+    return dict(targets=targets, table_worklist=work, prose_worklist=prose_work, researcher_questions=questions,
                 operations_needing_review=operations,
                 scientific_decisions_due=int(ready["status"] == "awaiting-researcher"),
                 next_actions={key:actions.get(key.split("/")[-1],"Inspect decision evidence")

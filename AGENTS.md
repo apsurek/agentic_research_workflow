@@ -104,3 +104,7 @@ scientific decision on the current packet. Obtain separate permission to circula
 Present each table as one review item including all panels and nested inputs.
 Keep individual numerical checks in private memory. Highlight changed cells,
 trace their evidence and reassess the whole table and its dependent claims.
+
+Review numerical prose by scientific statement. Keep estimates, uncertainty
+and tests together where they support one claim. Inspect automatic sentence
+boundaries and retain all component checks. Never request per-number approval.

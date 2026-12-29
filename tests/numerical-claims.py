@@ -108,3 +108,50 @@ with tempfile.TemporaryDirectory() as tmp:
     token = record(ws,"paper",paper)
     assert check()["table_issues"] and not check()["complete"]
     print("PASS nested table files, panels, repeated references, old/new cells, unrelated table, malformed TeX")
+
+    from prose_reviews import changes as prose_changes
+    sentence = ("The effect was 0.25 (SE 0.05,\n"
+                r"CI [0.15, 0.35], $p<0.001$; see Table~\ref{tab:effect}).")
+    second = "Another result, e.g. 4.5, differs."
+    example = sentence+" "+second+"\n"+r"\begin{table}\label{tab:effect} 25 \end{table}"
+    def scan(text):
+        paper.write_text(text)
+        trace = record(ws,"paper",paper)
+        return read(Path(audit(ws,"paper",trace)["path"]))
+    rules.clear()
+    register()
+    base = scan(example)
+    group, other = sorted(base["prose"], key=lambda k:base["prose"][k]["line"])
+    assert base["prose"][group]["wording"] == sentence
+    assert len(base["prose"][group]["candidates"]) == 5
+    assert base["prose"][other]["wording"] == second
+    assert all(bool(c.get("tables")) != bool(c.get("prose")) for c in base["candidates"].values())
+    for altered in [example.replace("0.05","0.06"),example.replace(" 25 "," 26 ")]:
+        delta = prose_changes(base,scan(altered))
+        assert list(delta) == [group] and delta[group]["status"] == "recheck", delta
+    manual = {"Estimate":{"source":"paper.tex","wording":sentence+" "+second}}
+    def override():
+        ws.record("validation","claims/numerical.json").write_text(
+            json.dumps(dict(version=1,targets={"paper":rules},prose={"paper":manual})))
+    override()
+    combined = scan(example)
+    assert list(combined["prose"]) == ["Estimate"] and len(combined["prose"]["Estimate"]["candidates"])==6
+    assert scan(example.replace("0.25","0.26"))["prose_issues"]
+    manual["conflict"] = dict(source="paper.tex",wording=second)
+    override()
+    assert scan(example)["prose_issues"]
+    manual.clear()
+    override()
+    simple = "The estimate was -0.125 and the p-value was 0.049."
+    base = scan(simple)
+    group, = base["prose"]
+    a,b = base["prose"][group]["candidates"]
+    rules[a] = rule("x","coefficient",x="estimate")
+    rules[b] = rule("p","probability",p="p")
+    override()
+    assert scan(simple)["prose"][group]["complete"]
+    rules[b]["formula"] = "p + 0.1"
+    override()
+    failed = scan(simple)["prose"][group]
+    assert not failed["complete"] and failed["counts"]=={"matched":1,"discrepancy":1}
+    print("PASS multiline claims, decimal/abbreviation boundaries, table drift, exact overrides, component discrepancy")
