@@ -106,12 +106,14 @@ def audit(ws, target, token):
                                        "inputfrom","subinputfrom","includefrom","subincludefrom"}}
     def locate(name):
         return ws.external(name) if ":" in name else ws.source(name)
+    sources = {}
     for name, item in trace["nodes"].items():
         if (Path(name).suffix.lower() not in (".tex", ".ltx", ".sty", ".cls")
                 and name != trace["entry"] and name not in included):
             continue
         raw = locate(name).read_bytes()
         require(hashlib.sha256(raw).hexdigest() == item["sha256"], f"Rebuild changed source: {name}")
+        sources[name] = item["sha256"]
         claims.update(discover(target, name, raw))
 
     def lookup(source):
@@ -172,7 +174,7 @@ def audit(ws, target, token):
                   complete=bool(claims) and not stale and set(counts) <= {"matched","nonclaim"})
     location = ws.record("validation", f"claims/numerical/{digest(result)}.json")
     save(location, result)
-    return dict(path=str(location), complete=result["complete"], counts=result["counts"],
+    return dict(path=str(location), sources=sources, complete=result["complete"], counts=result["counts"],
                 stale=len(stale), candidates=len(claims))
 
 

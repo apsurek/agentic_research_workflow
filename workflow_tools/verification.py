@@ -198,6 +198,7 @@ def report_for(ws, mode, paths, traces=None):
     report["dependency_traces"] = traces or {}
     report["dependency_issues"] = {}
     report["numerical_claims"] = {}
+    report["interpretations"] = {}
     for target, definition in ws.config["tex"]["targets"].items():
         if definition["pdf"] not in outputs:
             continue
@@ -212,6 +213,14 @@ def report_for(ws, mode, paths, traces=None):
         except (OSError, ValueError, KeyError, TypeError) as exc:
             findings = [str(exc)]
             report["numerical_claims"][target] = {"error":str(exc), "complete":False}
+        try:
+            from interpretations import review
+            summary = review(ws, target, report["numerical_claims"][target])
+        except (OSError, ValueError, KeyError, TypeError, AttributeError) as exc:
+            summary = {"error":str(exc), "complete":False}
+        report["interpretations"][target] = summary
+        if not summary["complete"]:
+            report["verified"] = False
         if findings:
             report["dependency_issues"][target] = findings
             report["verified"] = False

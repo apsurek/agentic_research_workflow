@@ -245,3 +245,8 @@ unresolved, blocked, stale and discrepant entries, and retain the mapping and
 audit history in private memory. Rebuild after source changes. A changed input
 hash requires tracing and remapping. Related operations provide leads for
 investigation and do not by themselves establish scientific provenance.
+
+Follow WORKFLOW.md Rule 7 and Interpretation review for every traced source.
+Run interpretations.py with --claim before raising any dispute, read prior
+arguments in full and preserve the researcher's own written reasoning in
+private memory. Report uncovered sources and stale or blocked claims separately.
