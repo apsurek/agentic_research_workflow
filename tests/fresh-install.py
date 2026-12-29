@@ -4,6 +4,8 @@ import json
 import os
 from pathlib import Path
 import re
+import shlex
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -42,6 +44,33 @@ def snapshot(repo):
     return files, git(repo, "ls-files", "--stage"), git(repo, "branch", "--show-current")
 
 
+def detach_and_reproduce(tmp, root, flow, original, base):
+    """Retire only the disposable management layer and rerun the research README."""
+    recipient = tmp / "recipient"
+    (root / "research").rename(recipient)
+    root.rename(tmp / "retired workspace")
+    flow.rename(tmp / "retired release")
+    assert not root.exists() and not flow.exists()
+    assert snapshot(recipient) == original
+    home = tmp / "empty home"
+    home.mkdir()
+    env = dict(HOME=str(home), LC_ALL="C", PATH=os.pathsep.join(dict.fromkeys(
+        [str(Path(shutil.which(k)).parent) for k in ("python3", "latexmk", "pdflatex", "pdftotext")]
+        + ["/usr/bin", "/bin"])))
+
+    def independent(*args):
+        return subprocess.check_output(args, cwd=recipient, env=env, stderr=subprocess.STDOUT)
+
+    blocks = (recipient / "README.md").read_text().split("~~~sh\n")[1:]
+    compile_cmd, regenerate = [shlex.split(block.split("~~~")[0]) for block in blocks]
+    (recipient / "mean.tex").unlink()
+    independent(*regenerate)
+    independent(*compile_cmd)
+    assert b"5.00" in independent("pdftotext", tmp / "paper-output/paper.pdf", "-")
+    assert git(recipient, "rev-parse", "HEAD") == base and snapshot(recipient) == original
+    print("PASS detached installed checkout, regenerated input, compiled PDF, unchanged research")
+
+
 def exercise(tmp, fixture=None, prepared=False):
     root, human = tmp / "workspace", tmp / "human"
     root.mkdir()
@@ -56,7 +85,7 @@ def exercise(tmp, fixture=None, prepared=False):
         (human / ".gitignore").write_text("ignored/\n")
         (human / "README.txt").write_text("Run the independent study.")
         (human / "WORKFLOW.md").write_text("Research methods")
-        (human / "paper.tex").write_text("Synthetic manuscript")
+        shutil.copytree(SOURCE / "examples/standalone", human, dirs_exist_ok=True)
     if prepared or fixture:
         (human / "AGENTS.md").write_text("Preserve project-specific instructions.\n")
         (human / "PROJECT.md").write_text("# Existing decision\nUse the designated research series.\n")
@@ -121,6 +150,7 @@ def exercise(tmp, fixture=None, prepared=False):
         (root / "PROJECT.json").write_text('{"existing":true}')
         (repo / "ignored").mkdir()
         (repo / "ignored/state").write_bytes(b"prior")
+    refs = git(repo, "show-ref") if repo.exists() else None
     original = snapshot(repo if repo.exists() else human)
     preview_text = preview(artifact)
     proposal = json.loads(artifact.read_bytes())["proposal"]
@@ -178,14 +208,34 @@ def exercise(tmp, fixture=None, prepared=False):
         assert config["existing"] and "Preserve my private rules." in (root / "AGENTS.md").read_text()
     for name in git(flow, "ls-files", "workflow_tools").splitlines():
         assert (root / name).read_bytes() == (flow / name).read_bytes()
-    for name in ("PROJECT.md", "workflow_tools/research_state.py"):
+    files = json.loads(artifact.read_bytes())["files"]
+    for name in ("AGENTS.md", "WORKFLOW.md", "PROJECT.md", "PROJECT.json",
+                 "workflow_tools/research_state.py"):
+        # A missing file differs from both the initial and installed states
+        # when the plan integrated an existing profile.
+        missing = "Drift" if prepared and name in ("AGENTS.md", "PROJECT.json") else "Unexpected file state"
         path = root / name
         before = path.read_bytes()
+        assert before == files[name]["content"].encode()
         path.unlink()
-        execute("verify", artifact, digest, error="Unexpected file state")
+        execute("verify", artifact, digest, error=missing)
+        assert not path.exists()
         path.write_bytes(b"drift")
         execute("verify", artifact, digest, error="Drift")
+        assert path.read_bytes() == b"drift"
         path.write_bytes(before)
+    if prepared:
+        # No working file changes in either probe.
+        assert git(repo, "show-ref") == refs
+        git(repo, "add", "-f", "--", "ignored/state")
+        execute("verify", artifact, digest, error="Research checkout changed")
+        assert git(repo, "ls-files", "ignored/state") == "ignored/state"
+        git(repo, "restore", "--staged", "--", "ignored/state")
+        git(repo, "tag", "probe", base)
+        execute("verify", artifact, digest, error="Research checkout changed")
+        assert git(repo, "rev-parse", "refs/tags/probe") == base
+        git(repo, "tag", "-d", "probe")
+        assert git(repo, "show-ref") == refs
     extra = repo / ("ignored/extra" if prepared else "untracked")
     extra.write_text("unexpected")
     execute("verify", artifact, digest, error="Research checkout changed")
@@ -215,6 +265,8 @@ def exercise(tmp, fixture=None, prepared=False):
         assert (root / "wiki/notes.md").read_text() == "Retain literature notes."
         assert (root / "memory/checkpoint.md").read_text().startswith("Retain earlier note.")
     assert not git(human, "status", "--porcelain") and git(human, "rev-parse", "HEAD") == base
+    if prepared:
+        detach_and_reproduce(tmp, root, flow, original, base)
     print("PASS:", "prepared" if prepared else "fresh", "baseline, read-only plans, interruption, "
           "retry, private profiles, pinned tools, drift checks, unchanged checkout")
 
