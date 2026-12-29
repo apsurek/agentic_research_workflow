@@ -1062,3 +1062,49 @@ verification. An unsupported source needs scanner support or migration
 before this automated check can pass. Do not suppress it by renaming files.
 The scanner recognizes selected syntax and known code extensions. Review
 unrecognized wrappers and other languages manually.
+
+## Human indirection review
+
+A researcher may retain a justified indirect call after reviewing its
+implementation, possible targets, selection conditions, dependencies and
+tests. Trace the actual implementation first. Show every eligible finding
+in the selected operation with the corresponding code and evidence.
+Explain any bypass risk, including how the registered locations are enforced.
+Record the researcher's rationale for retaining the design. Stop if targets
+remain unknown or any required use is unauthorized.
+
+Use the installed tool from the workspace. Replace the example details with
+the reviewed operation, targets and reasoning. Keep private material out of
+shared logs. Previewing creates a private packet without granting approval.
+
+```sh
+review=(python3 workflow_tools/indirection_review.py --operation fit
+  --targets 'methods selects estimate_panel or estimate_weighted'
+  --rationale 'The fixed mapping covers both prespecified models. Tests compare each branch to its direct call.')
+"${review[@]}"
+```
+
+For chat, present the complete packet and ask the researcher to reply
+`APPROVE INDIRECT <SHA256>` using the displayed review digest. Record the
+exact reply, reviewer and message reference. For terminal review the
+researcher runs the interactive alternative personally.
+
+```sh
+"${review[@]}" --reviewer "$reviewer" --reference "$message" --reply "$reply"
+# Alternative for a researcher working in a terminal
+"${review[@]}" --reviewer "$reviewer" --interactive
+```
+
+Cancellation or withholding approval leaves the findings unresolved.
+The command checks the exact reply and evidence. It cannot authenticate a
+chat author or judge the scientific sufficiency of the rationale. Inspect
+the next static scan for reviewed_issue and indirection_decisions. Decisions
+live under private validation/indirection. A change to the reviewed calls,
+operation or upstream unit hashes, inputs, dataset register, pipeline or
+project profile requires fresh review. Prior records remain available.
+
+This resolves only assigned indirect dispatch, dynamic imports and computed
+targets such as wrapper arguments. It cannot clear a literal data-path
+bypass, an identified missing registration or producer edge, an unparsed
+source, a missing operation, or any independent verification check. It
+grants no execution permission, operation approval or publication approval.

@@ -347,7 +347,7 @@ def reconcile(ws, name, row, op, ops, files, register, sources):
     return None if isinstance(packages, list) and target in packages else "undeclared package"
 
 
-def audit(ws, spec=None):
+def audit(ws, spec=None, *, packets=None):
     findings, issues, hashes = [], [], {}
     report = dict(complete=False, findings=findings, issues=issues, sources=hashes)
     try:
@@ -395,6 +395,8 @@ def audit(ws, spec=None):
                     findings.append(dict(file=name, selector=key, line=line, operation=op,
                                          kind=kind, target=target_for_report, producer=producer,
                                          origin=origin, issue=reason))
+        import indirection_review
+        indirection_review.apply(ws, report, spec, register, packets)
         report["unresolved_by_origin"] = dict(Counter(
             f["origin"] for f in findings if f["issue"]))
         report["unresolved"] = sum(bool(f["issue"]) for f in findings)

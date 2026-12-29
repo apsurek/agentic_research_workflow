@@ -154,6 +154,9 @@ The workflow defines twelve coverage rules.
 Python, R and notebook access with registered operations and separates
 existing findings from additions. It flags common indirect calls and
 unsupported source extensions for [programming review](../WORKFLOW.md#production-programming-guidance).
+The [human indirection review](../WORKFLOW.md#human-indirection-review) lets
+researchers retain justified indirect calls with a decision bound to the
+reviewed implementation. The original warnings remain visible.
 Rules 8–11 require agent review. The tools do not automatically observe all
 runtime access or enforce a filesystem boundary. See [Production dependencies](../WORKFLOW.md#production-dependencies).
 

@@ -102,7 +102,11 @@ Pass data to calculation helpers. Avoid hidden I/O inside generic wrappers,
 runtime function lookup, dynamically assembled imports and dispatch by
 string. Flag fragile indirection even when it runs successfully. Investigate
 before refactoring and preserve the researcher's choice of specification.
-Follow the production programming guidance in WORKFLOW.md.
+Follow the production programming guidance in WORKFLOW.md. Present eligible
+indirection findings together by operation. A researcher can retain a
+justified pattern through the human indirection review. Preserve the warning,
+actual targets, rationale and exact decision. Never infer consent from a
+successful run or use this review to waive a separate registration gap.
 
 Run the static dependency audit described in WORKFLOW.md before proposing
 production code changes and before final verification. Investigate new
