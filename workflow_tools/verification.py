@@ -268,8 +268,11 @@ def benchmarks(ws, target):
 
 def readiness(ws, report, proof, mode, decision):
     import datasets
+    import static_dependencies
+    report["static_dependencies"] = static_dependencies.audit(ws, proof.get("register"))
     report["datasets"] = datasets.audit(ws, proof.get("register"))
-    checks = {"datasets": report["datasets"]["complete"],
+    checks = {"static_dependencies": report["static_dependencies"]["complete"],
+              "datasets": report["datasets"]["complete"],
               "operations": report["verified"], "outputs": bool(report["deliverables"])
               and not report.get("unregistered_deliverables")}
     try:
@@ -356,7 +359,8 @@ def diagnostics(report):
             prose_needing_investigation=open_prose, prose_interpretations=linked_prose,
             related_interpretations=linked, uncovered_sources=interpretation.get("uncovered", []))
     ready = report["publication_readiness"]
-    actions = {"datasets":"Resolve the dataset registration issues in this report",
+    actions = {"static_dependencies":"Inspect unresolved source dependencies by operation and selector",
+               "datasets":"Resolve the dataset registration issues in this report",
                "operations":"Assign unclaimed code and resolve operation reviews",
                "outputs":"Register final producers and PDF targets",
                "execution":"Reconcile pipeline steps and rerun missing or stale receipts",

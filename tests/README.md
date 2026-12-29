@@ -14,6 +14,7 @@ Start with [running the suite](#running-the-suite) or find a test below.
 | Private tools and trials | [private-tools.py](private-tools.py), [acquisition.py](acquisition.py) | Installed roots, wiki and trial isolation, read-only refusal, raw versioning and receipt integrity |
 | Inventory and file roles | [file-roles.py](file-roles.py), [source-pdf.py](source-pdf.py), [operations.py](operations.py) | Classification, protected source documents, complete producer coverage and dependency edges |
 | Dataset registration | [dataset-register.py](dataset-register.py) | Portable resolution, schema drift, planned fields, path confinement and missing registration |
+| Static dependencies | [static-dependencies.py](static-dependencies.py) | Python, R and notebook parsing, Git baseline, package and operation checks |
 | Execution and trust | [pipeline-adoption.py](pipeline-adoption.py), [unit-trust.py](unit-trust.py), [caller-expressions.py](caller-expressions.py) | Inherited approvals, exact code changes, rollback and stale results |
 | Human decisions | [research-review.py](research-review.py), [verification.py](verification.py) | Review packets, stale receipts, external processed outputs, scientific approval, empty trial space and provisional reports |
 | Evidence and benchmarks | [provenance.py](provenance.py), [exhibit-benchmark.py](exhibit-benchmark.py), [private-benchmark.py](private-benchmark.py) | Lineage, keyed values, accepted revision, historical evidence and an integrated synthetic scientific review |

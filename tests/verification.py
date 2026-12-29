@@ -146,9 +146,14 @@ with tempfile.TemporaryDirectory() as tmp:
     run("verification", "report", "--mode", "working-paper", "--output", "result.txt")
     write(repo/"data-register.json", dict(version=1, datasets={}, non_data={
         "data:input.txt": "Scalar fixture", intermediate: "Scalar fixture", "result.txt": "Scalar result"}))
+    probe = repo / "unassigned.py"
+    probe.write_text("open('untracked.csv')\n")
+    assert "static_dependencies" in publication()["publication_readiness"]["blockers"]
+    run("verification", "report", "--mode", "working-paper", "--output", "result.txt")
+    probe.unlink()
     waiting = publication()
     ready = waiting["publication_readiness"]
-    assert ready["status"] == "awaiting-researcher", waiting["execution"]
+    assert ready["status"] == "awaiting-researcher", waiting["static_dependencies"]
     decision = ["--reviewer","Fixture","--reference","synthetic",
                 "--scientific-reply","APPROVE SCIENCE "+ready["review_sha256"]]
     assert "Require exact" in subprocess.run(

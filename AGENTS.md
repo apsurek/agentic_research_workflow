@@ -96,6 +96,11 @@ schema and dependency gaps and require resolution for final verification.
 Apply production standards to new code and migrate affected legacy components
 incrementally. Never relax access, approval or data protection requirements.
 
+Run the static dependency audit described in WORKFLOW.md before proposing
+production code changes and before final verification. Investigate new
+findings, including indirect paths and imports. Report unresolved legacy
+findings without interrupting authorized work under Rule 12.
+
 Require production data access by registered ID through the research repository's
 portable resolver. Forbid direct paths, arbitrary environment lookups and URLs
 in production data calls. Follow WORKFLOW.md under Production dependencies

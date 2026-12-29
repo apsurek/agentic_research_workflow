@@ -973,3 +973,49 @@ CSV/TSV checks assume UTF-8, headers, empty missing values, ISO dates, boolean
 true/false or 1/0 and exact text keys. Other formats require separate content
 review (schema_review). Review the actual data and resolver use independently.
 The audit covers declared operations, without tracing arbitrary file access.
+
+## Static dependency review
+
+From the workspace run the installed tool (substitute the installed tools
+directory for workflow_tools on older workspaces).
+
+```sh
+python3 workflow_tools/static_dependencies.py
+python3 workflow_tools/static_dependencies.py --check-new
+python3 workflow_tools/static_dependencies.py --strict
+```
+
+The first command reports without blocking work. Use the second during
+development to identify newly introduced unresolved calls. It fails if
+the baseline is unavailable or scanning fails. The last requires full
+reconciliation. Publication reports include the findings and source hashes.
+Open findings block final scientific approval, never provisional reports.
+Keep paths and detailed results private. Report counts and changed issues
+first, with the operation, file, line and unit or notebook cell available.
+
+The comparison uses the recorded research main commit in workspace AGENTS.md.
+Legacy means the same call was present in that file at that revision. The
+comparison counts occurrences and uses Python call structure, R statement
+text and notebook cell identity. New copies count separately. Renaming a
+file or editing an R statement can flag an existing call. This dates source
+occurrences, not the age of a registration error. Recheck all findings if
+registration changes. Unknown history never establishes legacy status.
+
+For dataset calls use a literal ID directly in the resolver call, for example
+`read.csv(data_path("panel", mounts))`. Bind the read to an operation input
+and the write to its output and named producer. Explicit non_data artifacts
+and code components are checked separately. Register local modules and
+repository-relative sourced scripts as units of the operation or a prerequisite.
+Declare third-party imports by operation in the optional top-level packages
+mapping in data-register.json, for example `"packages":{"clean":["pandas"]}`.
+Use Python import names or R package names. Python standard library detection
+uses the scanning interpreter. A declaration does not establish installation,
+identity, version or approval of a package.
+
+The scanner parses .py, .R and Python or R .ipynb code cells without running
+research code. R requires Rscript. Review parse failures, notebook magics,
+indirect arguments, wrappers, conditional execution and computed imports.
+R locations refer to the enclosing top-level statement. Common APIs are
+recognized syntactically. Aliasing, custom APIs, other languages and runtime
+effects require independent inspection. A clean scan cannot prove that all
+actual reads and writes were observed or prevent an unauthorized access.

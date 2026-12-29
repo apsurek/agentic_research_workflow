@@ -150,7 +150,9 @@ The workflow defines twelve coverage rules.
 
 12. Permit authorized legacy work during incremental [dataset registration](../WORKFLOW.md#dataset-registration), keeping unresolved gaps visible until final verification.
 
-Rules 8–11 require agent review. The tools do not automatically observe all
+[Static dependency review](../WORKFLOW.md#static-dependency-review) compares
+Python, R and notebook access with registered operations and separates
+existing findings from additions. Rules 8–11 require agent review. The tools do not automatically observe all
 runtime access or enforce a filesystem boundary. See [Production dependencies](../WORKFLOW.md#production-dependencies).
 
 [File classification](../workflow_tools/file_roles.py) distinguishes code,
