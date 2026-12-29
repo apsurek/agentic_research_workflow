@@ -5,7 +5,7 @@ description: Adopt an existing research flow, inventory missing inputs and exhib
 
 Run from the research repository, using the installed workspace copy of scripts/pipeline.py. Requires Python 3.9+ with jsonschema and a POSIX filesystem.
 
-1. Start with discovery. In PROJECT.json, list flow_inventory.code_roots, input_roots and output_roots as repository-relative directories. Use alias:directory for externally mounted data roots and pass --mount alias=/absolute/path. TeX discovery starts at each tex.targets source. Use working_directories to record non-root working directories by script. Inventory only reads source files. Reports default to memory/inventory/audit. Overrides must stay inside the configured inventory area. Run receipts go in memory/validation/runs.
+1. Start with discovery. In workspace-root ../PROJECT.json, list flow_inventory.code_roots, input_roots and output_roots as repository-relative directories. Use alias:directory for externally mounted data roots and pass --mount alias=/absolute/path. TeX discovery starts at each tex.targets source. Use working_directories to record non-root working directories by script. Inventory only reads source files. Reports default to memory/inventory/audit. Overrides must stay inside the configured inventory area. Run receipts go in memory/validation/runs.
 
        python3 ../workflow_tools/pipeline/scripts/pipeline.py inventory
 

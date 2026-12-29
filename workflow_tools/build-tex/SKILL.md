@@ -8,8 +8,8 @@ For installation or upgrade, run `scripts/inventory_tex.py /path/to/research --a
 Run from the workspace containing research/ and tex-build/. Look up document roles in workspace PROJECT.md and target IDs in workspace PROJECT.json. For a new standalone document, register its ID and role in the Markdown profile and its source and final PDF paths in the JSON before building. Track authorized research sources and required inputs. Follow the project's PDF tracking policy.
 Use --plan with a selection to inspect tex.portable version 1 without running
 an engine or script. Use the configured driver and cwd. Check the expanded related selection
-and registered output roots. Review changed pages in the trace previews,
-including cross-references, bibliography and layout at full resolution. Review scripts before execution,
+and registered output roots. Use the 480-pixel previews to locate changes. Inspect the PDFs at full resolution
+for cross-references, bibliography and layout. Review scripts before execution,
 including their commands and any absolute writes. Use a compilation-only
 entry point with TEX_SOURCE, TEX_OUTPUT_DIR and TEX_TARGET. A temporary
 checkout isolates ordinary relative writes but cannot confine untrusted code.

@@ -9,7 +9,7 @@ Use `--repo DIR` to select another checkout. Put global options before the subco
 
 ## Choose the document and files
 
-- `--target` corresponds to **Manuscript target**. Use the document ID registered in PROJECT.json.
+- `--target` corresponds to **Manuscript target**. Use the document ID registered in the workspace profile ../PROJECT.json.
 - `--label` corresponds to **Exhibit label**. Use the table or figure's TeX label.
 - `--input` answers **Which file did this step read?**
 - Repeat `--additional-input PATH` for **Additional files read by this step**. The evidence JSON must list these artifacts under `additional_inputs`, sorted by path, each with its path and SHA-256.
@@ -41,7 +41,7 @@ Use `--replace` only to change an existing draft assignment for the same output.
 
     python3 "$tool" chain --target DOCUMENT --label LABEL --version VERSION
 
-Use a version defined for the exhibit in EXHIBIT_REFERENCES.json. Success prints the checked export_chain array and returns exit status 0. An unresolved step or checksum mismatch returns a nonzero status. Review the array before incorporating it into the register. **Download proposed register** in the GUI produces a full proposed JSON register containing this array. In an installation keep the candidate in private provenance/references and obtain separate digest-bound approval against canonical main.
+Use a version defined for the exhibit in the private register under the configured provenance directory (default ../memory/provenance/references/EXHIBIT_REFERENCES.json). Success prints the checked export_chain array and returns exit status 0. An unresolved step or checksum mismatch returns a nonzero status. Review the array before incorporating it into the register. **Download proposed register** in the GUI produces a full proposed JSON register containing this array. In an installation keep the candidate in private provenance/references and obtain separate digest-bound approval against canonical main.
 
 ## Explore interactively
 

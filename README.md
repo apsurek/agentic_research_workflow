@@ -33,7 +33,7 @@ git clone https://github.com/apsurek/agentic_research_workflow.git
 
 ## 1. Choose what to share
 
-For the first run, use a repository containing a README and synthetic or public material. You need Git, Python 3 and an agent that can read project instructions and use Git. For hosted reviews, use a GitHub repository you administer. For local reviews, prepare the workspace in section 2 and review it as described in section 4. Obsidian is optional for the first run.
+For the first run, use a repository containing a README and synthetic or public material. Use Git, Python 3.9 or later and an agent that can read project instructions and use Git. For hosted reviews, use a GitHub repository you administer. For local reviews, prepare the workspace in section 2 and review it as described in section 4. Obsidian is optional for the first run.
 
 **Publishing this workflow is a separate decision from sharing your research.** To distribute the workflow, start a clean repository and copy the reviewed documentation into it. Review the files for private paths, project names and unpublished material. Keep your real session logs, participant records, data under access agreements and credentials in their authorized locations. Use the blank checkpoint template in the guide for examples. Before release, choose and include a license that grants the reuse permissions you intend. [GitHub’s licensing guide](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/licensing-a-repository)
 
@@ -92,7 +92,7 @@ git -C "/path/to/agent-workspace/research" switch -c session/example FETCH_HEAD
 git -C "/path/to/agent-workspace/research" rev-parse HEAD
 ```
 
-Use a unique session branch name each time and record the printed base commit. The agent commits locally and keeps the clone available until review is complete.
+Use a unique session branch name each time and record the printed base commit. For actual workspace sessions use the [baseline and session helper](workflow_tools/check-baseline/SKILL.md) to perform these steps and record checkpoints. The agent commits locally and keeps the clone available until review is complete.
 
 ### GitHub-managed setup
 
@@ -114,17 +114,34 @@ The installer records the human main commit and a fingerprint of local working f
 
 ## 3. Ask the agent to install the workflow
 
+The automated local installer requires a local workflow checkout and a local
+human checkout on main. Choose local review or both methods for this path.
+A hosted-only project follows the [hosted setup](#github-managed-setup).
+A repository URL identifies a source to obtain before running local commands.
+
+The agent fills the pinned installation template and shows the proposal,
+private file changes and SHA-256 in chat. Approve the exact proposal after
+review. The agent handles the temporary file and archives the approved plan
+and receipt in `memory/plans/installations/<sha256>/`. Changes require a
+new review. See the [installation and upgrade commands](workflow_tools/manage-workspace/SKILL.md).
+Installation grants no authority to edit or approve research.
+
 For a fresh installation, open the workspace root and give the agent this prompt. Replace the bracketed values. You may supply the SSH or HTTPS workflow URL above or a read-only local checkout.
 
-> Install the workflow from [workflow source] in this workspace. My canonical research repository is [path or upstream URL]. My additional read-only input folders are [paths or none]. I will review using [local Git / GitHub / both]. Read the pinned workflow release’s fresh-install procedure. Inspect the workspace, research clone and memory repository. Show the destination of each file and ask about ambiguous project settings. After approval, install workspace instructions, private profiles and checkpoint. Verify the unchanged research checkout and report the installation receipt.
+> Install the workflow from [workflow source] in this workspace. My canonical research checkout is [local path]. My additional read-only input folders are [paths or none]. I will review using [local Git / both]. Read the pinned workflow release’s fresh-install procedure. Inspect the workspace, research clone and memory repository. Show the destination of each file and ask about ambiguous project settings. After approval, install workspace instructions, private profiles and checkpoint. Verify the unchanged research checkout and report the installation receipt.
 
 The [agent installation procedure](WORKFLOW.md#install-a-new-workspace) lists the files you should see. Review the private project profile in the workspace. Inspect the startup instructions and checkpoint in your workspace. A hosted-only installation can check the upstream commit; detecting uncommitted edits also requires access to the human checkout or a fingerprint supplied by its owner.
 
 ### Upgrade an existing project
 
+Upgrades require a private schema 2 profile. Review the upgrade and any
+migration together. Keep the approved digest for verification and recovery.
+If interrupted, ask for a recovery preview before resuming. Preserve the old
+research files and outstanding proposals.
+
 If the agent previously worked directly inside a clone, leave that clone at its current path. Create a new workspace using section 2 and start the agent at the **new workspace root**. An existing sibling workspace can be upgraded in place. Give the agent this prompt:
 
-> Upgrade from [workflow source]. The existing installation is [path]. My canonical research repository is [path or URL]. Follow the upgrade procedure in WORKFLOW.md. Identify custom instructions, private notes, uncommitted work and outstanding review branches. Show what you will copy, preserve and change. After approval, migrate the workspace, verify the copied notes and baseline, and show the private verification receipt. Include mandatory schema migration in the plan I approve in chat.
+> Upgrade from [workflow source]. The existing installation is [path]. My canonical research checkout is [local path]. Follow the upgrade procedure in WORKFLOW.md. Identify custom instructions, private notes, uncommitted work and outstanding review branches. Show what you will copy, preserve and change. After approval, migrate the workspace, verify the copied notes and baseline, and show the private verification receipt. Include mandatory schema migration in the plan I approve in chat.
 
 Keep the old clone available until outstanding reviews and unpublished work are resolved. Review the [migration and verification steps](WORKFLOW.md#upgrade-an-existing-installation) before retiring it.
 
@@ -132,7 +149,7 @@ Keep the old clone available until outstanding reviews and unpublished work are 
 
 Open the agent in the test workspace. Give it this prompt:
 
-> Read the workspace AGENTS.md, then research/AGENTS.md and research/WORKFLOW.md. Propose one step to add a sentence to this test README explaining where the session log lives. Identify the base repository and branch, the destination for your session branch, and how you will verify the change. Wait for my approval.
+> Read AGENTS.md, WORKFLOW.md, PROJECT.md, PROJECT.json and memory/checkpoint.md from the workspace root. Propose one step to add a sentence describing the synthetic sample to the test repository’s README. Identify the base repository and branch, the destination for your session branch, and how you will verify the change. Wait for my approval.
 
 Check the paths and scope. Then reply:
 
@@ -188,19 +205,29 @@ Give the agent one question, the inputs it may use, the output you expect and a 
 
 At the next session, read the previous closing checkpoint. It should identify the baseline, decisions, files changed, checks run, PR and next authorized action. The agent starts a fresh branch for the new session. For detailed procedures on empirical pipelines, manuscript edits, literature searches and step and closing checkpoints, use the [workflow guide](WORKFLOW.md).
 
+### What scientific approval covers
+
+Review the implementation, the appropriateness of the method and the
+trustworthiness of its outputs. The agent checks evidence and reports gaps.
+You judge scientific substance and the authenticity of written arguments.
+For disputed, ambiguous or dubious claims, supply your reasoning in writing.
+The agent preserves it for future reviews. Drafts and working papers may
+precede full verification. A build, a Git merge and a scientific decision
+are separate actions. See [private scientific records](WORKFLOW.md#private-scientific-records).
+
 ## After you have a draft
 
-8. **Review the code together.** Take one substantive section at a time. The agent shows one code step, its inputs and its result, then waits for your decision before moving on.
+8. **Review the code together.** Take one substantive section at a time. The agent explains each research operation and its dependencies. Review one operation or an explicitly listed group in chat or by CLI.
 9. **Supply your section text.** Give the agent your approved wording. Your prose appears in black. The agent marks its proposed revisions in red.
 10. **Check the finished claims.** The agent traces your prose to the tables and figures, regenerates the exhibits, and independently reproduces estimates in another language where feasible. You receive the discrepancies and any items that remain unverified before deciding on corrections.
 
 ### Try the research link map
 
-Create a standalone practice Git repository in a new directory:
+From the workflow source checkout, create a disposable practice repository in a new directory. The launcher depends on that checkout. For independent reproduction use the [standalone example](examples/standalone/README.md).
 
     python3 examples/link-map/create.py ../link-map-practice
     cd ../link-map-practice
     ./links help
     ./links gui
 
-The example uses three local observations, creates real estimates and receipts, and leaves one export link for you to identify. The launcher uses the Python interpreter and workflow checkout that created it. The general [CLI guide](workflow_tools/provenance/LINK_MAP_CLI.md) also applies to installed research workspaces.
+The link-map example uses three local observations, creates real estimates and receipts, and leaves one export link for you to identify. The launcher uses the Python interpreter and workflow checkout that created it. The general [CLI guide](workflow_tools/provenance/LINK_MAP_CLI.md) also applies to installed research workspaces.

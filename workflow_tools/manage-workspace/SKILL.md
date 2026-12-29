@@ -13,7 +13,7 @@ The inspector reads the workspace AGENTS.md directory record and detects older i
 
 ## Upgrade and migration approval
 
-Run from the proposed canonical checkout. Verify permissions and the accepted human baseline first. Use a private temporary draft path outside all repositories. Add --legacy to inspection and planning only after identifying a genuine older installation with research-side profiles. A private schema 1 profile triggers conversion automatically. Include each pending ref with --pending REF. For mixed instructions review the extraction and resolve ambiguous files with --classify AGENTS.md=research or --classify AGENTS.md=local (also WORKFLOW.md). Research means leave the file inactive. Local means import its content privately. Neither choice edits the original.
+Run from the proposed canonical checkout. Verify permissions and the accepted human baseline first. Set workspace and human to absolute local paths. Set draft to a new file in a private temporary directory outside the workspace and all repositories. Add --legacy to inspection and planning only after identifying a genuine older installation with research-side profiles. A private schema 1 profile triggers conversion automatically. Include each pending ref with --pending REF. For mixed instructions review the extraction and resolve ambiguous files with --classify AGENTS.md=research or --classify AGENTS.md=local (also WORKFLOW.md). Research means leave the file inactive. Local means import its content privately. Neither choice edits the original.
 
     tool=workflow_tools/manage-workspace/scripts/upgrade.py
     python3 "$tool" plan "$workspace" "$draft" --human "$human" --release main
@@ -31,9 +31,9 @@ After interruption, retain the original digest and draft or use memory/plans/upg
 
 ## Fresh local installation
 
-Use the pinned local main release. Inspect effective permissions, existing files and source revisions. Prepare private choices with review (local or both), timezone and fields.human_owner. Infer supported values and ask only about unresolved installation fields. Optional inputs map aliases to read-only directories. Defer research onboarding and block work that needs missing settings.
+Use the pinned local main release. Set workspace and human to absolute local paths and choices to a private JSON file outside the repositories. Inspect effective permissions, existing files and source revisions. Prepare private choices with review (local or both), timezone and fields.human_owner. Infer supported values and ask only about unresolved installation fields. Optional inputs map aliases to read-only directories. Defer research onboarding and block work that needs missing settings.
 
-1. Run the plan command below. It renders INSTALLATION.template.md from the release and prints a private draft path and SHA-256. An optional explicit draft path after the workspace supports external read-only storage.
+1. Run the plan command below. It renders INSTALLATION.template.md from the release and prints a private draft path and SHA-256. An optional explicit draft path after the workspace must be new and outside the workspace. After planning the file can be made read-only. Set draft to the printed path and approved_hash to the digest approved in chat.
 2. Show the completed Markdown plan, relevant diffs, conflicts and digest in chat. Wait for explicit researcher approval of that exact proposal. Never infer approval from a hash. Keep the reviewed digest for the commands below. Any change requires a new review.
 3. Only after approval, apply the draft and verify the archived copy. The agent handles the files and digest. No researcher terminal steps are needed.
 

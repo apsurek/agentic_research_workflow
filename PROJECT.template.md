@@ -1,6 +1,6 @@
 # Project profile
 
-Keep the completed private copy as `PROJECT.md` at workspace root. Replace each bracketed field. Cite evidence beside each value, such as a repository path and section, a Git inspection, or the researcher’s dated answer. Use repository-relative paths, with `.` denoting the checkout root. Use a human-approved local alias for external restricted material. Keep credentials out of profiles and machine paths in private workspace settings.
+Keep the completed private copy as `PROJECT.md` at workspace root. Replace each bracketed field. Cite evidence beside each value, such as a repository path and section, a Git inspection, or the researcher’s dated answer. Use research-relative paths for research inputs and outputs, with `.` denoting the checkout root. Label workspace-relative paths explicitly. Record private inventory, validation and provenance locations relative to memory/ in the workspace PROJECT.json. Use a human-approved local alias for external restricted material. Keep credentials out of profiles and machine paths in private workspace settings.
 
 | Field | Project value | Evidence |
 |---|---|---|

@@ -16,7 +16,7 @@ For local Git installation from an available human checkout, run the manage-work
 | `workflow_tools/research_state.py` | Copy the helper from the pinned release. Invoke it from the workspace root. |
 | `test_space/` | Create or preserve this ordinary writable directory outside Git. |
 | `tex-build/` | Create this writable sibling directory outside all working trees, including for projects with no registered TeX targets. |
-| `workflow_tools/` (default) | Install manage-workspace, build-tex, check-baseline, prepare-local-review and provenance with their bundled resources from the pinned release. Record the installed paths in workspace AGENTS.md. Preserve unrelated project skills. |
+| `workflow_tools/` (default) | Install all managed skills, including pipeline, build-project-wiki and provenance, plus shared scripts and literature tools from the pinned release. Record the installed paths in workspace AGENTS.md. Preserve unrelated project skills. |
 | `PROJECT.json` | Initialize from the pinned PROJECT.template.json (schema 2). Register the agreed targets and record each ID and role in PROJECT.md. Preserve other project settings when integrating existing configuration. |
 | `wiki/` | Use this sibling Git repository as the Obsidian vault. Commit literature changes here. |
 | `memory/checkpoint.md` | Initialize the opening checkpoint in the private sibling repository. Include the accepted baseline lines, current objective and next action. Commit to its checkpoints branch. |
@@ -25,9 +25,21 @@ For local Git installation from an available human checkout, run the manage-work
 
 Use `workflow_tools/` as the default workspace directory for all bundled skills and scripts, including the shared baseline helper. Record `Workflow skills directory: workflow_tools` on its own line in workspace AGENTS.md and explicitly direct the agent to read the relevant SKILL.md there. On upgrade, detect existing `workflow-tools/`, `.agents/skills/`, custom skill directories and the legacy root baseline helper. Preserve their paths and substitute those paths in installed commands unless a relocation is approved. When relocating, verify the copied tools and update startup commands before retiring old files.
 
-4. **Review the external plan.** Follow the fresh commands in workflow_tools/manage-workspace/SKILL.md. Inspect the source revision, research baseline, preserved documentation, private file diffs and configured paths. The researcher can move the approved plan into read-only storage. Keep the SHA-256 separately.
-5. **Apply and verify.** Use the identical plan and hash for both operations. Check the private receipt, checkpoint, pinned tools and unchanged research HEAD, branch refs, index and working files including ignored files. Retry an interrupted operation with the same plan after checking drift. Installation ends without a research branch, commit or handoff.
+4. **Review the installation plan in chat.** Follow the fresh commands in workflow_tools/manage-workspace/SKILL.md. The installer creates a temporary draft outside the workspace by default. Show the completed pinned template, exact private diffs and SHA-256. Obtain explicit approval for those bytes. Replan and repeat review after changes. Inspect the source revision, research baseline, preserved documentation, private file diffs and configured paths. The researcher can move the approved plan into read-only storage. Keep the SHA-256 separately.
+5. **Apply and verify.** Apply the approved draft and verify using the approved digest. The private archive under memory/plans/installations/<sha256>/ contains installation.md, installation.json and verification.json. Check the private receipt, checkpoint, pinned tools and unchanged research HEAD, branch refs, index and working files including ignored files. Retry an interrupted operation with the same plan after checking drift. Installation ends without a research branch, commit or handoff.
 6. **Research documentation.** Inspect existing documentation first. Only propose README.txt for independent replication instructions. Obtain separate authorization and research review before any edits. Never require this for installation.
+
+### Profile and plan compatibility
+
+Use PROJECT.template.json from the pinned revision. The private profile uses
+schema_version 2, research.path set to research, external aliases, TeX targets
+and three record paths relative to memory/. Check the installed workspace
+validator and consult workflow_tools/PROJECT.v2.schema.json in the pinned source. The pipeline and
+provenance schema.json files govern their respective private registers.
+The portable TeX profile has its own version 1. The fresh-3 plan format
+identifies installation proposals independently of both profile versions.
+Finish an interrupted fresh-2 installation with its original release before
+upgrading. Preserve historical records and never activate an unknown schema.
 
 ## Upgrade an existing installation
 
@@ -203,7 +215,7 @@ include the registered source. Review unresolved warnings and private
 transcripts. Profile changes, including script bytes and arguments, invalidate
 prior custom build evidence. No build automatically commits or circulates a PDF.
 
-Run the installed script from the workspace root. Supply one ID, a space-separated selection, or `--all`. The implementation uses Python 3.8+ on POSIX, latexmk with pdfLaTeX, installed document packages and bibliography tools, and Poppler pdfinfo. Run it on trusted project sources. Relative inputs resolve from the configured working directory. The script serializes invocations and uses a fresh run directory under the selected build root for each selected document. Keep its logs, auxiliary files and intermediate PDFs there for review.
+Run the installed script from the workspace root. Supply one ID, a space-separated selection, or `--all`. Use Python 3.9+ on POSIX, latexmk with pdfLaTeX, installed document packages and bibliography tools, and Poppler pdfinfo and pdftoppm. Run it on trusted project sources. Relative inputs resolve from the configured working directory. The script serializes invocations and uses a fresh run directory under the selected build root for each selected document. Keep its logs, auxiliary files and intermediate PDFs there for review.
 
 ```sh
 python3 workflow_tools/build-tex/scripts/build_tex.py manuscript online-appendix
@@ -370,7 +382,7 @@ A step is ready for review once its deliverables exist and its checks are docume
 
 After drafting, list the substantive sections in manuscript order, including analytical appendices. For each section, identify the claims, exhibits and code that produce its evidence. For a section based entirely on theory or prior literature, review the argument and cited evidence and record that it has no empirical code.
 
-For each empirical section, start at the first relevant input and move through the actual code in execution order. Present **one code step per exchange**. Identify the file and function, notebook cell or line, show the relevant operation, and explain its inputs, output and effect on the section’s result. Where a choice affects the result, show a worked observation, sample count or intermediate estimate. Ask the researcher to accept the step, request a correction or defer it. Wait for their response before presenting the next step. Record the decision and exact resume point in the session log. If a correction changes downstream evidence, revisit the affected steps.
+For each empirical section, start at the first relevant input and move through the actual code in execution order. Present a natural operation or an explicitly listed group. Show each dependency and its evidence separately. Identify the file and function, notebook cell or line, show the relevant operation, and explain its inputs, output and effect on the section’s result. Where a choice affects the result, show a worked observation, sample count or intermediate estimate. Ask the researcher to accept, correct or defer the presented items. Use the private research review procedure for scientific approval. Wait for the decision before advancing. Record the decision and exact resume point in the session log. If a correction changes downstream evidence, revisit the affected steps.
 
 For example, in an auction-results section, first show how one raw seller response becomes a valuation. Once that step is accepted, show which observations enter the game comparison. Review the estimation call and the table-generation call in subsequent exchanges. Later sections may reference an already reviewed step at the same revision and focus the walkthrough on what changes.
 
