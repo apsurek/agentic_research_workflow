@@ -13,7 +13,7 @@ import sys
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-from workspace import project_path, Workspace, below
+from workspace import project_path, Workspace, below, production_mounts
 from scientific_records import Records
 
 from jsonschema import Draft202012Validator
@@ -222,6 +222,7 @@ def main():
     args = parser.parse_args()
     register = args.register.resolve()
     research = register.parent
+    ws = None
     for parent in register.parents:
         if (parent / "memory").is_dir() and (parent / "research").is_dir() and (parent / "wiki").is_dir():
             ws = Workspace.open(parent)
@@ -238,6 +239,7 @@ def main():
         for spec in args.mount:
             alias, path = spec.split("=", 1)
             mounts[alias] = Path(path).resolve(strict=True)
+        production_mounts(ws, mounts)
         project = project_path(research)
         if (project.exists() and ("flow_inventory" in json.loads(project.read_text())
                                   or json.loads(register.read_text()).get("schema_version") == 2)):

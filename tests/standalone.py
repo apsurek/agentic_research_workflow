@@ -78,7 +78,20 @@ with tempfile.TemporaryDirectory() as tmp:
         bindings=dict(paper=dict(profile="own",pdf_root="delivery")))
     (root/"PROJECT.json").write_text(json.dumps(cfg))
     before = snapshot(root/"research")
-    run(sys.executable,"-B",tools/"build-tex/scripts/build_tex.py","paper",cwd=root)
+    trial = root / "test_space"
+    (trial / "mean.tex").write_text("temporary exploratory result")
+    build = [sys.executable,"-B",tools/"build-tex/scripts/build_tex.py","paper"]
+    run(*build, cwd=root)
+    assert pixels(out/"managed.pdf")==reference
+    paper = root / "research/paper.tex"
+    original = paper.read_text()
+    paper.write_text(original.replace(r"\end{document}", r"\input{" + str(trial/"mean.tex") + r"}\end{document}"))
+    run(*build, cwd=root, success=False)
+    paper.write_text(original)
+    (trial / "mean.tex").unlink()
+    assert not list(trial.iterdir())
+    (out / "managed.pdf").unlink()
+    run(*build, cwd=root)
     assert pixels(out/"managed.pdf")==reference
     assert before==snapshot(root/"research")
     print("PASS README build, missing input, regeneration, external data, managed render and isolation")

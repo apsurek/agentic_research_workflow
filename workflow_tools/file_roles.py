@@ -125,7 +125,7 @@ def designate(ws, spec, args):
     pipeline = Records(ws.research).path("pipeline", ws.config)
     if pipeline.exists():
         flow = json.loads(pipeline.read_bytes(), object_pairs_hook=workspace.unique)
-        if any(a["role"] == "generated" and a["path"] == name for a in flow["artifacts"].values()):
+        if any(a["role"] == "generated" and "mount" not in a and a["path"] == name for a in flow["artifacts"].values()):
             raise ValueError("Resolve the pipeline output registration first")
     if name in spec["outputs"] or any(name in op["outputs"] for op in spec["operations"].values()):
         raise ValueError("Resolve the scientific output registration first")

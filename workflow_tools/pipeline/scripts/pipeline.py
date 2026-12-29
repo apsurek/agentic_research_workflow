@@ -15,7 +15,7 @@ import sys
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-from workspace import installed_workspace, overlaps, project_path
+from workspace import artifact_name, check_production_text, installed_workspace, production_mounts, project_path
 from scientific_records import Records
 import tempfile
 from datetime import datetime, timezone
@@ -82,7 +82,14 @@ class Pipeline:
         scripts = set()
         slots = set()
         for key, a in self.art.items():
-            path = inside(self.root, a["path"])
+            if "mount" in a and self.records.ws:
+                if not a["path"].strip() or a["path"] == "." or str(Path(a["path"])) != a["path"]:
+                    raise ValueError("Noncanonical external artifact path")
+                path = self.records.ws.external(artifact_name(a), write=a["role"] == "generated")
+                if a["role"] == "generated" and a["mount"].lower() == "raw":
+                    raise ValueError("Raw storage cannot receive generated outputs")
+            else:
+                path = inside(self.root, a["path"])
             loc = (a.get("mount"), path)
             if loc in paths or key in self.steps:
                 raise ValueError(f"Duplicate artifact path or node ID: {key}")
@@ -103,6 +110,9 @@ class Pipeline:
             slot = (file.parent, file.name[:3])
             if slot in slots:
                 raise ValueError(f"{key}: duplicate script number in {file.parent}")
+            if self.records.ws:
+                check_production_text(file.read_text())
+                check_production_text(json.dumps([s["command"], s.get("checks", [])]))
             if s["anchor"] not in file.read_text():
                 raise ValueError(f"{key}: missing code anchor")
             slots.add(slot)
@@ -113,7 +123,7 @@ class Pipeline:
                 if i not in self.art:
                     raise ValueError(f"{key}: unknown artifact {i}")
             for i in s["outputs"]:
-                if i in self.owner or self.art[i]["role"] != "generated" or self.art[i].get("mount"):
+                if i in self.owner or self.art[i]["role"] != "generated" or (self.art[i].get("mount") and not self.records.ws):
                     raise ValueError(f"{key}: invalid or duplicate producer for {i}")
                 self.owner[i] = key
         for key, a in self.art.items():
@@ -186,8 +196,38 @@ class Pipeline:
             pending.extend(more)
         return sorted(wanted, key=lambda k: self.steps[k]["script"])
 
+    def output_names(self, step):
+        return {artifact_name(self.art[i]) for i in step["outputs"]}
+
+    def external_step(self, key):
+        return any("mount" in self.art[i] for i in self.steps[key]["outputs"])
+
+    def check_production(self, selected, researcher):
+        if not any(self.external_step(k) for k in selected):
+            return
+        if not researcher:
+            raise ValueError("Awaiting researcher execution with --researcher-production")
+        spec = read(self.records.ws.record("inventory", "operations/register.json"))
+        for key in selected:
+            step = self.steps[key]
+            op = spec["operations"][key]
+            inputs = {artifact_name(self.art[i]) for i in step["inputs"]}
+            if (self.output_names(step) != set(op["outputs"])
+                    or inputs != set(op["components"].get("input", []))
+                    or not self.parents[key] <= set(op["depends_on"])
+                    or not any(step["script"] in spec["units"][u]
+                               for u in op["components"]["implementation"])):
+                raise ValueError(f"{key}: production step differs from operation")
+            for name in op["outputs"]:
+                owners = [k for k, entry in spec["operations"].items() if name in entry["outputs"]]
+                if owners != [key] or name not in spec["outputs"]:
+                    raise ValueError(f"Missing or ambiguous producer for {name}")
+
     def path(self, i, mounts):
         a = self.art[i]
+        if "mount" in a and self.records.ws:
+            production_mounts(self.records.ws, {a["mount"]: mounts[a["mount"]]})
+            return self.records.ws.external(artifact_name(a), write=a["role"] == "generated")
         base = mounts[a["mount"]] if "mount" in a else self.root
         return inside(base, a["path"])
 
@@ -228,8 +268,13 @@ def replace_outputs(paths):
                 old.unlink()
 
 
-def execute(flow, selected, mounts, run_dir):
+def execute(flow, selected, mounts, run_dir, *, researcher=False):
+    flow.check_production(selected, researcher)
+    production_mounts(flow.records.ws, mounts)
     if flow.records.ws:
+        for k in selected:
+            for i in flow.steps[k]["inputs"] + flow.steps[k]["outputs"]:
+                flow.path(i, mounts)
         from file_roles import source_pdfs
         protected = {flow.records.ws.source(name) for name in source_pdfs(flow.records.ws)}
         if any(flow.path(i, mounts) in protected for k in selected for i in flow.steps[k]["outputs"]):
@@ -260,6 +305,8 @@ def execute(flow, selected, mounts, run_dir):
             entry["script_sha256"] = digest(inside(flow.root, step["script"]))
             try:
                 entry["execution_sha256"] = flow.binding(key)
+                if flow.external_step(key):
+                    entry["researcher_production"] = True
                 inputs = {i: digest(flow.path(i, mounts)) for i in step["inputs"]}
                 entry["inputs"] = inputs
                 for i, h in inputs.items():
@@ -280,7 +327,7 @@ def execute(flow, selected, mounts, run_dir):
                             or digest(inside(flow.root, step["script"])) != entry["script_sha256"]
                             or inputs != {i: digest(flow.path(i, mounts)) for i in step["inputs"]}):
                         raise ValueError(f"{key}: execution inputs changed during run")
-                    entry["outputs"] = {i: digest(p) for i, p in zip(step["outputs"], outputs)}
+                    entry["outputs"] = {i: digest(flow.path(i, mounts)) for i in step["outputs"]}
                 entry["status"] = "ok"
             finally:
                 temp = run_dir / (key + ".tmp")
@@ -297,6 +344,7 @@ def main():
     g.add_argument("--step")
     p.add_argument("--only", action="store_true")
     p.add_argument("--receipts", type=Path)
+    p.add_argument("--researcher-production", action="store_true")
     p.add_argument("--mount", action="append", default=[])
     p.add_argument("--out", type=Path)
     p.add_argument("--values", action="store_true")
@@ -305,10 +353,8 @@ def main():
     p.add_argument("--reviewer")
     args = p.parse_args()
     ws = installed_workspace(args.repo)
-    if ws:
-        for mapping in args.mount:
-            if overlaps(ws.trials, Path(mapping.partition("=")[2]).resolve()):
-                p.error("Production mounts must exclude test_space")
+    mounts = production_mounts(ws, unique((k, Path(v).resolve(strict=True))
+                                          for k, v in (s.split("=", 1) for s in args.mount)))
     records = Records(args.repo)
     args.out = records.path("coverage", override=args.out)
     args.receipts = records.path("runs", override=args.receipts)
@@ -324,7 +370,7 @@ def main():
         cmd.extend(flag for flag, on in [("--strict", args.strict), ("--values", args.values)] if on)
         return subprocess.run(cmd).returncode
     f = Pipeline(args.repo)
-    mounts = {k: Path(v).resolve(strict=True) for k, v in (s.split("=", 1) for s in args.mount)}
+
     if args.action in {"validate", "verify"}:
         import adopt
 
@@ -368,6 +414,7 @@ def main():
             receipt = read(receipts / (k + ".json"))
             if (
                 receipt["status"] != "ok"
+                or (f.external_step(k) and receipt.get("researcher_production") is not True)
                 or set(receipt["inputs"]) != set(s["inputs"])
                 or set(receipt["outputs"]) != set(s["outputs"])
                 or receipt.get("execution_sha256") != f.binding(k)
@@ -380,7 +427,7 @@ def main():
             ):
                 raise ValueError(f"{k}: missing or changed run evidence")
     if args.action == "run":
-        execute(f, selected, mounts, receipts)
+        execute(f, selected, mounts, receipts, researcher=args.researcher_production)
     return 0
 
 

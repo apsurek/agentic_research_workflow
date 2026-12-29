@@ -90,7 +90,7 @@ def inventory(ws, spec):
     pipeline = Records(ws.research).path("pipeline", ws.config)
     if pipeline.exists():
         flow = json.loads(pipeline.read_bytes(), object_pairs_hook=workspace.unique)
-        required.update(a["path"] for a in flow["artifacts"].values() if a["role"] == "generated")
+        required.update(workspace.artifact_name(a) for a in flow["artifacts"].values() if a["role"] == "generated")
         code.update(step["script"] for step in flow["steps"].values())
     from build_profiles import output_keys
     deliverables = set(output_keys(ws.config).values()) - protected
@@ -152,7 +152,9 @@ def inventory(ws, spec):
         record(name)
         if name in hashes:
             try:
-                sources[name] = source_units.extract(locate(name), hashes[name])
+                path = locate(name)
+                workspace.check_production_text(path.read_text(errors="replace"))
+                sources[name] = source_units.extract(path, hashes[name])
             except (SyntaxError, ValueError, KeyError, OSError, subprocess.TimeoutExpired) as exc:
                 errors[name] = str(exc)
     for name in other:
@@ -223,6 +225,7 @@ def run_binding(ws, key, pipeline_hash):
                     mapping[uid] = spec["units"][uid]
     for filename in {path for paths in mapping.values() for path in paths}:
         path = ws.external(filename) if ":" in filename else ws.source(filename)
+        workspace.check_production_text(path.read_text(errors="replace"))
         sources[filename] = source_units.extract(path, fingerprint(path))
     issues = {"missing_selectors": []}
     units = source_units.reconcile(mapping, {}, sources, issues)

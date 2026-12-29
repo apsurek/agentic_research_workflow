@@ -765,7 +765,8 @@ statement explicitly in the existing grouped scientific decision.
 
 Keep external storage read-only for agents. Register the existing external raw/
 directory in private PROJECT.json under external as alias raw with access input.
-Register processed/ separately for reading. Check effective sandbox permissions.
+Register processed/ separately as an output alias. This describes its role
+in researcher execution. Keep the agent sandbox read-only for both directories. Check effective sandbox permissions.
 Never grant external write access to the agent or run promotion via escalation.
 
 Download authorized original bytes into test_space/acquisitions/<dataset>/<filename>.
@@ -797,3 +798,39 @@ one producer. Use the same code with trial output paths for agent tests. Never
 use test_space as a production input. Verify production input, code and output
 hashes and trace changed results before requesting affected final approvals.
 Execution alone grants no scientific approval.
+
+## Production evidence
+
+Everything in test_space is temporary. No trial artifact, execution receipt or
+exploratory summary in memory can establish production provenance, operation
+coverage, scientific approval or execution evidence. To adopt a trial, transfer
+the relevant code into research, register dependencies and producers, then
+independently regenerate every production output. Deleting all test_space
+contents must leave production reproducibility, approval validity, scientific
+verification and manuscript compilation intact. Test this on disposable copies.
+Keep pending original downloads until promoted or intentionally discarded.
+
+In the private profile, map raw to a dedicated external input directory and
+processed to a separate output directory. The sandbox must deny agent writes to
+both. Mark an intermediate as generated with mount processed and path clean.csv
+in the pipeline. Register processed:clean.csv as the cleaning operation's output
+and the consuming operation's input, with an explicit dependency on cleaning.
+Declare the publication input under its repository-relative path. Never promote
+processed files. Use the same repository code and scientific logic in trials.
+
+The researcher reviews the commands, scripts and paths and runs from research
+outside the agent sandbox, for example
+
+    python3 ../workflow_tools/pipeline/scripts/pipeline.py run --target paper --mount raw=/project/raw --mount processed=/project/processed --researcher-production
+
+For pending dependency renewal the researcher can instead run
+`python3 ../workflow_tools/verification.py retest --researcher-production`.
+The flag records execution intent. It does not authenticate a person or grant
+filesystem access. Do not escalate agent access. Agent checks use
+`python3 ../workflow_tools/verification.py status` and the usual review and
+publication reports. Execution and scientific approval remain separate.
+
+Review computed paths and subprocesses explicitly. Literal code checks and
+TeX recorder checks cannot detect every undeclared read by arbitrary scripts.
+Keep scripts independent of private notes and trial paths. When uncertain,
+reproduce from declared inputs in isolation before accepting evidence.

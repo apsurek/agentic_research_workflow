@@ -112,3 +112,11 @@ boundaries and retain all component checks. Never request per-number approval.
 Reserve test_space/acquisitions/ for original downloads. Follow Raw acquisitions
 in WORKFLOW.md. Never run production promotion or write external storage as the
 agent. Only the researcher promotes originals and executes production processing.
+
+Test-space artifacts are temporary and scientifically non-authoritative.
+Exclude them from production provenance, operation coverage, scientific approval
+and execution evidence. No production operation may depend on their continued
+existence. Exploratory summaries in memory are for follow-up only. Adoption
+requires moving relevant code into research, registering scientific dependencies
+and independently regenerating all production outputs. Never invoke
+--researcher-production as the agent on a live project.

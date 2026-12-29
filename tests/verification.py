@@ -1,6 +1,7 @@
 """Real two-step reruns and provisional output reports, using disposable evidence."""
 from pathlib import Path
 import json
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -13,6 +14,10 @@ def write(path, data):
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(data))
 
+
+mounted = "--processed" in sys.argv
+if not mounted:
+    subprocess.run([sys.executable, "-B", __file__, tools, "--processed"], check=True)
 
 with tempfile.TemporaryDirectory() as tmp:
     root = Path(tmp).resolve()
@@ -56,10 +61,30 @@ with tempfile.TemporaryDirectory() as tmp:
             components["dependency"] = ["library"]
         ops[op] = dict(description=op, components=components, outputs=[out+".txt"],
                        depends_on=[] if op == "clean" else ["clean"])
+    intermediate = "mid.txt"
+    trial = ws / "test_space"
+    if mounted:
+        processed = root / "processed"
+        processed.mkdir()
+        config["external"]["processed"] = dict(path=str(processed), access="output")
+        write(ws / "PROJECT.json", config)
+        mid = processed / "mid.txt"
+        (repo / "mid.txt").rename(mid)
+        for step in steps.values():
+            script = repo / step["script"]
+            script.write_text(script.read_text().replace("mid.txt", str(mid)))
+        artifacts["mid"]["mount"] = "processed"
+        intermediate = "processed:mid.txt"
+        ops["clean"]["outputs"] = [intermediate]
+        ops["table"]["components"]["input"] = [intermediate]
+        write(trial / "acquisitions/data.json", {"trial": 100})
+        write(trial / "pilot/results/mid.txt", 999)
+        write(trial / "runs/clean.json", {"status": "ok"})
+        (memory / "exploratory.md").write_text("Pilot reported 999. Follow up.")
     write(memory/"inventory/PIPELINE.json", dict(schema_version=1, steps=steps,
           artifacts=artifacts, targets={"paper":["result"]}))
     write(memory/"inventory/operations/register.json", dict(version=2, units=units, operations=ops,
-          outputs=["mid.txt","result.txt"], other={}, final_outputs=["result.txt"]))
+          outputs=[intermediate,"result.txt"], other={}, final_outputs=["result.txt"]))
 
     def run(tool, *args, expected=0):
         p = subprocess.run([sys.executable, "-B", tools/(tool+".py"), *args],
@@ -90,7 +115,29 @@ with tempfile.TemporaryDirectory() as tmp:
     script.write_bytes(initial)
     dep.write_text("2")
     assert status(1)["pending"]["library"] == ["clean","table"]
-    run("verification","retest")
+    if mounted:
+        pipeline = "pipeline/scripts/pipeline"
+        args = ["--repo", repo, "--target", "paper", "--mount", "data="+str(external),
+                "--mount", "processed="+str(processed)]
+        flag = "--researcher-production"
+        run(pipeline, "plan", *args)
+        body = script.read_text()
+        script.write_text(body + f"\nopen({str(trial / 'pilot/results/mid.txt')!r}).read()\n")
+        run(pipeline, "run", *args, flag, expected=1)
+        script.write_text(body)
+        config["external"]["processed"]["access"] = "input"
+        write(ws / "PROJECT.json", config)
+        run(pipeline, "run", *args, flag, expected=1)
+        config["external"]["processed"]["access"] = "output"
+        write(ws / "PROJECT.json", config)
+        run(pipeline, "run", *args, expected=1)
+        run(pipeline, "run", *args[:-1], "processed="+str(trial), flag, expected=1)
+        run(pipeline, "run", *args[:-1], "processed="+str(external), flag, expected=1)
+        run("verification","retest", expected=1)
+        assert not (memory / "validation/runs/clean.json").exists()
+        run("verification","retest", flag)
+    else:
+        run("verification","retest")
     assert status(0)["units"]["library"] == "renewed by identical rerun"
     strict = ["report","--mode","fully-verified","--output","result.txt"]
     def publication(expected=1, extra=()):
@@ -106,6 +153,40 @@ with tempfile.TemporaryDirectory() as tmp:
     approved = publication(0, decision)
     assert approved["verified"] and not approved["circulation_authorized"]
     assert publication(0)["publication_readiness"]["scientific_approval"]
+    if mounted:
+        before = status(0)
+        shutil.rmtree(trial)
+        trial.mkdir()
+        assert status(0) == before
+        assert publication(0)["publication_readiness"]["scientific_approval"]
+        receipt = memory / "validation/runs/clean.json"
+        prior = receipt.read_bytes()
+        receipt.unlink()
+        assert not status(1)["verified"]
+        write(receipt, dict(json.loads(prior), researcher_production=False))
+        assert not status(1)["verified"]
+        receipt.write_bytes(prior)
+        mid.write_text("changed")
+        assert intermediate in status(1)["changes"]["table"]
+        mid.unlink()
+        (repo / "result.txt").unlink()
+        assert not status(1)["verified"]
+        run(pipeline, "run", *args, flag)
+        assert mid.read_text() == (repo / "result.txt").read_text() == "7"
+        assert raw.read_text() == "7" and not list(trial.iterdir())
+        assert status(0)["verified"]
+        register = memory / "inventory/operations/register.json"
+        broken = json.loads(register.read_bytes())
+        broken["operations"]["clean"]["outputs"] = []
+        write(register, broken)
+        run(pipeline, "run", *args, flag, expected=1)
+        broken["operations"]["clean"]["outputs"] = [intermediate]
+        broken["operations"]["table"]["outputs"].append(intermediate)
+        write(register, broken)
+        assert intermediate in status(1)["coverage"]["multiple_producers"]
+        run(pipeline, "run", *args, flag, expected=1)
+        print("PASS external producer, research-local result, drift, regeneration and empty trial space")
+        sys.exit(0)
     receipt = memory/"validation/runs/table.json"
     original = receipt.read_bytes()
     write(receipt, dict(json.loads(original), status="failed"))

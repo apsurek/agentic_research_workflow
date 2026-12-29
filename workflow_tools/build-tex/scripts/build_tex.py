@@ -76,6 +76,8 @@ def check_recorder(recorder, cwd, entry, repo, mirror):
             cwd = Path(value)
         elif kind == "INPUT":
             path = (cwd/value).resolve()
+            if path.is_relative_to(repo.parent / "test_space"):
+                raise ValueError(f"Temporary test_space input in production build: {path}")
             if path in observed:
                 continue
             observed.add(path)

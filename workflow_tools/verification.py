@@ -142,7 +142,7 @@ def evaluate(ws):
                 pending={} if renewed else pending, comparison=str(comparison) if pending else None), proof
 
 
-def retest(ws):
+def retest(ws, *, researcher=False):
     report, proof = evaluate(ws)
     affected = set().union(*report["pending"].values())
     require(affected, "No pending dependency comparison")
@@ -159,7 +159,7 @@ def retest(ws):
         entry = proof["register"]["operations"][op]
         require(op in flow.steps and entry["outputs"], f"No executable step for {op}")
         step = flow.steps[op]
-        require({flow.art[i]["path"] for i in step["outputs"]} == set(entry["outputs"])
+        require(flow.output_names(step) == set(entry["outputs"])
                 and any(step["script"] in proof["register"]["units"][u]
                         for u in entry["components"]["implementation"]), "Step and operation differ")
         selected.extend(flow.select(None, op, False))
@@ -175,7 +175,7 @@ def retest(ws):
                 and flow.parents[op] <= set(entry["depends_on"]), f"Input mismatch: {op}")
     runs = ws.record("validation", "runs")
     try:
-        execute(flow, selected, mounts, runs)
+        execute(flow, selected, mounts, runs, researcher=researcher)
     except (ValueError, OSError, subprocess.CalledProcessError) as exc:
         failure = dict(proof=proof, identical=False, failure=str(exc),
                        timestamp=datetime.now(timezone.utc).isoformat())
@@ -185,7 +185,7 @@ def retest(ws):
     checks = {k: read(workspace.below(runs, k + ".json")) for k in selected}
     identical = proof == observed and not any(after["coverage"].values()) and all(
         r["status"] == "ok" and r.get("execution_sha256") == proof["execution"][k]
-        and all(proof["files"][flow.art[i]["path"]] == h for i, h in r["outputs"].items())
+        and all(proof["files"][workspace.artifact_name(flow.art[i])] == h for i, h in r["outputs"].items())
         for k, r in checks.items()
     )
     record = dict(proof=proof, observed=observed["files"], receipts=checks, identical=identical)
@@ -217,11 +217,13 @@ def execution(ws, proof, outputs):
                         and flow.parents[name] <= set(op["depends_on"])
                         and any(step["script"] in proof["register"]["units"][u]
                                 for u in op["components"]["implementation"])
-                        and set(op["outputs"]) == {flow.art[k]["path"] for k in step["outputs"]},
+                        and set(op["outputs"]) == flow.output_names(step),
                         "Pipeline differs from reviewed operation")
                 receipt = read(ws.record("validation", f"runs/{name}.json"))
                 require(receipt.get("execution_sha256") == proof["execution"][name],
                         "Missing or stale implementation evidence, rerun the step")
+                require(not flow.external_step(name) or receipt.get("researcher_production") is True,
+                        "Missing researcher production record")
                 require(receipt["step"] == name and receipt["status"] == "ok"
                         and receipt["command"] == flow.command(name)
                         and receipt["cwd"] == str(ws.source(step.get("cwd", ".")))
@@ -421,6 +423,7 @@ def report_for(ws, mode, paths, traces=None, decision=None):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--researcher-production", action="store_true")
     parser.add_argument("--workspace", type=Path)
     parser.add_argument("action", choices=("status", "retest", "report"))
     parser.add_argument("--mode", choices=MODES, default="draft")
@@ -437,7 +440,7 @@ def main():
         decision = dict(reply=args.scientific_reply, reviewer=args.reviewer, reference=args.reference)
     ws = workspace.Workspace.open(args.workspace)
     if args.action == "retest":
-        matched = retest(ws)
+        matched = retest(ws, researcher=args.researcher_production)
         print("Byte-identical rerun" if matched else "Results changed, review required")
         return int(not matched)
     if args.action == "report":

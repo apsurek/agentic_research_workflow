@@ -240,6 +240,26 @@ def sections(text):
     return result
 
 
+def check_production_text(text):
+    # Conservative literal check. Computed paths still require review and replay.
+    if re.search(r"(?<![\w.-])test_space(?:[/\\]|[\x22\x27]|$)", text, re.I):
+        raise ValueError("Production code cannot reference test_space")
+
+
+def artifact_name(item):
+    return (item["mount"] + ":" if "mount" in item else "") + item["path"]
+
+
+def production_mounts(ws, mounts):
+    if ws:
+        for alias, path in mounts.items():
+            if overlaps(ws.trials, path):
+                raise ValueError("Production mounts must exclude test_space")
+            if alias not in ws.mounts or ws.mounts[alias][0] != path:
+                raise ValueError(f"Unregistered production mount: {alias}")
+    return mounts
+
+
 def installed_workspace(repo):
     repo = Path(repo).resolve()
     root = repo.parent
