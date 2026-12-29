@@ -219,8 +219,8 @@ def prior_installation(args, root, human, workflow, baseline, release, repos):
             or old["baseline"] != list(baseline) or old["release"] == release
             or inspect.git(workflow, "merge-base", "--is-ancestor", old["release"], release).returncode):
         raise ValueError("Recovery requires the same sources and research baseline and an advanced workflow main")
-    if old["version"] == "fresh-4":
-        check_private(root / ".workflow-install")
+    check_private(root / ".workflow-install")
+    check_history(memory, old.get("recovery"))
     if repos["memory"] and repos["memory"]["head"] and inspect.git(
             memory, "cat-file", "-e", f"HEAD:{archive}/verification.json",
             stderr=subprocess.DEVNULL).returncode == 0:
@@ -241,8 +241,10 @@ def prior_installation(args, root, human, workflow, baseline, release, repos):
     if old.get("recovery"):
         evidence["superseded.sha256"] = old["recovery"]["sha256"].encode()
     for name, expected in evidence.items():
-        value = state(checked_path(memory, archive / name))
+        path = checked_path(memory, archive / name)
+        value = state(path)
         if value is not None:
+            check_private(path)
             if value != expected:
                 raise ValueError(f"Changed prior installation archive: {name}")
             guards[name] = inspect.digest(value)
@@ -265,12 +267,67 @@ def verification_bytes(plan, token):
     return (json.dumps(result, indent=2) + "\n").encode()
 
 
-def check_staging(memory, paths):
-    # An interrupted git add is safe only when the index matches the worktree.
+def check_history(memory, recovery):
+    """Follow only digest-bound plans, including interrupted predecessors."""
+    seen = set()
+    prior = None
+    while recovery:
+        token = recovery["sha256"]
+        if not re.fullmatch("[a-f0-9]{64}", token) or token in seen:
+            raise ValueError("Invalid recovery history")
+        seen.add(token)
+        archive = Path("plans/installations") / token
+        original = recovery.get("original")
+        raw = original.encode() if original is not None else None
+        for name, expected in recovery["records"].items():
+            if name not in ("installation.json", "installation.md", "verification.json", "superseded.sha256"):
+                raise ValueError("Unknown prior record")
+            path = checked_path(memory, archive / name)
+            check_private(path)
+            data = path.read_bytes()
+            if inspect.digest(data) != expected:
+                raise ValueError(f"Previous installation archive drift: {name}")
+            if name == "installation.json":
+                raw = data
+        if not raw or inspect.digest(raw) != token:
+            raise ValueError("Incorrect original plan")
+        plan = json.loads(raw, object_pairs_hook=unique_fields)
+        if prior is None:
+            prior = plan
+        recovery = plan.get("recovery")
+    return prior
+
+
+def checkpoint_transition(memory, prior, replacement):
+    """Recognize only the two approved sides of an interrupted replacement."""
+    name = "memory/checkpoint.md"
+    before = prior["files"][name]["content"].encode()
+    after = replacement["files"][name]
+    path = checked_path(memory, "checkpoint.md")
+    check_private(path)
+    if inspect.digest(before) != after["before"] or path.read_bytes() != after["content"].encode():
+        return False
+    entries = inspect.git(memory, "ls-files", "--stage", "--", "checkpoint.md",
+                          check=True).stdout.splitlines()
+    if len(entries) != 1:
+        return False
+    mode, oid, stage, filename = entries[0].split()
+    return (mode == b"100644" and stage == b"0" and filename == b"checkpoint.md"
+            and inspect.git(memory, "cat-file", "blob", oid.decode(), check=True).stdout == before)
+
+
+def check_staging(memory, paths, transition=None):
     for name in paths:
-        if inspect.git(memory, "diff", "--cached", "--quiet", "--", name).returncode:
-            if inspect.git(memory, "diff", "--quiet", "--", name).returncode:
-                raise ValueError(f"Preserve staged private changes before recovery: {name}")
+        staged = inspect.git(memory, "diff", "--cached", "--quiet", "--", name)
+        if staged.returncode == 0:
+            continue
+        changed = inspect.git(memory, "diff", "--quiet", "--", name)
+        if staged.returncode == 1 and changed.returncode == 0:
+            continue
+        if (staged.returncode == changed.returncode == 1 and name == "checkpoint.md"
+                and transition and checkpoint_transition(memory, *transition)):
+            continue
+        raise ValueError(f"Preserve staged private changes before recovery: {name}")
 
 
 def plan(args, root):
@@ -502,23 +559,20 @@ def execute(args, root):
         started = state(receipt) == args.sha256.encode()
         recovery = p.get("recovery")
         previous_paths = []
+        transition = None
         if recovery:
             old = recovery["sha256"]
-            if not re.fullmatch("[a-f0-9]{64}", old) or state(receipt) not in (old.encode(), args.sha256.encode()):
+            if not started and state(receipt) != old.encode():
                 raise ValueError("Recovery receipt changed")
+            prior = check_history(memory, recovery)
             previous = Path("plans/installations") / old
-            for name, expected in recovery["records"].items():
-                if name not in ("installation.json", "installation.md", "verification.json", "superseded.sha256"):
-                    raise ValueError("Unknown prior record")
-                if inspect.digest(state(checked_path(memory, previous / name))) != expected:
-                    raise ValueError(f"Previous installation archive drift: {name}")
-                previous_paths.append(str(previous / name))
+            previous_paths.extend(str(previous / name) for name in recovery["records"])
             previous_paths.append(str(archive / "superseded.sha256"))
-            if "original" in recovery and inspect.digest(recovery["original"].encode()) != old:
-                raise ValueError("Incorrect original plan")
+            if started:
+                transition = (prior, p)
         if receipt.exists() and not started and not recovery:
             raise ValueError("Another installation owns this workspace")
-        if started and p["version"] == "fresh-4":
+        if recovery or (started and p["version"] == "fresh-4"):
             check_private(receipt)
         current = repo_state(root)
         # Recovery archives the replacement before changing ownership. A crash
@@ -556,7 +610,7 @@ def execute(args, root):
             if name == "memory" and now and now["branch"] != "checkpoints":
                 raise ValueError("Expected private checkpoints branch")
         if not verify and current["memory"]:
-            check_staging(memory, ["checkpoint.md", *previous_paths, str(archive)])
+            check_staging(memory, ["checkpoint.md", *previous_paths, str(archive)], transition)
         if recovery and not started and state(receipt) != recovery["sha256"].encode():
             raise ValueError("Prior receipt changed during preflight")
         if not verify and not started and not recovery:
@@ -589,6 +643,8 @@ def execute(args, root):
                     if not started and not verify:
                         if state(receipt) != recovery["sha256"].encode():
                             raise ValueError("Refusing to replace changed receipt")
+                        check_private(receipt)
+                        check_history(memory, recovery)
                         upgrade.replace(receipt, args.sha256.encode(), 0o600)
         if not verify:
             for directory in directories:
@@ -630,6 +686,9 @@ def execute(args, root):
             raise ValueError("Research checkout changed")
         if git(workflow, "rev-parse", "refs/heads/main") != p["release"]:
             raise ValueError("Workflow main advanced during installation, replan with --supersede")
+        if recovery:
+            check_history(memory, recovery)
+            check_private(receipt)
         preserve("verification.json", verification_bytes(p, args.sha256))
         paths = ["checkpoint.md", *previous_paths, *(str(archive / f) for f in
                  ("installation.md", "installation.json", "verification.json"))]
