@@ -1200,6 +1200,8 @@ research code nor changes research files.
 
 ### Investigate before proposing changes
 
+Check possible-external-use against the reported call sites. A matching name
+is a lead and cannot prove the caller selected that definition.
 Inspect Python and R scripts, notebook cells and fenced R chunks in R Markdown
 or Quarto. Static checks use names within the source, including other parseable
 Python cells. They cannot establish runtime use, precise scope, dynamic dispatch

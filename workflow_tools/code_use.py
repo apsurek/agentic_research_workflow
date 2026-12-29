@@ -39,6 +39,8 @@ def python_scan(source, emit, test_file=False, shared=None):
         uses.update(shared[0])
         fields.update(shared[1])
     for n in nodes:
+        if isinstance(n, ast.Call) and isinstance(n.func, (ast.Name, ast.Attribute)):
+            emit(n.lineno, "call-site", n.func.id if isinstance(n.func, ast.Name) else n.func.attr)
         if isinstance(n, (ast.Import, ast.ImportFrom)) and getattr(n, "module", None) != "__future__":
             for item in n.names:
                 name = item.asname or item.name.split(".")[0]
@@ -110,6 +112,7 @@ if (!is.null(p)) {
     emit(i,if(a=="test_that") "unit-test" else "validation",a)
   else if(t$token[i]=="SYMBOL_FUNCTION_CALL" && a %in% c("library","require"))
     emit(i,"package-use-review",t$text[i+2])
+  else if(t$token[i]=="SYMBOL_FUNCTION_CALL") emit(i,"call-site",a)
   else next
   cat("\n")
  }
@@ -222,6 +225,7 @@ def audit(ws):
                     for uid in names:
                         for name in spec["units"][uid]:
                             owners[name].add(op)
+        sites, pending = defaultdict(list), []
         for path in sorted(operations.files(ws.research)):
             if path.suffix.lower() not in operations.CODE:
                 continue
@@ -232,6 +236,9 @@ def audit(ws):
             findings = []
             line_count = len(raw.splitlines())
             def emit(line, kind, label, cell=None):
+                if kind == "call-site":
+                    sites[label].append(dict(file=name, line=line, cell=cell, source_sha256=sha))
+                    return
                 item = dict(line=line, kind=kind, label=label, cell=cell)
                 if kind == "unused-field":
                     for key, dataset in data.get("datasets", {}).items():
@@ -273,6 +280,13 @@ def audit(ws):
                          findings=findings, coverage=summaries[name],
                          mappings={op:spec["operations"][op] for op in sorted(owners[name])},
                          units={k:v for k,v in spec.get("units",{}).items() if name in v})
+            pending.append(group)
+        for group in pending:
+            for finding in group["findings"]:
+                if finding["kind"] == "unreferenced-function":
+                    callers = [site for site in sites[finding["label"]] if site["file"] != group["file"]]
+                    if callers:
+                        finding.update(kind="possible-external-use", callers=callers)
             key = digest(group)
             groups[key] = group
             decision = ws.record("validation", f"code-use/decisions/{key}.json")

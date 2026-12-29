@@ -14,7 +14,7 @@ from operations import fingerprint
 def kinds(name, source):
     records = []
     scan(Path(name),source.encode(),lambda line,kind,label,*cell: records.append((kind,label)))
-    return records
+    return [r for r in records if r[0]!="call-site"]
 
 book = json.dumps(dict(cells=[dict(cell_type="code",id="a",source="import math\nx = 2"),
                               dict(cell_type="code",id="b",source="print(math.sqrt(x))")]))
@@ -100,4 +100,11 @@ with tempfile.TemporaryDirectory() as tmp:
     code.write_text(code.read_text()+"# changed\n")
     assert audit()["unresolved"] and not audit()["retirement"]
     assert len(list((base/"decisions").glob("*.json"))) == 2
+    (repo/"helper.R").write_text("helper <- function(x) x")
+    (repo/"driver.R").write_text("# helper(x)\nhelper(2)")
+    findings = [f for g in audit()["groups"].values() for f in g["findings"]
+                if f["kind"] == "possible-external-use"]
+    assert len(findings) == 1 and len(findings[0]["callers"]) == 1
+    assert findings[0]["callers"][0]["line"] == 2
+    print("PASS cross-file call sites ignore comments")
     print("PASS schema context, evidence invalidation, defensive review, retirement and no deletion")
