@@ -241,6 +241,7 @@ def exercise(tmp, fixture=None, prepared=False):
         execute("verify", artifact, digest, error="Drift")
         assert path.read_bytes() == b"drift"
         path.write_bytes(before)
+        path.chmod(0o600)
     if prepared:
         # No working file changes in either probe.
         assert git(repo, "show-ref") == refs

@@ -76,6 +76,7 @@ def fingerprint(repo, *, legacy_mask=None):
     for args in (("ls-files", "--stage", "-z"), ("for-each-ref", "--format=%(refname) %(objectname)"),
                  ("symbolic-ref", "HEAD"), ("rev-parse", "HEAD")):
         add(inspect.git(repo, *args, check=True).stdout)
+    legacy_masks = {0o022, 0o077}
     def walk(folder):
         for path in sorted(folder.iterdir()):
             if path == repo / ".git":
@@ -86,8 +87,9 @@ def fingerprint(repo, *, legacy_mask=None):
             if legacy_mask is not None and not path.is_symlink():
                 permissions = mode & 0o7777
                 default = 0o777 if path.is_dir() or permissions & 0o100 else 0o666
-                if permissions not in (default & ~0o022, default & ~0o077):
-                    raise ValueError(f"Unexpected legacy checkout permissions: {path}")
+                legacy_masks.intersection_update(m for m in (0o022, 0o077) if permissions == default & ~m)
+                if not legacy_masks:
+                    raise ValueError(f"Unexpected or mixed legacy checkout permissions: {path}")
                 mode = (mode & ~0o7777) | (default & ~legacy_mask)
             add(str(mode).encode())
             if path.is_symlink():
@@ -217,6 +219,8 @@ def prior_installation(args, root, human, workflow, baseline, release, repos):
             or old["baseline"] != list(baseline) or old["release"] == release
             or inspect.git(workflow, "merge-base", "--is-ancestor", old["release"], release).returncode):
         raise ValueError("Recovery requires the same sources and research baseline and an advanced workflow main")
+    if old["version"] == "fresh-4":
+        check_private(root / ".workflow-install")
     if repos["memory"] and repos["memory"]["head"] and inspect.git(
             memory, "cat-file", "-e", f"HEAD:{archive}/verification.json",
             stderr=subprocess.DEVNULL).returncode == 0:
@@ -232,13 +236,18 @@ def prior_installation(args, root, human, workflow, baseline, release, repos):
                                for m in (0o077, 0o022))):
                 raise ValueError("Research checkout changed since interruption")
     guards = {}
-    for name, expected in (("installation.json", raw), ("installation.md", old["proposal"].encode()),
-                           ("verification.json", verification_bytes(old, token))):
+    evidence = {"installation.json": raw, "installation.md": old["proposal"].encode(),
+                "verification.json": verification_bytes(old, token)}
+    if old.get("recovery"):
+        evidence["superseded.sha256"] = old["recovery"]["sha256"].encode()
+    for name, expected in evidence.items():
         value = state(checked_path(memory, archive / name))
         if value is not None:
             if value != expected:
                 raise ValueError(f"Changed prior installation archive: {name}")
             guards[name] = inspect.digest(value)
+    if repos["memory"]:
+        check_staging(memory, ["checkpoint.md", str(archive)])
     for name, item in old["files"].items():
         value = state(checked_path(root, name))
         if value != item["content"].encode() and inspect.digest(value) != item["before"]:
@@ -431,7 +440,8 @@ def plan(args, root):
     for rel, text in desired.items():
         local = checked_path(root, rel)
         before = state(local)
-        if rel.startswith("workflow_tools/") and before not in (None, text.encode(), previous.get(rel, "").encode() if rel in previous else None):
+        prior_tool = previous[rel].encode() if rel in previous else None
+        if rel.startswith("workflow_tools/") and before not in (None, text.encode(), prior_tool):
             raise ValueError(f"Existing tool requires integration: {rel}")
         files[rel] = dict(before=inspect.digest(before), content=text)
         inspect.difference(before, text.encode(), rel, rel + " (installed)")
@@ -454,15 +464,15 @@ def plan(args, root):
     if args.plan is None:
         args.plan = Path(tempfile.mkdtemp(prefix="installation-")) / "installation.json"
         print("Private draft:", args.plan)
-    upgrade.save_plan(root, args.plan, dict(version="fresh-4", recovery=recovery, proposal=proposal, research_digest=expected, workspace=str(root), human=str(human),
-                      workflow=str(workflow), release=release, baseline=baseline, repos=repos, files=files,
-                      registration_scope=scope, benchmark_pins=pins, input_mounts=mounts))
-
-
+    draft = dict(version="fresh-4", recovery=recovery, proposal=proposal, research_digest=expected,
+                 workspace=str(root), human=str(human), workflow=str(workflow), release=release,
+                 baseline=baseline, repos=repos, files=files, registration_scope=scope,
+                 benchmark_pins=pins, input_mounts=mounts)
+    upgrade.save_plan(root, args.plan, draft)
 
 
 def check_private(path):
-    if path.stat().st_nlink != 1 or path.stat().st_mode & 0o7077:
+    if path.stat().st_nlink != 1 or path.stat().st_mode & 0o7777 not in (0o400, 0o600):
         raise ValueError(f"Unsafe private file permissions or links: {path}")
 
 
@@ -498,7 +508,7 @@ def execute(args, root):
                 raise ValueError("Recovery receipt changed")
             previous = Path("plans/installations") / old
             for name, expected in recovery["records"].items():
-                if name not in ("installation.json", "installation.md", "verification.json"):
+                if name not in ("installation.json", "installation.md", "verification.json", "superseded.sha256"):
                     raise ValueError("Unknown prior record")
                 if inspect.digest(state(checked_path(memory, previous / name))) != expected:
                     raise ValueError(f"Previous installation archive drift: {name}")
@@ -511,7 +521,13 @@ def execute(args, root):
         if started and p["version"] == "fresh-4":
             check_private(receipt)
         current = repo_state(root)
-        if not started and (verify or current != p["repos"]):
+        # Recovery archives the replacement before changing ownership. A crash
+        # between those actions may leave a newly initialized private repo.
+        expected_repos = p["repos"].copy()
+        if (recovery and not expected_repos["memory"] and
+                current["memory"] == {"branch": "checkpoints", "head": None}):
+            expected_repos["memory"] = current["memory"]
+        if not started and (verify or current != expected_repos):
             raise ValueError("Workspace differs from plan or installation has not started")
         tools = {k: v for k, v in inspect.files(workflow, p["release"]).items()
                  if k.startswith("workflow_tools/")}
@@ -541,6 +557,8 @@ def execute(args, root):
                 raise ValueError("Expected private checkpoints branch")
         if not verify and current["memory"]:
             check_staging(memory, ["checkpoint.md", *previous_paths, str(archive)])
+        if recovery and not started and state(receipt) != recovery["sha256"].encode():
+            raise ValueError("Prior receipt changed during preflight")
         if not verify and not started and not recovery:
             upgrade.replace(receipt, args.sha256.encode(), 0o600)
         def preserve(name, content):
@@ -569,6 +587,8 @@ def execute(args, root):
                 if recovery:
                     preserve("superseded.sha256", recovery["sha256"].encode())
                     if not started and not verify:
+                        if state(receipt) != recovery["sha256"].encode():
+                            raise ValueError("Refusing to replace changed receipt")
                         upgrade.replace(receipt, args.sha256.encode(), 0o600)
         if not verify:
             for directory in directories:
@@ -582,14 +602,17 @@ def execute(args, root):
             path = checked_path(root, rel)
             content = record["content"].encode()
             raw = state(path)
+            private = p["version"] == "fresh-4" and not rel.startswith("workflow_tools/")
             if raw != content:
                 if verify or inspect.digest(raw) != record["before"]:
                     raise ValueError(f"Unexpected file state: {rel}")
                 mode = path.stat().st_mode & 0o777 if path.exists() else 0o600
-                if p["version"] == "fresh-4" and not rel.startswith("workflow_tools/"):
+                if private:
                     mode &= 0o600
                 upgrade.replace(path, content, mode)
                 changed += 1
+            if private:
+                check_private(path)
         installed = workspace.Workspace.open(root)
         registrations(repo, installed.config)
         for rel, record in p["files"].items():

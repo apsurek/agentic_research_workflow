@@ -69,11 +69,23 @@ def exercise(base, stage):
     original = snapshot(human)
     token = run(*cmd, "plan", root, first, *options, mask=0o022).split()[-1]
     assert first.stat().st_mode & 0o777 == 0o600
+    if stage == "legacy":
+        # Model the old installer taking a 022 preview then cloning under 077.
+        run("git", "clone", "-q", "--no-local", human, root / "research", mask=0o077)
+        preview = base / "legacy-preview"
+        run("git", "clone", "-q", "--no-local", human, preview, mask=0o022)
+        sys.path.insert(0, str(INSTALL.parent))
+        from install import fingerprint
+        prior_plan = json.loads(first.read_bytes())
+        prior_plan.update(version="fresh-3", research_digest=fingerprint(preview))
+        assert prior_plan["research_digest"] != fingerprint(root / "research")
+        first.write_text(json.dumps(prior_plan))
+        token = hashlib.sha256(first.read_bytes()).hexdigest()
     first.chmod(0o400)
     raw = first.read_bytes()
     memory = root / "memory"
     archive = memory / "plans/installations" / token
-    if stage == "early":
+    if stage != "commit":
         marker.write_text(token)
         marker.chmod(0o600)
     else:
@@ -93,11 +105,12 @@ def exercise(base, stage):
         research = snapshot(root / "research")
         wiki = snapshot(root / "wiki")
         prior = snapshot(archive)
-    (flow / "WORKFLOW.md").open("a").write("\nNew release\n")
+    with (flow / "WORKFLOW.md").open("a") as stream:
+        stream.write("\nNew release\n")
     git(flow, "commit", "-qam", "Advance main")
     run(*cmd, "apply", root, first, "--sha256", token, error="Source baseline changed")
     plan = [*cmd, "plan", root, second, *options, "--supersede", token]
-    if stage == "early":
+    if stage != "commit":
         run(*plan, error="Missing or changed approved plan")
         plan += ["--previous-plan", first]
     else:
@@ -137,12 +150,18 @@ def exercise(base, stage):
         protected.chmod(0o755)
     else:
         assert not (root / ".codex").exists()
+    if stage != "commit":
+        assert json.loads((saved / "installation.json").read_bytes())["recovery"]["original"].encode() == raw
     for file in (marker, *saved.iterdir()):
         assert file.stat().st_mode & 0o777 == 0o600
     receipt = saved / "verification.json"
     receipt.chmod(0o644)
     run(*verify, error="Unsafe private file")
     receipt.chmod(0o600)
+    profile = root / "PROJECT.json"
+    profile.chmod(0o644)
+    run(*verify, error="Unsafe private file")
+    profile.chmod(0o600)
     program = root / "research/bin/example"
     assert program.stat().st_mode & 0o777 == 0o700
     program.chmod(0o600)
@@ -153,6 +172,6 @@ def exercise(base, stage):
     print("PASS", stage, "protected .codex, mixed umasks, fresh approval, drift and preservation")
 
 
-for stage in ("early", "commit"):
+for stage in ("legacy", "early", "commit"):
     with tempfile.TemporaryDirectory() as folder:
         exercise(Path(folder).resolve(), stage)
