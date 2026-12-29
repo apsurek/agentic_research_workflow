@@ -432,6 +432,13 @@ resolve unknown provenance. Keep provisional production available.
 
 ### Rule 7. Evidence and researcher reasoning
 
+Only the human researcher judges scientific sufficiency, attests to the
+authenticity of their argument and grants final scientific approval. The
+agent investigates evidence, checks calculations, presents objections and
+alternatives, preserves decisions verbatim and flags changed evidence.
+An agent finding of supported records an evidence check only. Never infer
+researcher approval from that finding, a build or a software-stage approval.
+
 Every substantive scientific claim must have an identified evidence basis
 or an explicit unresolved status. Investigate numerical, interpretive, causal,
 theoretical and literature claims. Aggregate routine successful checks. Bring
@@ -505,10 +512,17 @@ analysis explaining the evidence and its limits. For ambiguous, dubious or
 disputed claims also supply objection and alternative, and new_question
 explaining what changed or remains unresolved when prior context exists.
 
-After a current objection, record status retained or revision-required
-with reviewer, reference and the researcher's verbatim meaning, support
-and response from chat or CLI. Check substance and authorship manually.
-The word-count guard only rejects brief answers. Commit the register and
+For objections present the complete packet and both researcher_attestations.
+Only the researcher selects retained or revision-required and supplies the
+matching attestation, meaning, support and response in their own words.
+Use --researcher-decision PRIVATE_JSON instead of --decision with the same
+--digest. Include status, reviewer, reference, meaning, support, response
+and attestation. The researcher may enter the decision directly via CLI or
+the agent may transcribe an explicit chat reply verbatim with its message
+reference. Never generate the argument or attest on the researcher's behalf.
+The tool checks record structure and review binding. It cannot authenticate
+the speaker or judge reasoning. Keep unattested historical decisions open.
+A complete evidence review grants no scientific approval. Commit the register and
 event files in private memory. A changed source or evidence requires
 reassessment. Missing records and unmatched numbers block verification.
 Draft and working-paper builds remain available.

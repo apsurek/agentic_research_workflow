@@ -250,3 +250,10 @@ Follow WORKFLOW.md Rule 7 and Interpretation review for every traced source.
 Run interpretations.py with --claim before raising any dispute, read prior
 arguments in full and preserve the researcher's own written reasoning in
 private memory. Report uncovered sources and stale or blocked claims separately.
+
+Only the human researcher judges scientific sufficiency, attests to the
+authenticity of their argument and grants final scientific approval. The
+agent investigates evidence, checks calculations, presents objections and
+alternatives, preserves decisions verbatim and flags changed evidence.
+An agent finding of supported records an evidence check only. Never infer
+researcher approval from that finding, a build or a software-stage approval.

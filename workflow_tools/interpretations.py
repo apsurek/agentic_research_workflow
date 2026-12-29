@@ -16,8 +16,27 @@ from research_review import digest, read, save
 CONTESTED = {"ambiguous", "disputed", "dubious"}
 
 
-def substantive(value):
-    return isinstance(value, str) and len(set(re.findall(r"\w+", value.lower()))) >= 5
+def written(value):
+    return (isinstance(value, str) and bool(re.search(r"\w", value))
+            and value.strip().casefold().rstrip(".!") not in {"yes", "no", "approved", "ok"})
+
+
+HUMAN = {"retained", "revision-required"}
+
+
+def attestation(status, ticket):
+    return (f"I attest that these are my own words and I judge the reasoning "
+            f"sufficient for my decision {status} on review {ticket}.")
+
+
+def validate_human(decision, ticket):
+    require(decision["status"] in HUMAN, "Expected a researcher disposition")
+    require(set(decision) == {"status", "reviewer", "reference", "meaning", "support",
+                              "response", "attestation"}, "Incomplete researcher record")
+    for field in ("reviewer", "reference", "meaning", "support", "response"):
+        require(written(decision[field]), f"Missing written {field}")
+    require(decision["attestation"] == attestation(decision["status"], ticket),
+            "Expected the researcher's exact attestation for this review")
 
 
 def histories(ws):
@@ -69,7 +88,12 @@ def state(current, chain):
         return "unresolved"
     if chain[-1]["snapshot"] != current:
         return "stale"
-    return chain[-1]["decision"]["status"]
+    event = chain[-1]
+    if event["decision"]["status"] in HUMAN:
+        if event.get("role") != "researcher":
+            return "unattested"
+        validate_human(event["decision"], event["review"])
+    return event["decision"]["status"]
 
 
 def blocked(current):
@@ -79,20 +103,23 @@ def blocked(current):
                    for link in current["numerical"].values()))
 
 
-def record(ws, packet, decision):
+def record(ws, packet, decision, researcher=False):
     current, chain = packet["snapshot"], packet["history"]
     status = decision["status"]
     previous = state(current, chain)
-    if status in ("retained", "revision-required"):
-        require(previous in CONTESTED, "First record a current objection")
-        for field in ("reviewer", "reference"):
-            require(decision[field].strip(), f"Missing {field}")
-        for field in ("meaning", "support", "response"):
-            require(substantive(decision.get(field)), f"Provide written reasoning for {field}")
+    if researcher:
+        require(previous in CONTESTED | {"unattested"}, "First record a current objection")
+        validate_human(decision, digest(packet))
     else:
+        require(previous not in HUMAN | {"unattested"},
+                "Preserve the current researcher disposition")
+        fields = {"status", "analysis"}
+        if status in CONTESTED:
+            fields.update({"objection", "alternative", "new_question"})
+        require(set(decision) <= fields, "Agent assessments cannot carry researcher fields")
         require(status in CONTESTED | {"supported", "unresolved", "unsupported"},
                 "Unknown assessment")
-        require(substantive(decision["analysis"]), "Explain the evidence assessment")
+        require(written(decision["analysis"]), "Explain the evidence assessment")
         if status == "supported":
             require(not blocked(current), "Missing or unmatched evidence")
             require(not any(e["decision"]["status"] in CONTESTED for e in chain + packet["related"]
@@ -100,16 +127,16 @@ def record(ws, packet, decision):
                     "Reassess prior objection with researcher")
         if status in CONTESTED:
             for field in ("objection", "alternative"):
-                require(substantive(decision.get(field)), f"Explain {field}")
+                require(written(decision.get(field)), f"Explain {field}")
             if packet["related"] or chain:
-                require(substantive(decision.get("new_question")), "Explain what remains open")
-    event = dict(id=packet["id"], snapshot=current, decision=decision,
+                require(written(decision.get("new_question")), "Explain what remains open")
+    event = dict(role="researcher" if researcher else "agent", id=packet["id"], snapshot=current, decision=decision,
                  previous=digest(chain[-1]) if chain else None, review=digest(packet),
                  date=datetime.now(timezone.utc).isoformat())
     save(ws.record("validation", f"claims/{packet['id']}/{filename(len(chain), event)}"), event)
 
 
-def review(ws, target, numerical, selected=None, decision=None, expected=None):
+def review(ws, target, numerical, selected=None, decision=None, expected=None, researcher=False):
     numbers = read(Path(numerical["path"]))
     sources = numerical["sources"]
     registry = ws.record("validation", "claims/interpretations.json")
@@ -139,10 +166,15 @@ def review(ws, target, numerical, selected=None, decision=None, expected=None):
                           status=state(current, chain), blocked=blocked(current))
             if decision is not None:
                 require(expected == digest(packet), "Review changed, inspect again")
-                record(ws, packet, decision)
+                record(ws, packet, decision, researcher)
                 return review(ws, target, numerical)
-            return dict(packet, digest=digest(packet))
-        rows[key] = dict(snapshot=current, status=state(current, chain), blocked=blocked(current),
+            ticket = digest(packet)
+            options = {}
+            if packet["status"] in CONTESTED | {"unattested"}:
+                options = {k:attestation(k, ticket) for k in sorted(HUMAN)}
+            return dict(packet, digest=ticket, researcher_attestations=options)
+        rows[key] = dict(snapshot=current, role=chain[-1].get("role") if chain else None,
+                         status=state(current, chain), blocked=blocked(current),
                          latest=digest(chain[-1]) if chain else None)
     require(selected is None, "Unknown claim")
     missing = sorted(k for k, events in history.items()
@@ -153,13 +185,13 @@ def review(ws, target, numerical, selected=None, decision=None, expected=None):
         item = coverage.get(name, {})
         ids = sorted(k for k, c in claims.items() if c["source"] == name)
         if (item.get("sha256") != sha or item.get("claims") != ids
-                or not substantive(item.get("review"))):
+                or not written(item.get("review"))):
             uncovered.append(name)
     counts = dict(Counter(r["status"] for r in rows.values()))
     complete = bool(sources) and not (missing or uncovered) and all(
         r["status"] in {"supported","retained"} and not r["blocked"] for r in rows.values())
     result = dict(target=target, trace=numbers["trace"], sources=sources, coverage=coverage,
-                  claims=rows, missing=missing, uncovered=uncovered, counts=counts, complete=complete)
+                  claims=rows, scientific_approval_granted=False, missing=missing, uncovered=uncovered, counts=counts, complete=complete)
     path = ws.record("validation", f"claims/interpretations/{digest(result)}.json")
     save(path, result)
     return dict(path=str(path), counts=counts, missing=missing, uncovered=uncovered, complete=complete)
@@ -171,14 +203,17 @@ if __name__ == "__main__":
     parser.add_argument("--target", required=True)
     parser.add_argument("--trace", required=True)
     parser.add_argument("--claim")
-    parser.add_argument("--decision", type=Path)
+    actions = parser.add_mutually_exclusive_group()
+    actions.add_argument("--decision", type=Path, help="Agent assessment only")
+    actions.add_argument("--researcher-decision", type=Path, help="Explicit researcher attestation")
     parser.add_argument("--digest")
     args = parser.parse_args()
     try:
         ws = workspace.Workspace.open(args.workspace)
-        require(not args.decision or args.claim, "Select a claim for decision")
+        path = args.decision or args.researcher_decision
+        require(not path or args.claim, "Select a claim for decision")
         result = review(ws, args.target, audit(ws, args.target, args.trace), args.claim,
-                        read(args.decision) if args.decision else None, args.digest)
+                        read(path) if path else None, args.digest, bool(args.researcher_decision))
         print(json.dumps(result, indent=2, ensure_ascii=False))
         if "error" in result:
             sys.exit(1)

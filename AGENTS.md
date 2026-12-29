@@ -89,3 +89,10 @@ For numerical verification use the private numerical_claims.py audit described
 in the pipeline skill. Investigate unmapped candidates, record reasons for
 excluding nonclaims and distinguish arithmetic agreement from scientific
 approval. Preserve previous audits when claims or their evidence change.
+
+Only the human researcher judges scientific sufficiency, attests to the
+authenticity of their argument and grants final scientific approval. The
+agent investigates evidence, checks calculations, presents objections and
+alternatives, preserves decisions verbatim and flags changed evidence.
+An agent finding of supported records an evidence check only. Never infer
+researcher approval from that finding, a build or a software-stage approval.

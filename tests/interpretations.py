@@ -60,11 +60,29 @@ with tempfile.TemporaryDirectory() as tmp:
                   support="  Five exceeds three in the observed sample.\n",
                   response="I draw no causal conclusion about assignment.")
     ticket = check("Gap")["digest"]
-    reject("Gap",dict(answer,response="yes"),ticket)
-    reject("Gap",dict(status="supported",analysis=question["analysis"]),ticket)
-    assert check("Gap",answer,ticket)["complete"]
-    assert check("Gap")["history"][-1]["decision"] == answer
+    answer["attestation"] = check("Gap")["researcher_attestations"]["retained"]
     reject("Gap",answer,ticket)
+    reject("Gap",dict(answer,response="yes"),ticket,True)
+    reject("Gap",dict(answer,attestation="approved"),ticket,True)
+    reject("Gap",dict(answer,status="revision-required"),ticket,True)
+    reject("Gap",dict(question,reviewer="Fixture"),ticket)
+    answer["meaning"] = "Raw difference."
+    reject("Gap",dict(status="supported",analysis=question["analysis"]),ticket)
+    submission = root/"memory"/"synthetic.json"
+    submission.write_text(json.dumps(answer))
+    cli = [sys.executable, "-B", Path(sys.path[0])/"interpretations.py",
+           "--workspace", root, "--target", "paper", "--trace", token,
+           "--claim", "Gap", "--digest", ticket]
+    refused = subprocess.run(cli+["--decision", submission], capture_output=True, text=True)
+    assert refused.returncode and "cannot carry researcher fields" in refused.stderr
+    result = json.loads(subprocess.check_output(cli+["--researcher-decision", submission]))
+    assert result["complete"] and not read(Path(result["path"]))["scientific_approval_granted"]
+    assert check("Gap")["history"][-1]["role"] == "researcher"
+    for status in ("supported","unsupported","unresolved","ambiguous"):
+        reject("Gap",dict(question,status=status) if status == "ambiguous" else
+               dict(status=status,analysis=question["analysis"]),check("Gap")["digest"])
+    assert check("Gap")["history"][-1]["decision"] == answer
+    reject("Gap",answer,ticket,True)
     table.write_text("group,value\nA,2\nB,3\n")
     assert check("Gap")["status"] == "stale" and not check()["complete"]
     reject("Gap",question,check("Gap")["digest"])
@@ -79,6 +97,6 @@ with tempfile.TemporaryDirectory() as tmp:
     try:
         check()
     except (ValueError, KeyError):
-        print("PASS coverage, dispute, verbatim retrieval, stale digest, evidence, wording and tampering")
+        print("PASS CLI role separation, attestation, override protection, coverage, dispute, verbatim retrieval, stale digest, evidence, wording and tampering")
     else:
         raise AssertionError("Tampered history accepted")
