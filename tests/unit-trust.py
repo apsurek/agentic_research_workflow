@@ -1,6 +1,7 @@
 """Independent approvals for a new function, its imported module and its object's producer."""
 
 import json
+import os
 import sys
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -15,6 +16,7 @@ def save(path, value):
 
 with TemporaryDirectory() as tmp:
     root = Path(tmp)
+    os.environ["WORKFLOW_EXAMPLE_ROOT"] = str(root.resolve())
     source = "code/30_estimate/010_example.py"
     path = root / source
     path.parent.mkdir(parents=True)

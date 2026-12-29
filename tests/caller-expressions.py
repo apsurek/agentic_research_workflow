@@ -1,6 +1,7 @@
 """A change to argument construction reopens only the exhibit's drawing function."""
 
 import json
+import os
 from pathlib import Path
 import sys
 from tempfile import TemporaryDirectory
@@ -10,6 +11,7 @@ from approval_graph import evaluate, scaffold
 
 with TemporaryDirectory() as tmp:
     root = Path(tmp)
+    os.environ["WORKFLOW_EXAMPLE_ROOT"] = str(root.resolve())
     script = "code/40_exhibits/010_plot.py"
     path = root / script
     path.parent.mkdir(parents=True)

@@ -17,6 +17,8 @@ def write_json(path, value):
 
 
 def exercise(repo, tools, reports):
+    os.environ["WORKFLOW_EXAMPLE_ROOT"] = str(repo.resolve())
+
     def cli(*args, expect=0, program="pipeline"):
         driver = tools / program / "scripts" / (program + ".py")
         result = subprocess.run(
@@ -24,7 +26,7 @@ def exercise(repo, tools, reports):
             cwd=repo,
             text=True,
             capture_output=True,
-            env={**os.environ, "WORKFLOW_EXAMPLE_ROOT": str(repo.resolve()), "PYTHONDONTWRITEBYTECODE": "1"},
+            env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1"},
         )
         assert result.returncode == expect, (args, result.stdout, result.stderr)
         return result.stdout + result.stderr
