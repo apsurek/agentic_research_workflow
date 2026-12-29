@@ -40,13 +40,18 @@ def references(text, constants):
             yield cmd, line, args[0] if cmd in IMPORTS else "", value.strip()
 
 
-def trace(ws, source, build=None, pdf=None):
+def trace(ws, source, build=None, pdf=None, *, cwd=None, mirror=None):
     from operations import fingerprint, inventory
     from research_review import read
     root = ws.research
-    cwd = source.parent
+    cwd = cwd or source.parent
     edges, problems, visited, constants = [], [], set(), {}
     observed, static, environment, generated = set(), {source}, set(), set()
+
+    def original(path):
+        if mirror is not None and path.is_relative_to(mirror):
+            return root / path.relative_to(mirror)
+        return path
 
     def identify(p):
         if p.is_relative_to(root):
@@ -97,10 +102,10 @@ def trace(ws, source, build=None, pdf=None):
             for row in fls.read_text(errors="replace").splitlines():
                 kind, _, name = row.partition(" ")
                 if kind == "PWD":
-                    directory = Path(name)
+                    directory = original(Path(name))
                 if kind != "INPUT" or not name:
                     continue
-                file = (directory / name).resolve()
+                file = original((directory / name).resolve())
                 if file.is_relative_to(build):
                     generated.add(str(file.relative_to(build)))
                 elif identify(file) and file.is_file():
@@ -123,7 +128,7 @@ def trace(ws, source, build=None, pdf=None):
                         bibliography = row.startswith(('["bibtex ', '["biber '))
                     match = re.match(r'^\s+"([^"]+\.bib)"', row)
                     if bibliography and match:
-                        file = (cwd / match[1]).resolve()
+                        file = original((cwd / match[1]).resolve())
                         choices = [file] if file.is_file() else [
                             p for p in static if p.name == file.name and p.suffix == ".bib"]
                         if len(choices) == 1 and identify(choices[0]):
@@ -184,10 +189,15 @@ def trace(ws, source, build=None, pdf=None):
                 unresolved=sorted(set(problems)))
 
 
-def record(ws, target, source, build=None, pdf=None, status=None):
+def record(ws, target, source, build=None, pdf=None, status=None, *, mirror=None):
     from research_review import save, digest
     try:
-        result = trace(ws, source, build, pdf)
+        from build_profiles import trace_profile
+        profile = trace_profile(ws, target)
+        result = trace(ws, source, build, pdf, cwd=Path(profile["cwd"]) if profile else None,
+                       mirror=mirror)
+        if profile:
+            result["build_profile"] = profile
     except (ValueError, TypeError, KeyError, OSError, RecursionError) as error:
         result = dict(nodes={}, unresolved=[f"Trace failed: {error}"])
     result.update(target=target, status=status, configuration=ws.config["tex"]["targets"][target])
@@ -199,7 +209,7 @@ def record(ws, target, source, build=None, pdf=None, status=None):
 
 
 def verify(ws, token, target, pdf_hash):
-    from build_profiles import require_supported
+    from build_profiles import require_supported, trace_profile
     require_supported(ws.config, target)
     from research_review import read, digest
     from operations import fingerprint
@@ -207,6 +217,7 @@ def verify(ws, token, target, pdf_hash):
         return ["Missing or invalid trace identifier"]
     data = read(ws.record("provenance", f"dependencies/{token}.json"))
     if (digest(data) != token or data["target"] != target or data["status"] != 0
+            or data.get("build_profile") != trace_profile(ws, target)
             or data["configuration"] != ws.config["tex"]["targets"][target]
             or data.get("pdf_sha256") != pdf_hash or not data.get("recorder_sha256")):
         return ["Build trace missing, changed or incomplete"]

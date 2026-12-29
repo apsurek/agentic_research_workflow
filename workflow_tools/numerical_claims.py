@@ -90,11 +90,12 @@ def compare(claim, rule, lookup):
 
 
 def audit(ws, target, token):
-    from build_profiles import require_supported
+    from build_profiles import require_supported, trace_profile
     require_supported(ws.config, target)
     require(re.fullmatch("[0-9a-f]{64}", token), "Invalid trace digest")
     trace = read(ws.record("provenance", f"dependencies/{token}.json"))
     require(digest(trace) == token and trace["target"] == target and
+            trace.get("build_profile") == trace_profile(ws, target) and
             trace["configuration"] == ws.config["tex"]["targets"][target], "Stale or wrong trace")
     require(trace.get("entry") in trace["nodes"], "Missing source trace")
     registry = ws.record("validation", "claims/numerical.json")

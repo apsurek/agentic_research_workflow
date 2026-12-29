@@ -7,8 +7,12 @@ For installation or upgrade, run `scripts/inventory_tex.py /path/to/research --a
 
 Run from the workspace containing research/ and tex-build/. Look up document roles in workspace PROJECT.md and target IDs in workspace PROJECT.json. For a new standalone document, register its ID and role in the Markdown profile and its source and final PDF paths in the JSON before building. Track authorized research sources and required inputs. Follow the project's PDF tracking policy.
 Use --plan with a selection to inspect tex.portable version 1 without running
-an engine or script. Report planning-only profiles and never substitute a
-different engine. Keep empirical regeneration separate from compilation.
+an engine or script. Use the configured driver and cwd. Related targets
+and external roots remain planning-only. Review scripts before execution,
+including their commands and any absolute writes. Use a compilation-only
+entry point with TEX_SOURCE, TEX_OUTPUT_DIR and TEX_TARGET. A temporary
+checkout isolates ordinary relative writes but cannot confine untrusted code.
+Require the PDF, log and recorder and keep empirical regeneration separate.
 See Build TeX drafts in WORKFLOW.md for the private profile contract.
 
 Invoke the bundled script with one ID, several IDs, or --all. Example:

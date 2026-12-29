@@ -117,12 +117,55 @@ pass order. The plan records resolved paths and hashes of the declared inputs.
 Its digest identifies that configuration and selection only. Actual dependency
 traces and output checks remain necessary.
 
-Stage 7A validates and previews custom bindings only. The executable field
-describes runner support, not installed tool availability. Execution and
-trace reuse for custom bindings are blocked. Stage 7B covers new drivers.
-Stage 7C covers coordinated passes, external publication and rendering checks.
+### Build drivers
 
-Run the installed script from the workspace root. Supply one ID, a space-separated selection, or `--all`. The implementation uses Python 3.8+ on POSIX, latexmk with pdfLaTeX, installed document packages and bibliography tools, and Poppler pdfinfo. Run it on trusted project sources. Source-relative inputs resolve from the entry point’s directory. The script serializes invocations and uses a fresh tex-build/run-*/TARGET/ directory for each selected document. Keep its logs, auxiliary files and intermediate PDFs there for review.
+The executable field indicates runner support. Check the installed tools
+separately. A named pdflatex, xelatex or lualatex engine selects the
+corresponding latexmk mode with project rc files disabled. Other configured
+executables run directly once and must accept the TeX recorder, interaction,
+halt-on-error and output-directory flags and produce a PDF. No engine fallback
+is attempted. Use a research script when additional passes are necessary.
+Related target coordination and external roots remain planning-only in Stage 7B.
+
+A script binding selects an executable research-relative file with its own
+interpreter declaration and literal argument list. Inspect the script and
+its dependencies first. Select a trusted compilation-only invocation.
+Do not run a combined analysis and manuscript script without separate
+research authorization. The runner never invokes the empirical pipeline.
+Scripts receive these environment variables, also usable by standalone callers.
+
+| Variable | Value |
+|---|---|
+| TEX_SOURCE | Absolute entry path in a temporary research copy |
+| TEX_OUTPUT_DIR | Absolute private output directory for this run |
+| TEX_TARGET | Registered document ID |
+
+The working directory is relative to the copy, defaulting to the entry
+directory. The copy omits .git and symlinks. Ordinary relative writes disappear
+when the run finishes. The copy is not a security sandbox. Absolute writes,
+external programs and network access retain the caller's permissions.
+Allow space for a temporary checkout. Do not modify manuscript inputs or
+regenerate exhibits in the script. Use already prepared publication inputs.
+
+Example executable research script with no workflow imports, accepting the
+same paths from standalone callers through positional arguments.
+
+~~~sh
+#!/bin/sh
+set -eu
+source_file=${TEX_SOURCE:-${1:?supply TeX source}}
+out=${TEX_OUTPUT_DIR:-${2:?supply output directory}}
+exec latexmk -norc -pdf -recorder -interaction=nonstopmode -halt-on-error \
+  "-outdir=$out" "$source_file"
+~~~
+
+A successful driver must leave a readable PDF, log and nonempty .fls recorder
+in the target output directory using the source stem. The recorder must
+include the registered source. Review unresolved warnings and private
+transcripts. Profile changes, including script bytes and arguments, invalidate
+prior custom build evidence. No build automatically commits or circulates a PDF.
+
+Run the installed script from the workspace root. Supply one ID, a space-separated selection, or `--all`. The implementation uses Python 3.8+ on POSIX, latexmk with pdfLaTeX, installed document packages and bibliography tools, and Poppler pdfinfo. Run it on trusted project sources. Relative inputs resolve from the configured working directory. The script serializes invocations and uses a fresh tex-build/run-*/TARGET/ directory for each selected document. Keep its logs, auxiliary files and intermediate PDFs there for review.
 
 ```sh
 python3 workflow_tools/build-tex/scripts/build_tex.py manuscript online-appendix

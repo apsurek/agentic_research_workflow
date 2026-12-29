@@ -53,23 +53,76 @@ def registry(root):
     return targets
 
 
-def compile_target(name, source, output):
+LATEXMK = {"pdflatex":"-pdf", "xelatex":"-xelatex", "lualatex":"-lualatex"}
+
+
+def script_copy(repo, mirror):
+    # Prevent ordinary relative writes from touching existing research products.
+    # This is not a sandbox for untrusted code.
+    def skip(folder, files):
+        return [n for n in files if n == ".git" or (Path(folder)/n).is_symlink()]
+    shutil.copytree(repo, mirror, ignore=skip)
+
+
+def check_recorder(recorder, cwd, entry, repo, mirror):
+    """Reject a script that compiled a different document or edited its TeX inputs."""
+    from operations import fingerprint
+    observed = set()
+    for line in recorder.read_text(errors="replace").splitlines():
+        kind, _, value = line.partition(" ")
+        if kind == "PWD":
+            cwd = Path(value)
+        elif kind == "INPUT":
+            path = (cwd/value).resolve()
+            if path in observed:
+                continue
+            observed.add(path)
+            if mirror and path.is_relative_to(mirror):
+                original = repo/path.relative_to(mirror)
+                if not original.is_file() or fingerprint(original) != fingerprint(path):
+                    raise ValueError(f"Script changed or generated a research input: {path}")
+    if entry.resolve() not in observed:
+        raise ValueError(f"Recorder does not include the registered source: {entry}")
+
+
+def compile_target(name, source, output, item, repo, mirror):
     output.mkdir(parents=True)
+    cwd = Path(item["cwd"])
+    driver = item["driver"]
     transcript = output / "build-transcript.txt"
     print(f"{name}: {transcript}", flush=True)
+    env = os.environ.copy()
+    # LuaTeX needs a writable font cache even in a read-only home directory.
+    env["TEXMFCACHE"] = str(output)
+    if "script" in driver:
+        script_copy(repo, mirror)
+        cwd = mirror / cwd.relative_to(repo)
+        entry = mirror / source.relative_to(repo)
+        command = [str(mirror / driver["script"]), *driver.get("args", [])]
+        env.update(TEX_SOURCE=str(entry), TEX_OUTPUT_DIR=str(output), TEX_TARGET=name)
+    else:
+        engine = driver["engine"]
+        flags = ["-recorder", "-interaction=nonstopmode", "-halt-on-error"]
+        entry = "./" + os.path.relpath(source, cwd)
+        if engine in LATEXMK:
+            command = ["latexmk", "-norc", LATEXMK[engine], *flags, f"-outdir={output}", entry]
+        else:
+            command = [engine, *flags, f"-output-directory={output}", entry]
     with transcript.open("w") as stream:
-        result = subprocess.run(
-            ["latexmk", "-norc", "-pdf", "-recorder", "-interaction=nonstopmode", "-halt-on-error",
-             f"-outdir={output}", "./" + source.name],
-            cwd=source.parent, stdout=stream, stderr=subprocess.STDOUT,
-        )
+        result = subprocess.run(command, cwd=cwd, env=env, stdin=subprocess.DEVNULL,
+                                stdout=stream, stderr=subprocess.STDOUT)
     pdf = output / source.with_suffix(".pdf").name
     log = output / source.with_suffix(".log").name
-    if pdf.is_file():
-        print(f"{name}: intermediate PDF {pdf}")
-    if result.returncode or not log.is_file() or not pdf.is_file():
-        print(f"{name}: compilation failed; any intermediate PDF may be incomplete.")
+    recorder = output / source.with_suffix(".fls").name
+    for path in (output, pdf, log, recorder, output/source.with_suffix(".fdb_latexmk").name):
+        if path.is_symlink() or (path.is_file() and path.stat().st_nlink != 1):
+            raise ValueError(f"{name}: linked build artifact {path}")
+    if result.returncode or not all(p.is_file() for p in (pdf, log, recorder)):
+        print(f"{name}: driver exit {result.returncode}, require fresh PDF, log and recorder. See {transcript}",
+              file=sys.stderr)
         return 2, pdf
+    print(f"{name}: intermediate PDF {pdf}")
+    check_recorder(recorder, cwd, Path(cwd)/entry, repo, mirror)
     validate = subprocess.run(["pdfinfo", pdf], stdout=subprocess.DEVNULL)
     if validate.returncode:
         print(f"{name}: unreadable PDF")
@@ -120,8 +173,9 @@ def main():
     import tex_dependencies
     ws = Workspace.open(root.parent)
     from build_profiles import plan, require_supported
+    request = plan(ws.research, ws.config, selected)
     if args.plan:
-        print(json.dumps(plan(ws.research, ws.config, selected), indent=2))
+        print(json.dumps(request, indent=2))
         return 0
     for name in selected:
         require_supported(ws.config, name)
@@ -140,15 +194,25 @@ def main():
         candidates = []
         for name in selected:
             source, destination = targets[name]
-            try:
-                code, pdf = compile_target(name, source, run / name)
-                candidates.append((pdf, destination))
-            except OSError as error:
-                print(f"{name}: {error}", file=sys.stderr)
-                code = 2
-            traces[name] = tex_dependencies.record(ws, name, source, run / name,
-                                                    pdf if code != 2 else None, code)
-            status = max(status, code)
+            item = request["targets"][name]
+            with ExitStack() as stack:
+                mirror = None
+                if "script" in item["driver"]:
+                    mirror = Path(stack.enter_context(tempfile.TemporaryDirectory(dir=run))) / "research"
+                pdf = None
+                try:
+                    code, pdf = compile_target(name, source, run / name, item, ws.research, mirror)
+                    candidates.append((pdf, destination))
+                except (OSError, ValueError) as error:
+                    print(f"{name}: {error}", file=sys.stderr)
+                    code = 2
+                traces[name] = tex_dependencies.record(ws, name, source, run / name if code != 2 else None,
+                                                        pdf if code != 2 else None, code, mirror=mirror)
+                status = max(status, code)
+        if not status:
+            current = Workspace.open(root.parent)
+            if plan(current.research, current.config, selected) != request:
+                raise ValueError("Build configuration or declared input changed during compilation")
         if status == 0:
             publish(candidates)
             from verification import report_for
