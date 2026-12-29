@@ -165,6 +165,10 @@ def exercise(tmp, fixture=None, prepared=False):
         print("PASS hidden tracked bytes and mode rejected before planning")
     refs = git(repo, "show-ref") if repo.exists() else None
     original = snapshot(repo if repo.exists() else human)
+    if not repo.exists():
+        # New clones are private regardless of the canonical checkout's umask.
+        files, index, branch = original
+        original = ({k: (mode & ~0o077, data) for k, (mode, data) in files.items()}, index, branch)
     preview_text = preview(artifact)
     proposal = json.loads(artifact.read_bytes())["proposal"]
     assert proposal in preview_text and "{{" not in proposal and base in proposal
@@ -268,7 +272,8 @@ def exercise(tmp, fixture=None, prepared=False):
     (archive / "installation.md").write_text(proposal)
     assert list(storage.iterdir()) == [artifact]
     assert (root / ".workflow-install").read_text() == digest
-    for folder in (".codex", "test_space", "tex-build", "memory/inventory",
+    assert not (root / ".codex").exists()
+    for folder in ("test_space", "tex-build", "memory/inventory",
                    "memory/validation", "memory/provenance"):
         assert (root / folder).is_dir()
     for name in ("research", "wiki", "memory"):
