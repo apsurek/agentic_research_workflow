@@ -57,6 +57,13 @@ df <- read.csv(data_path("panel"))
     agent.write_text("no baseline")
     result = audit()
     assert result["complete"] and len(result["findings"]) == 9, result
+    original = py.read_text()
+    raw = "data_path('raw', mounts)"
+    for suffix in ("", ", '/tmp/hidden.csv'", ", 'extra.csv'", ", *segments"):
+        py.write_text(original.replace(raw, f"Path({raw}{suffix})"))
+        result = audit()
+        assert result["complete"] == (not suffix), result
+    py.write_text(original)
     ops["model"]["components"]["input"] = []
     assert sum(f["issue"]=="missing operation edge" for f in audit()["findings"]) == 2
     ops["model"]["components"]["input"] = ["panel.csv"]

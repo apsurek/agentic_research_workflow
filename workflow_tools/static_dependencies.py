@@ -110,7 +110,9 @@ def python_events(raw):
                     kinds = ["write" if fn in WRITE else "read"]
                 else:
                     continue
-                if isinstance(path, ast.Call) and func(path.func) == "Path":
+                # Extra segments can replace the registered location entirely.
+                if (isinstance(path, ast.Call) and func(path.func) == "Path"
+                        and len(path.args) == 1 and not path.keywords):
                     path = argument(path, 0)
                 for kind in kinds:
                     if isinstance(path, ast.Call) and func(path.func) == "data_path":
