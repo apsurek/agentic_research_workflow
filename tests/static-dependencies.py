@@ -109,3 +109,17 @@ def load_path(path):
     assert any(e["kind"] == "dynamic-import" for e in hits)
     assert any(e["kind"] == "indirect-call" and e["selector"] == "cell:b" for e in hits)
     print("PASS indirect Python, notebook and R dispatch, wrappers and unsupported code")
+
+    doc = repo/"notes.Rmd"
+    doc.write_text("Prose\n```{r}\ndo.call(rbind, results)\n```\n```{r}\nget(reader)(path)\n```\n")
+    units["r"]["notes.Rmd"] = ["chunk","chunk#2"]
+    findings = [f for f in audit()["findings"] if f["file"] == "notes.Rmd"]
+    assert any(f["kind"] == "fixed-dispatch" and not f["issue"] and f["line"] == 3 for f in findings)
+    assert any(f["kind"] == "indirect-call" and f["issue"] and f["selector"] == "chunk#2" for f in findings)
+    print("PASS fixed target visible without false blocker, computed R Markdown target flagged")
+
+    def signatures(body):
+        return list(map(scan.identity, scan.r_events(body)))
+    assert signatures(b"f <- function(x) read.csv(x)") == signatures(b"f <- function(x,y) read.csv(x)")
+    assert signatures(b"f <- function(x) read.csv(x)") != signatures(b"f <- function(x) read.csv(y)")
+    print("PASS R call comparison ignores unrelated signature edits")

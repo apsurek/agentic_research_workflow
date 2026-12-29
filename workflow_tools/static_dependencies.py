@@ -126,7 +126,8 @@ x <- parse(text=readLines("stdin",warn=FALSE),keep.source=TRUE)
 val <- function(a) if(is.character(a) && length(a)==1) a else ""
 emit <- function(kind,name="",producer="") {
   hex <- function(s) paste(sprintf("%02x",as.integer(charToRaw(enc2utf8(s)))),collapse="")
-  cat(i,ref[1],ref[3],hex(label),kind,hex(name),hex(producer),sep="\t");cat("\n")
+  token <- if(kind=="boundary") "" else paste(deparse(parent.frame()$a), collapse=" ")
+  cat(i,ref[1],hex(label),kind,hex(name),hex(producer),hex(token),sep="\t");cat("\n")
 }
 walk <- function(a) {
   if(!is.call(a)) return()
@@ -138,7 +139,10 @@ walk <- function(a) {
     if(length(a)>n) return(a[[n+1]])
     NULL
   }
-  if(f %in% c("get","get0","match.fun","do.call","eval","evalq") ||
+  if(f == "do.call" && length(a) > 1 && is.symbol(a[[2]]) &&
+     as.character(a[[2]]) %in% c("rbind","cbind"))
+    emit("fixed-dispatch",as.character(a[[2]]))
+  else if(f %in% c("get","get0","match.fun","do.call","eval","evalq") ||
      (is.call(h) && as.character(h[[1]])[1] %in% c("[[","[","get","match.fun")))
     emit("indirect-call","computed R dispatch")
   if(f %in% c("<-","=") && is.symbol(a[[3]]) &&
@@ -176,22 +180,43 @@ def r_events(raw):
                           capture_output=True, timeout=30)
     if proc.returncode:
         raise ValueError("R parse failed")
-    lines = raw.splitlines()
     seen, counts = {}, Counter()
     for row in proc.stdout.decode().splitlines():
-        index, line, last, label, kind, name, producer = row.split("\t")
+        index, line, label, kind, name, producer, token = row.split("\t")
         label, name, producer = (bytes.fromhex(s).decode() for s in (label, name, producer))
         if index not in seen:
             counts[label] += 1
             seen[index] = label if counts[label] == 1 else f"{label}#{counts[label]}"
         if kind != "boundary":
-            yield seen[index], int(line), kind, name or None, producer or None, tuple(lines[int(line)-1:int(last)])
+            yield seen[index], int(line), kind, name or None, producer or None, token
 
 
 SUPPORTED = {".py", ".r", ".ipynb"}
 
 
 def events(path, raw):
+    if path.suffix.lower() in {".rmd", ".qmd"}:
+        lines = raw.splitlines(keepends=True)
+        # Preserve line coordinates while parsing R chunks in one process.
+        code = [b"\n"] * len(lines)
+        selectors, counts = {}, Counter()
+        for first, last, label in source_units.chunks(lines):
+            counts[label] += 1
+            key = label if counts[label] == 1 else f"{label}#{counts[label]}"
+            if not re.search(rb"\{[rR](?=[,}\s])", lines[first-1]):
+                yield key, first, "unsupported-source", "chunk", None, tuple(lines[first-1:last])
+                continue
+            code[first:last-1] = lines[first:last-1]
+            selectors.update(dict.fromkeys(range(first+1, last), key))
+        if not selectors:
+            yield "file", 1, "unsupported-source", "no R chunks", None, hashlib.sha256(raw).hexdigest()
+        else:
+            for _, line, kind, name, producer, token in r_events(b"".join(code)):
+                yield selectors[line], line, kind, name, producer, token
+        for i, line in enumerate(lines, 1):
+            if i not in selectors and re.search(rb"(?<!`)`r\s+", line):
+                yield "inline", i, "unsupported-source", "inline R", None, line
+        return
     if path.suffix.lower() not in SUPPORTED:
         yield "file", 1, "unsupported-source", path.suffix.lower(), None, hashlib.sha256(raw).hexdigest()
         return
@@ -269,6 +294,8 @@ def reconcile(ws, name, row, op, ops, files, register, sources):
         return "unresolved expression or source"
     if not op:
         return "unassigned source"
+    if kind == "fixed-dispatch":
+        return None
     entry = ops[op]
     allowed = set(entry["outputs"] if kind.endswith("write") else
                   entry["components"].get("input", []))

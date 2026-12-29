@@ -995,9 +995,9 @@ first, with the operation, file, line and unit or notebook cell available.
 
 The comparison uses the recorded research main commit in workspace AGENTS.md.
 Legacy means the same call was present in that file at that revision. The
-comparison counts occurrences and uses Python call structure, R statement
-text and notebook cell identity. New copies count separately. Renaming a
-file or editing an R statement can flag an existing call. This dates source
+comparison counts occurrences and uses Python call structure, parsed R
+calls and notebook cell identity. New copies count separately. Renaming a
+file or editing a call can flag an existing call. This dates source
 occurrences, not the age of a registration error. Recheck all findings if
 registration changes. Unknown history never establishes legacy status.
 
@@ -1012,7 +1012,7 @@ Use Python import names or R package names. Python standard library detection
 uses the scanning interpreter. A declaration does not establish installation,
 identity, version or approval of a package.
 
-The scanner parses .py, .R and Python or R .ipynb code cells without running
+The scanner parses .py, .R, fenced R chunks in .Rmd and .qmd, and Python or R .ipynb code cells without running
 research code. R requires Rscript. Review parse failures, notebook magics,
 indirect arguments, wrappers, conditional execution and computed imports.
 R locations refer to the enclosing top-level statement. Common APIs are
@@ -1047,6 +1047,10 @@ In R, prefer `panel <- read.csv(data_path("panel", mounts))` and
 If multiple specifications are required, declare their inputs, name the
 alternatives and show the selection conditions. Preserve the intended method
 and options. Escalate ambiguous scientific choices to the researcher.
+
+A visible fixed target such as `do.call(rbind, results)` or its cbind
+counterpart is reported as fixed-dispatch. Once assigned to an operation,
+this pattern alone does not block approval. Inspect the arguments separately.
 
 Inspect indirect-call, dynamic-import and unsupported-source findings even
 when the program runs. Trace wrappers to the actual file or package, compare
