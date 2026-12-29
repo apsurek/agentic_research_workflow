@@ -185,15 +185,135 @@ def retest(ws):
     return identical
 
 
-def report_for(ws, mode, paths, traces=None):
+ERRORS = (ValueError, OSError, KeyError, TypeError, AttributeError, ImportError, IndexError)
+
+
+def execution(ws, proof, outputs):
+    """Check saved runs without executing research code."""
+    operations = proof["register"]["operations"]
+    steps, issues = {}, {}
+    pdfs = {v["pdf"] for v in ws.config["tex"]["targets"].values()} & outputs.keys()
+    if proof["pipeline"]:
+        sys.path.insert(0, str(Path(__file__).parent / "pipeline/scripts"))
+        from pipeline import Pipeline
+        flow = Pipeline(ws.research)
+        mounts = {k:v[0] for k,v in ws.mounts.items()}
+        for name, step in flow.steps.items():
+            try:
+                op = operations[name]
+                inputs = {(a["mount"] + ":" if "mount" in a else "") + a["path"]
+                          for a in (flow.art[k] for k in step["inputs"])}
+                require(inputs == set(op["components"].get("input", []))
+                        and flow.parents[name] <= set(op["depends_on"])
+                        and any(step["script"] in proof["register"]["units"][u]
+                                for u in op["components"]["implementation"])
+                        and set(op["outputs"]) == {flow.art[k]["path"] for k in step["outputs"]},
+                        "Pipeline differs from reviewed operation")
+                receipt = read(ws.record("validation", f"runs/{name}.json"))
+                require(receipt["step"] == name and receipt["status"] == "ok"
+                        and receipt["command"] == flow.command(name)
+                        and receipt["cwd"] == str(ws.source(step.get("cwd", ".")))
+                        and receipt["script_sha256"] == fingerprint(ws.source(step["script"])),
+                        "Changed or failed run")
+                for field in ("inputs", "outputs"):
+                    require(receipt[field] == {k:fingerprint(flow.path(k, mounts)) for k in step[field]},
+                            f"Changed {field}")
+                steps[name] = digest(receipt)
+            except ERRORS as exc:
+                issues[name] = str(exc)
+    for name, op in operations.items():
+        if name not in steps and not (op["outputs"] and set(op["outputs"]) <= pdfs):
+            issues.setdefault(name, "No matching execution receipt")
+    return dict(receipts=steps, issues=issues, complete=not issues)
+
+
+def benchmarks(ws, target):
+    """Require an explicit exhibit inventory and compare current keyed exports."""
+    scope = read(ws.record("validation", "publication/benchmarks.json"))["targets"][target]
+    candidates = scope["candidates"]
+    require(isinstance(candidates, dict) and scope["review"].strip(), "Explain benchmark coverage")
+    register = ws.record("provenance", "references/EXHIBIT_REFERENCES.json")
+    registered = read(register).get(target, {}) if register.exists() else {}
+    require(set(registered) == set(candidates), "Reconcile candidate labels with private register")
+    checks = {}
+    for label, name in candidates.items():
+        path = ws.external(name) if ":" in name else ws.source(name)
+        before = fingerprint(path)
+        canonical, = [line.split(": ", 1)[1] for line in ws.profiles["AGENTS.md"].read_text().splitlines()
+                      if line.startswith("Canonical human checkout: ")]
+        proc = subprocess.run([sys.executable, "-B", Path(__file__).parent/"provenance/scripts/benchmark.py",
+                               "--workspace", ws.root, "--canonical", canonical, "--target", target,
+                               "--label", label, "--candidate", path], text=True, capture_output=True)
+        require(proc.returncode == 0, proc.stderr.strip() or "Benchmark failed")
+        packet = json.loads(proc.stdout)
+        require(fingerprint(path) == before, "Benchmark candidate changed during comparison")
+        checks[label] = dict(candidate=before, reference=packet["benchmark_sha256"],
+                             revision=packet["revision"])
+    return dict(scope=scope, comparisons=checks, complete=True)
+
+
+def readiness(ws, report, proof, mode, decision):
+    checks = {"operations": report["verified"], "outputs": bool(report["deliverables"])
+              and not report.get("unregistered_deliverables")}
     try:
-        report, _ = evaluate(ws)
+        runs = execution(ws, proof, report["deliverables"])
+    except ERRORS as exc:
+        runs = dict(complete=False, error=str(exc))
+    report["execution"] = runs
+    checks["execution"] = runs["complete"]
+    report["benchmarks"] = {}
+    for target in report["numerical_claims"]:
+        try:
+            result = benchmarks(ws, target)
+        except ERRORS as exc:
+            result = dict(complete=False, error=str(exc))
+        report["benchmarks"][target] = result
+        checks[f"{target}/benchmarks"] = result["complete"]
+        checks[f"{target}/dependencies"] = target not in report["dependency_issues"]
+        for field in ("numerical_claims", "interpretations"):
+            checks[f"{target}/{field}"] = report[field][target]["complete"]
+    report["operation_evidence"] = digest(proof)
+    report["checks"] = checks
+    report["operations_verified"] = report.pop("verified")
+    token = digest(report)
+    packet = ws.record("validation", f"publication/reviews/{token}.json")
+    blockers = [key for key, ok in checks.items() if not ok]
+    path = ws.record("validation", f"publication/decisions/{token}.json")
+    reply = "APPROVE SCIENCE " + token
+    if decision is not None:
+        require(not blockers and mode == "fully-verified", "Resolve verification blockers first")
+        require(packet.exists() and read(packet) == report, "Inspect the current report first")
+        require(decision["reply"] == reply and decision["reviewer"].strip()
+                and decision["reference"].strip(), "Require exact scientific approval and attribution")
+        save(path, dict(decision, review=token, date=datetime.now(timezone.utc).isoformat()))
+    if not blockers:
+        save(packet, report)
+    approved = False
+    if not blockers and path.exists():
+        try:
+            item = read(path)
+            require(item["review"] == token and item["reply"] == reply
+                    and item["reviewer"].strip() and item["reference"].strip(), "Invalid decision")
+            approved = True
+        except ERRORS:
+            blockers.append("invalid scientific decision")
+    status = "blocked" if blockers else "verified" if approved else "awaiting-researcher"
+    report.update(verified=approved, publication_readiness=dict(status=status, blockers=blockers,
+                  review_sha256=token, scientific_approval=approved, decision=str(path) if approved else None))
+
+
+def report_for(ws, mode, paths, traces=None, decision=None):
+    proof = {}
+    try:
+        report, proof = evaluate(ws)
     except (ValueError, OSError, KeyError, TypeError, AttributeError) as exc:
         report = dict(verified=False, error=str(exc), final_outputs={})
     outputs = {name: fingerprint(ws.source(name)) for name in paths}
-    if any(not report["final_outputs"].get(name) for name in outputs):
-        report["verified"] = False
-        report["unregistered_deliverables"] = sorted(set(outputs) - report["final_outputs"].keys())
+    targets = {t["pdf"] for t in ws.config["tex"]["targets"].values()}
+    missing = [name for name in outputs if not report["final_outputs"].get(name)
+               or (name.lower().endswith(".pdf") and name not in targets)]
+    if missing:
+        report["unregistered_deliverables"] = sorted(missing)
     import tex_dependencies
     report["dependency_traces"] = traces or {}
     report["dependency_issues"] = {}
@@ -208,9 +328,7 @@ def report_for(ws, mode, paths, traces=None):
             from numerical_claims import audit
             numerical = audit(ws, target, token)
             report["numerical_claims"][target] = numerical
-            if not numerical["complete"]:
-                report["verified"] = False
-        except (OSError, ValueError, KeyError, TypeError) as exc:
+        except ERRORS as exc:
             findings = [str(exc)]
             report["numerical_claims"][target] = {"error":str(exc), "complete":False}
         try:
@@ -219,11 +337,10 @@ def report_for(ws, mode, paths, traces=None):
         except (OSError, ValueError, KeyError, TypeError, AttributeError) as exc:
             summary = {"error":str(exc), "complete":False}
         report["interpretations"][target] = summary
-        if not summary["complete"]:
-            report["verified"] = False
         if findings:
             report["dependency_issues"][target] = findings
-            report["verified"] = False
+    report["deliverables"] = outputs
+    readiness(ws, report, proof, mode, decision)
     if mode == "fully-verified" and not report["verified"]:
         mode = "verification-blocked"
     report.update(mode=mode, deliverables=outputs, circulation_authorized=False,
@@ -241,7 +358,15 @@ def main():
     parser.add_argument("--mode", choices=MODES, default="draft")
     parser.add_argument("--output", action="append")
     parser.add_argument("--trace", action="append", default=[], metavar="TARGET=SHA256")
+    parser.add_argument("--scientific-reply")
+    parser.add_argument("--reviewer")
+    parser.add_argument("--reference")
     args = parser.parse_args()
+    decision = None
+    if any(x is not None for x in (args.scientific_reply, args.reviewer, args.reference)):
+        require(args.action == "report" and args.mode == "fully-verified" and args.reviewer
+                and args.reference and args.scientific_reply, "Incomplete scientific decision")
+        decision = dict(reply=args.scientific_reply, reviewer=args.reviewer, reference=args.reference)
     ws = workspace.Workspace.open(args.workspace)
     if args.action == "retest":
         matched = retest(ws)
@@ -249,7 +374,7 @@ def main():
         return int(not matched)
     if args.action == "report":
         require(args.output, "Specify --output")
-        report = report_for(ws, args.mode, args.output, workspace.unique(t.split("=", 1) for t in args.trace))
+        report = report_for(ws, args.mode, args.output, workspace.unique(t.split("=", 1) for t in args.trace), decision)
     else:
         report, _ = evaluate(ws)
     print(json.dumps(report, sort_keys=True, indent=2))

@@ -257,3 +257,9 @@ agent investigates evidence, checks calculations, presents objections and
 alternatives, preserves decisions verbatim and flags changed evidence.
 An agent finding of supported records an evidence check only. Never infer
 researcher approval from that finding, a build or a software-stage approval.
+
+For publication use verification.py report --mode fully-verified as documented
+in WORKFLOW.md under Publication readiness. Operation status alone cannot
+clear a deliverable. Include every selected output and its applicable TeX trace.
+Check receipts, benchmark scope, numerical evidence and interpretations before
+requesting the researcher's exact scientific decision. Never infer circulation rights.

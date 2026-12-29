@@ -96,3 +96,7 @@ agent investigates evidence, checks calculations, presents objections and
 alternatives, preserves decisions verbatim and flags changed evidence.
 An agent finding of supported records an evidence check only. Never infer
 researcher approval from that finding, a build or a software-stage approval.
+
+Before describing a deliverable as fully verified, follow Publication readiness
+in WORKFLOW.md. Present all blockers and obtain the researcher's explicit
+scientific decision on the current packet. Obtain separate permission to circulate.

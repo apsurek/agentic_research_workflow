@@ -526,3 +526,34 @@ A complete evidence review grants no scientific approval. Commit the register an
 event files in private memory. A changed source or evidence requires
 reassessment. Missing records and unmatched numbers block verification.
 Draft and working-paper builds remain available.
+
+### Publication readiness (Stage 6F.4)
+
+For each selected TeX target inventory all included exhibits in the private
+validation area in publication/benchmarks.json. Use the following format.
+
+    {"targets":{"paper":{"review":"Table A is the sole exhibit.",
+      "candidates":{"tab:a":"results.csv"}}}}
+
+Use current keyed CSV exports in research or an approved alias. Explain
+an empty candidate map explicitly. Reconcile every label with the private
+accepted register. The agent checks inventory completeness manually.
+The checker compares each listed export against the accepted canonical
+reference. Unresolved coverage, changed evidence or missing pipeline
+receipts block final verification. Use the configured TeX build trace for
+PDF production. Other operations need matching pipeline execution evidence.
+
+Run verification.py report --mode fully-verified with repeated --output PATH
+and --trace TARGET=SHA256 from the build. Inspect checks and publication_readiness
+in the private report. Blocked reports list failed checks. Resolve the issues
+and rerun. Exit status 1 also covers awaiting-researcher. Present the exact
+outputs, hashes, checks, prior decisions and limitations from the private
+publication/reviews packet. Only the human decides scientific sufficiency.
+For an explicit scientific approval repeat the same report command adding
+--scientific-reply "APPROVE SCIENCE DIGEST" --reviewer NAME --reference MESSAGE.
+Use the complete review_sha256 and the researcher's exact reply in chat or CLI.
+Never infer approval from a software request. This records an attestation,
+without authenticating the speaker. Recheck immediately before use. Any
+changed packet needs its own decision. Preserve packets and decisions in
+private memory. A verified selection grants no permission to circulate.
+Draft, work-in-progress and working-paper reports remain available.

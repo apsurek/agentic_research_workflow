@@ -90,6 +90,27 @@ with tempfile.TemporaryDirectory() as tmp:
     assert status(1)["pending"]["library"] == ["clean","table"]
     run("verification","retest")
     assert status(0)["units"]["library"] == "renewed by identical rerun"
+    strict = ["report","--mode","fully-verified","--output","result.txt"]
+    def publication(expected=1, extra=()):
+        return json.loads(run("verification", *strict, *extra, expected=expected).split("\n",1)[1])
+    waiting = publication()
+    ready = waiting["publication_readiness"]
+    assert ready["status"] == "awaiting-researcher", waiting["execution"]
+    decision = ["--reviewer","Fixture","--reference","synthetic",
+                "--scientific-reply","APPROVE SCIENCE "+ready["review_sha256"]]
+    assert "Require exact" in subprocess.run(
+        [sys.executable,"-B",tools/"verification.py",*strict,*decision[:-1],"APPROVE"],
+        cwd=ws,text=True,capture_output=True).stderr
+    approved = publication(0, decision)
+    assert approved["verified"] and not approved["circulation_authorized"]
+    assert publication(0)["publication_readiness"]["scientific_approval"]
+    receipt = memory/"validation/runs/table.json"
+    original = receipt.read_bytes()
+    write(receipt, dict(json.loads(original), status="failed"))
+    assert "execution" in publication()["publication_readiness"]["blockers"]
+    receipt.write_bytes(original)
+    assert publication(0)["verified"]
+    print("PASS exact scientific approval, receipt drift, circulation separation")
     dep.write_text("bad")
     run("verification","retest",expected=1)
     assert (repo/"result.txt").read_text()=="7" and status(1)["pending"]
@@ -97,6 +118,7 @@ with tempfile.TemporaryDirectory() as tmp:
     run("verification","retest",expected=1)
     assert (repo/"result.txt").read_text()=="8"
     assert "result.txt" in status(1)["changes"]["table"]
+    assert not publication()["publication_readiness"]["scientific_approval"]
     dep.write_text("1")
     for name in ("mid.txt","result.txt"):
         (repo/name).write_text("7")
@@ -106,5 +128,7 @@ with tempfile.TemporaryDirectory() as tmp:
     for mode in ("draft","work-in-progress","working-paper","fully-verified"):
         run("verification","report","--mode",mode,"--output","result.txt",expected=int(mode=="fully-verified"))
     reports = [json.loads(p.read_text()) for p in (memory/"validation/deliverables").glob("*.json")]
-    assert len(reports)==4 and all(not r["verified"] and not r["circulation_authorized"] for r in reports)
+    assert all(not r["circulation_authorized"] for r in reports)
+    assert {r["mode"] for r in reports if not r["verified"]} == {
+        "draft","work-in-progress","working-paper","verification-blocked"}
     print("PASS dependency reruns, identical renewal, different bytes, external drift and provisional reports")

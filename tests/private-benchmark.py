@@ -97,6 +97,22 @@ with tempfile.TemporaryDirectory() as tmp:
             run(*cli,action,root,plan,"--sha256",fingerprint)
         command = [sys.executable,"-B",root/"workflow_tools"/tool,*scope]
         run(*command, "--candidate", data)
+        sys.path.insert(0, str(root/"workflow_tools"))
+        from verification import benchmarks
+        from workspace import Workspace
+        ws = Workspace.open(root)
+        coverage = ws.record("validation","publication/benchmarks.json")
+        coverage.parent.mkdir(parents=True, exist_ok=True)
+        coverage.write_text(json.dumps({"targets":{"paper":{"review":"One included exhibit",
+            "candidates":{"tab:a":"results.csv"}}}}))
+        assert benchmarks(ws,"paper")["comparisons"]["tab:a"]["reference"] == token
+        (root/"research/results.csv").write_bytes(changed.read_bytes())
+        try:
+            benchmarks(ws,"paper")
+        except ValueError as exc:
+            assert "Candidate differs" in str(exc), exc
+        else:
+            raise AssertionError("Changed benchmark candidate accepted")
         assert not (root/"research/EXHIBIT_REFERENCES.json").exists()
     assert not git(human,"status","--porcelain")
     doc.write_text("New text\n"+doc.read_text())
