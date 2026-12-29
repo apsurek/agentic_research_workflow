@@ -38,7 +38,17 @@ def argument(call, index, *names):
 def python_events(raw):
     counts = Counter()
     aliases = {}
-    for node, (_, _, label) in zip(ast.parse(raw).body, source_units.python_ranges(raw)):
+    tree = ast.parse(raw)
+    subprocess_names = {"subprocess"}
+    process_calls = set()
+    for statement in ast.walk(tree):
+        if isinstance(statement, ast.Import):
+            subprocess_names.update(a.asname or a.name for a in statement.names
+                                    if a.name == "subprocess")
+        elif isinstance(statement, ast.ImportFrom) and statement.module == "subprocess":
+            process_calls.update(a.asname or a.name for a in statement.names
+                                 if a.name in {"run", "call", "Popen", "check_call", "check_output"})
+    for node, (_, _, label) in zip(tree.body, source_units.python_ranges(raw)):
         counts[label] += 1
         unit = label if counts[label] == 1 else f"{label}#{counts[label]}"
         # Identify a callback invoked through a function parameter. A normal
@@ -83,7 +93,8 @@ def python_events(raw):
                     yield event("dynamic-import", fn)
                     yield event("import", literal(path))
                     continue
-                if fn == "run" and func(getattr(call.func, "value", None)) == "subprocess":
+                if ((fn in {"run", "call"} and func(getattr(call.func, "value", None)) in subprocess_names)
+                        or (isinstance(call.func, ast.Name) and call.func.id in process_calls)):
                     yield event("dynamic-code")
                     continue
                 if fn in ("exec", "eval", "run_path", "system", "Popen", "check_call", "check_output"):

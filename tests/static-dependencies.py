@@ -10,6 +10,14 @@ tools = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(__file__).resolve().par
 sys.path.insert(0, str(tools.resolve()))
 import static_dependencies as scan
 
+for statement, expected in [
+    ("import subprocess as sp; sp.run([])", True),
+    ("from subprocess import run as launch; launch([])", True),
+    ("import subprocess as sp; sp.call([])", True),
+    ("model.run([])", False),
+]:
+    assert any(e[2] == "dynamic-code" for e in scan.python_events(statement.encode())) == expected
+
 with tempfile.TemporaryDirectory() as tmp:
     root = Path(tmp).resolve()
     repo = root/"research"
