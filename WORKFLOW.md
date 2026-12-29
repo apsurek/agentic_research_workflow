@@ -468,7 +468,9 @@ Do not accept a coincidentally matching value as evidence of the intended source
 Compare direct results and independently reconstruct derived quantities at full
 precision before checking the displayed rounding or inequality. Report matches
 in aggregate and show discrepancies with location, evidence and calculation.
-Investigate ambiguous mappings and unsupported syntax within the current scope.
+Investigate ambiguous mappings, unsupported syntax and PDF-only material
+within the current scope. Source matching alone does not certify rendering
+or scientific interpretation.
 Keep provisional outputs available while any issue remains open.
 
 **Revisit in a future stage.** Numerical discovery currently excludes values
