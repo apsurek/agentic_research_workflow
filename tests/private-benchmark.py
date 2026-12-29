@@ -97,6 +97,10 @@ with tempfile.TemporaryDirectory() as tmp:
             run(*cli,action,root,plan,"--sha256",fingerprint)
         command = [sys.executable,"-B",root/"workflow_tools"/tool,*scope]
         run(*command, "--candidate", data)
+        trial = root / "test_space/results.csv"
+        trial.write_bytes(data.read_bytes())
+        run(*command, "--candidate", trial, error="test_space")
+        trial.unlink()
         sys.path.insert(0, str(root/"workflow_tools"))
         from verification import benchmarks
         from workspace import Workspace

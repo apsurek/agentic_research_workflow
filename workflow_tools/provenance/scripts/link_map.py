@@ -13,7 +13,7 @@ import sys
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-from workspace import project_path, below
+from workspace import project_path, below, production_mounts
 from scientific_records import Records
 import tempfile
 import webbrowser
@@ -40,8 +40,8 @@ def write(path, data):
 class Map:
     def __init__(self, repo, mounts):
         self.repo = repo.resolve(strict=True)
-        self.mounts = mounts
         self.storage = Records(self.repo)
+        self.mounts = production_mounts(self.storage.ws, mounts)
         self.draft = self.storage.path("links")
 
     def path(self, name):

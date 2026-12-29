@@ -90,6 +90,8 @@ def resolve(args):
         sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
         from workspace import Workspace
         ws = Workspace.open(args.workspace)
+        if args.candidate and args.candidate.resolve().is_relative_to(ws.trials):
+            raise ValueError("A test_space candidate cannot establish production evidence")
         args.private_root = ws.records["provenance"]
         if not args.history:
             args.document = ws.config["tex"]["targets"][args.target]["source"]

@@ -85,6 +85,11 @@ def exercise(tmp):
     shutil.copyfile(SOURCE / "tests/fixtures/provenance/PROVENANCE.json", graph)
     trace = [sys.executable, tools / "provenance/scripts/provenance.py", "validate"]
     assert "Valid graph" in run(*trace, graph, cwd=repo)
+    trial_mount = "papers=" + str(root / "test_space")
+    run(*trace, graph, "--mount", trial_mount, cwd=repo, error="exclude test_space")
+    run(sys.executable, tools / "provenance/scripts/link_map.py", "--mount", trial_mount,
+        "chain", "--target", "paper", "--label", "tab:a", "--version", "demo",
+        cwd=repo, error="exclude test_space")
     pipeline = [sys.executable, tools / "pipeline/scripts/pipeline.py", "inventory"]
     run(*pipeline, cwd=repo / "code", error="research root")
     run(*pipeline, "--out", repo / "audit", cwd=repo, error="relative")
