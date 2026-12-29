@@ -218,6 +218,16 @@ For the current status use [verification.py](../workflow_tools/verification.py).
 outputs. Use [the pipeline procedure](../workflow_tools/pipeline/SKILL.md#propagate-review-decisions)
 to decide which is appropriate.
 
+## Computational environments
+
+[Runtime recording](../WORKFLOW.md#computational-environments) captures Python
+and R versions, executable and declared package hashes, selected native
+libraries, platform and numerical settings. A portable specification remains
+in research. Keep installation paths and detailed inventories in memory.
+Review affected operations together. Retest changed environments against
+reviewed outputs and renew only on byte-identical results. Runtime tracing
+of arbitrary library loads is outside this check.
+
 ## Provenance and benchmarks
 
 The [provenance guide](../workflow_tools/provenance/SKILL.md) explains how to

@@ -1,6 +1,7 @@
 """Real two-step reruns and provisional output reports, using disposable evidence."""
 from pathlib import Path
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -37,6 +38,7 @@ with tempfile.TemporaryDirectory() as tmp:
     config = json.loads((source / "PROJECT.template.json").read_text())
     config["external"]["data"] = dict(path=str(external), access="input")
     write(ws / "PROJECT.json", config)
+    os.environ["OMP_NUM_THREADS"] = "1"
     dep = repo / "version.txt"
     dep.write_text("1")
     (repo / "mid.txt").write_text("7")
@@ -52,8 +54,10 @@ with tempfile.TemporaryDirectory() as tmp:
         ("table", "40_exhibits", "mid", "result", "int(open('mid.txt').read())")]:
         path = "code/" + stage + "/001_" + op + ".py"
         (repo / path).parent.mkdir(parents=True)
-        (repo / path).write_text(f"open('{out}.txt','w').write(str({expression}))\n")
-        units[op] = {path: ["statement"]}
+        if op == "clean":
+            expression += " + int(os.getenv('OMP_NUM_THREADS') == '7')"
+        (repo / path).write_text(f"import os\nopen('{out}.txt','w').write(str({expression}))\n")
+        units[op] = {path: ["import:os", "statement"]}
         steps[op] = dict(script=path, inputs=[inp], outputs=[out], purpose=op,
                          command=[sys.executable, "-B", "{script}"], anchor="write")
         components = dict(input=["data:input.txt" if op == "clean" else "mid.txt"], implementation=[op])
@@ -81,6 +85,8 @@ with tempfile.TemporaryDirectory() as tmp:
         write(trial / "pilot/results/mid.txt", 999)
         write(trial / "runs/clean.json", {"status": "ok"})
         (memory / "exploratory.md").write_text("Pilot reported 999. Follow up.")
+    write(repo/"environment.json", dict(version=1, operations={
+        k:dict(runtime="python", packages=[]) for k in steps}))
     write(memory/"inventory/PIPELINE.json", dict(schema_version=1, steps=steps,
           artifacts=artifacts, targets={"paper":["result"]}))
     write(memory/"inventory/operations/register.json", dict(version=2, units=units, operations=ops,
@@ -139,6 +145,26 @@ with tempfile.TemporaryDirectory() as tmp:
     else:
         run("verification","retest")
     assert status(0)["units"]["library"] == "renewed by identical rerun"
+    if not mounted:
+        previous = os.environ.get("OMP_NUM_THREADS")
+        os.environ["OMP_NUM_THREADS"] = "3" if previous != "3" else "4"
+        assert status(1)["pending"]["environment:clean"] == ["clean", "table"]
+        run("verification", "retest")
+        assert status(0)["environment_states"]["clean"] == "renewed by identical rerun"
+        os.environ["OMP_NUM_THREADS"] = "7"
+        run("verification", "retest", expected=1)
+        assert (repo/"result.txt").read_text() == "8"
+        assert status(1)["changes"]["table"]
+        if previous is None:
+            del os.environ["OMP_NUM_THREADS"]
+        else:
+            os.environ["OMP_NUM_THREADS"] = previous
+        assert status(1)["operations"]["clean"]
+        # Recreate receipts for the earlier reviewed environment.
+        run("pipeline/scripts/pipeline","run","--repo",repo,"--target","paper",
+            "--mount","data="+str(external))
+        assert status(0)["verified"]
+        print("PASS environment drift, dependent renewal, changed output and stale receipt rejection")
     strict = ["report","--mode","fully-verified","--output","result.txt"]
     def publication(expected=1, extra=()):
         return json.loads(run("verification", *strict, *extra, expected=expected).split("\n",1)[1])

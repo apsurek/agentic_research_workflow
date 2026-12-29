@@ -98,7 +98,9 @@ def packet(ws, requested, notes=None):
     dead = selected.intersection(issues["unreachable_operations"])
     if dead:
         blockers["unreachable_operations"] = sorted(dead)
-    return dict(version=1, blockers=blockers, workspace=str(ws.root), requested=sorted(requested),
+    from runtime_evidence import snapshots
+    environments = snapshots(ws, selected)
+    return dict(version=1, environments=environments, blockers=blockers, workspace=str(ws.root), requested=sorted(requested),
                 register_sha256=sha256(raw).hexdigest(), pipeline_sha256=audit["pipeline_sha256"],
                 profile_sha256=sha256(ws.profiles["PROJECT.json"].read_bytes()).hexdigest(),
                 files={p: audit["sha256"].get(p) for p in sorted(files)}, items=items,

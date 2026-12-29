@@ -185,6 +185,10 @@ class Pipeline:
         from operations import run_binding
         return run_binding(self.records.ws, key, self.pipeline_hash)
 
+    def environment(self, key):
+        from runtime_evidence import snapshots
+        return snapshots(self.records.ws, [key]).get(key)
+
     def select(self, target, step, only):
         if only and not step:
             raise ValueError("--only requires --step")
@@ -305,6 +309,7 @@ def execute(flow, selected, mounts, run_dir, *, researcher=False):
             entry["script_sha256"] = digest(inside(flow.root, step["script"]))
             try:
                 entry["execution_sha256"] = flow.binding(key)
+                entry["environment"] = flow.environment(key)
                 if flow.external_step(key):
                     entry["researcher_production"] = True
                 inputs = {i: digest(flow.path(i, mounts)) for i in step["inputs"]}
@@ -323,7 +328,8 @@ def execute(flow, selected, mounts, run_dir, *, researcher=False):
                     subprocess.run(cmd, cwd=cwd, check=True)
                     for check in step.get("checks", []):
                         subprocess.run(check, cwd=cwd, check=True)
-                    if (flow.binding(key) != entry["execution_sha256"]
+                    if (flow.environment(key) != entry["environment"]
+                            or flow.binding(key) != entry["execution_sha256"]
                             or digest(inside(flow.root, step["script"])) != entry["script_sha256"]
                             or inputs != {i: digest(flow.path(i, mounts)) for i in step["inputs"]}):
                         raise ValueError(f"{key}: execution inputs changed during run")
@@ -417,6 +423,7 @@ def main():
                 or (f.external_step(k) and receipt.get("researcher_production") is not True)
                 or set(receipt["inputs"]) != set(s["inputs"])
                 or set(receipt["outputs"]) != set(s["outputs"])
+                or receipt.get("environment") != f.environment(k)
                 or receipt.get("execution_sha256") != f.binding(k)
                 or receipt["command"] != f.command(k)
                 or receipt.get("script_sha256") != digest(inside(f.root, s["script"]))

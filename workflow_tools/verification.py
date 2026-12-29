@@ -73,6 +73,9 @@ def evaluate(ws):
                          for role, ids in ops[x]["components"].items() if uid in ids}
                 if consumers and roles == {"dependency"}:
                     pending[uid] = sorted(consumers)
+    from runtime_evidence import snapshots, changes as environment_diff
+    environments = snapshots(ws, ops)
+    environment_states, environment_changes = {}, {}
     profile = fingerprint(ws.profiles["PROJECT.json"])
     for op in order:
         key = "operation:" + op
@@ -81,6 +84,21 @@ def evaluate(ws):
             why.append("rejected" if key in latest else "unreviewed")
             continue
         _, _, packet, token = latest[key]
+        current = environments.get(op)
+        previous_env = packet.get("environments", {}).get(op)
+        if not current or "error" in current:
+            environment_states[op] = (current or {}).get("error", "unregistered")
+            if previous_env and "error" not in previous_env:
+                why.append("environment unavailable")
+        elif not previous_env or "error" in previous_env:
+            environment_states[op] = "initial review required"
+            why.append("review initial environment")
+        elif current != previous_env:
+            environment_states[op] = "retest required"
+            environment_changes[op] = environment_diff(previous_env, current)
+            pending["environment:" + op] = sorted(k for k in ops if op in closure[k])
+        else:
+            environment_states[op] = "reviewed"
         if packet["pipeline_sha256"] != audit["pipeline_sha256"] or packet["profile_sha256"] != profile:
             why.append("pipeline or profile changed")
         for parent in sorted(closure[op]):
@@ -106,7 +124,7 @@ def evaluate(ws):
         if set(ops[op]["outputs"]) & set(spec["final_outputs"]) and why:
             why.append("renew final output review")
     bindings = execution_bindings(spec, audit["units"], audit["pipeline_sha256"], profile)
-    proof = dict(register=spec, reviews=hashes, files=audit["sha256"], execution=bindings,
+    proof = dict(register=spec, environments=environments, reviews=hashes, files=audit["sha256"], execution=bindings,
                  pipeline=audit["pipeline_sha256"], profile=profile, dependencies=pending)
     comparison = ws.record("validation", f"comparisons/{digest(proof)}.json")
     renewed = False
@@ -115,7 +133,10 @@ def evaluate(ws):
         renewed = record["proof"] == proof and record["identical"] is True
     for uid, consumers in pending.items():
         if renewed:
-            states[uid] = "renewed by identical rerun"
+            if uid.startswith("environment:"):
+                environment_states[uid.split(":", 1)[1]] = "renewed by identical rerun"
+            else:
+                states[uid] = "renewed by identical rerun"
         else:
             for op in consumers:
                 reasons[op].append("retest required: " + uid)
@@ -136,7 +157,8 @@ def evaluate(ws):
                      needs_review=not audit["producers"].get(p) or any(
                          reasons[x] for x in audit["producers"].get(p, [])))
                      for p in spec["final_outputs"]}
-    return dict(coverage=audit["issues"], units=states, operations=reasons, final_review=output_states,
+    return dict(environment_states=environment_states, environment_changes=environment_changes,
+                coverage=audit["issues"], units=states, operations=reasons, final_review=output_states,
                 changes=changes, final_outputs={p: audit["producers"].get(p, []) for p in spec["final_outputs"]},
                 verified=audit["complete"] and not any(reasons.values()),
                 pending={} if renewed else pending, comparison=str(comparison) if pending else None), proof
@@ -185,6 +207,7 @@ def retest(ws, *, researcher=False):
     checks = {k: read(workspace.below(runs, k + ".json")) for k in selected}
     identical = proof == observed and not any(after["coverage"].values()) and all(
         r["status"] == "ok" and r.get("execution_sha256") == proof["execution"][k]
+        and r.get("environment") == proof["environments"].get(k)
         and all(proof["files"][workspace.artifact_name(flow.art[i])] == h for i, h in r["outputs"].items())
         for k, r in checks.items()
     )
@@ -220,6 +243,8 @@ def execution(ws, proof, outputs):
                         and set(op["outputs"]) == flow.output_names(step),
                         "Pipeline differs from reviewed operation")
                 receipt = read(ws.record("validation", f"runs/{name}.json"))
+                require(receipt.get("environment") == proof["environments"].get(name),
+                        "Environment drift, rerun required")
                 require(receipt.get("execution_sha256") == proof["execution"][name],
                         "Missing or stale implementation evidence, rerun the step")
                 require(not flow.external_step(name) or receipt.get("researcher_production") is True,
@@ -279,6 +304,10 @@ def readiness(ws, report, proof, mode, decision):
         runs = execution(ws, proof, report["deliverables"])
     except ERRORS as exc:
         runs = dict(complete=False, error=str(exc))
+    report["environments"] = proof.get("environments", {})
+    checks["environments"] = bool(runs.get("receipts")) and all(
+        report.get("environment_states", {}).get(key) in ("reviewed", "renewed by identical rerun")
+        for key in runs.get("receipts", {}))
     report["execution"] = runs
     checks["execution"] = runs["complete"]
     report["benchmarks"] = {}
@@ -359,7 +388,8 @@ def diagnostics(report):
             prose_needing_investigation=open_prose, prose_interpretations=linked_prose,
             related_interpretations=linked, uncovered_sources=interpretation.get("uncovered", []))
     ready = report["publication_readiness"]
-    actions = {"static_dependencies":"Inspect unresolved source dependencies by operation and selector",
+    actions = {"environments":"Register, review or retest the affected operation environments",
+               "static_dependencies":"Inspect unresolved source dependencies by operation and selector",
                "datasets":"Resolve the dataset registration issues in this report",
                "operations":"Assign unclaimed code and resolve operation reviews",
                "outputs":"Register final producers and PDF targets",

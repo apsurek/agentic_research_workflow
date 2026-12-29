@@ -1108,3 +1108,66 @@ targets such as wrapper arguments. It cannot clear a literal data-path
 bypass, an identified missing registration or producer edge, an unparsed
 source, a missing operation, or any independent verification check. It
 grants no execution permission, operation approval or publication approval.
+
+## Computational environments
+
+For new pipeline operations maintain environment.json at the research
+root. Document how to recreate the environment with ordinary research
+tools. Keep platform-specific package locks when available. No workflow
+software is required to run the research independently. For example:
+
+```json
+{
+  "version": 1,
+  "operations": {
+    "clean": {"runtime":"python","packages":["numpy","pandas"]},
+    "estimate": {"runtime":"R","packages":["sandwich","stats"]}
+  }
+}
+```
+
+Use operation IDs matching pipeline steps. Include registered package names
+and the distributions needed by each step, including relevant transitive
+dependencies. This version expects import and distribution names to match.
+Declare optional libraries as an array of runtime-relative library filenames
+under libraries. Use a trusted interpreter environment and PATH. Run the
+workflow under the Python interpreter used for Python steps. R steps must
+use the Rscript resolved on PATH. The R probe uses --vanilla. Compare actual
+startup options, local modules, library paths and numerical settings when
+reviewing a project. Record RNG algorithms and seeds in the operation code
+or configuration. The recorder does not infer them from arbitrary scripts.
+
+From the workspace, adjust workflow_tools to the installed tools directory.
+The following examples inspect the environment without loading research
+scripts or installing packages.
+
+```sh
+python3 workflow_tools/runtime_evidence.py --runtime python --package numpy --inventory --record
+python3 workflow_tools/runtime_evidence.py --runtime R --package stats --inventory --record
+python3 workflow_tools/runtime_evidence.py --runtime python --package numpy --portable
+```
+
+The inventory lists installed versions. Only selected packages receive
+content hashes. Add --compare with the previous SHA-256 and the same options
+to inspect changes. Private records live under validation/environments.
+Review portable output before sharing it with the replication instructions.
+It summarizes selected versions, settings and platform without installation
+paths. It is not a complete lockfile.
+
+The review packet and run receipts include per-operation snapshots. The
+runner compares them before and after execution. Declared evidence includes
+the interpreter, package file hashes aggregated by relative filename,
+individual package native libraries, selected runtime binaries and numerical
+settings. Python excludes bytecode caches and files outside the distribution
+root. R hashes installed package directories. The snapshot does not trace
+actual runtime imports, all system dependencies, callbacks or subprocesses.
+
+Use verification.py status to inspect environment_states and
+environment_changes. Compare these with the initial review. For a change,
+use verification.py retest under existing authorization. External production
+still requires researcher execution. Automatic renewal requires complete
+coverage, current inputs, matching operation evidence and byte-identical
+outputs for all affected steps. A changed result requires investigation
+and fresh applicable decisions. A new scientific publication decision is
+separate. A missing or unavailable environment blocks final verification
+for executable steps. Continue authorized legacy work under Rule 12.
