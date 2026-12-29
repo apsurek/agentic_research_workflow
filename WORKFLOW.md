@@ -1019,3 +1019,42 @@ R locations refer to the enclosing top-level statement. Common APIs are
 recognized syntactically. Aliasing, custom APIs, other languages and runtime
 effects require independent inspection. A clean scan cannot prove that all
 actual reads and writes were observed or prevent an unauthorized access.
+
+## Production programming guidance
+
+Keep the data source, selected method and output destination visible in the
+operation. Prefer ordinary imports and direct calls to named functions. Pass
+loaded data or explicit parameters into reusable calculation helpers. A
+successful run or byte-identical result cannot establish which callable a
+runtime lookup will select in a different environment.
+
+For example, avoid dispatching a reader through a configuration string:
+
+```python
+panel = getattr(pd, config["reader"])(config["path"])
+result = estimators[config["method"]](panel)
+```
+
+Use explicit dependencies for the selected and reviewed specification:
+
+```python
+panel = pd.read_csv(data_path("panel", mounts))
+result = estimate_panel(panel)
+```
+
+In R, prefer `panel <- read.csv(data_path("panel", mounts))` and
+`estimate_panel(panel)` over `get(reader)(path)` or `do.call(method, args)`.
+If multiple specifications are required, declare their inputs, name the
+alternatives and show the selection conditions. Preserve the intended method
+and options. Escalate ambiguous scientific choices to the researcher.
+
+Inspect indirect-call, dynamic-import and unsupported-source findings even
+when the program runs. Trace wrappers to the actual file or package, compare
+the call with the operation register and simplify new code before submission.
+Group repeated symptoms by wrapper or call site. When changing legacy code,
+compare outputs and renew affected reviews. Under Rule 12 authorized work
+may continue while findings remain. Unresolved findings block final
+verification. An unsupported source needs scanner support or migration
+before this automated check can pass. Do not suppress it by renaming files.
+The scanner recognizes selected syntax and known code extensions. Review
+unrecognized wrappers and other languages manually.

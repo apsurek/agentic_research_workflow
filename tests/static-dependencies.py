@@ -82,3 +82,30 @@ df <- read.csv(data_path("panel"))
     notebook("df.iloc[]")
     assert any(e["kind"]=="unparsed-cell" for e in audit()["findings"])
     print("PASS Python, R, notebooks, source and package binding, missing edges, producer, dynamic access and Git changes")
+
+    py.write_text("""def transform(x):
+    return x + 1
+def load(reader, path):
+    return reader(path)
+fetch = pd.read_csv
+getattr(pd, method)(path)
+readers[format](path)
+importlib.import_module(module)
+def load_path(path):
+    return pd.read_csv(path)
+""")
+    r.write_text('get(reader)(path)\nread_data <- read.csv\ndo.call(fun, args)\n')
+    notebook("handlers[key](path)")
+    (repo/"model.do").write_text('use "panel.dta"')
+    result = audit()
+    hits = result["findings"]
+    assert not result["complete"] and not result["issues"], result
+    assert not any(e["selector"] == "definition:transform" for e in hits)
+    assert {"callback parameter", "computed callable", "reflective lookup",
+            "reassigned dependency function", "computed R dispatch"} <= {
+                e["target"] for e in hits if e["kind"] == "indirect-call"}
+    assert any(e["selector"] == "definition:load_path" and "wrapper" in e["issue"] for e in hits)
+    assert any(e["kind"] == "unsupported-source" and e["file"] == "model.do" for e in hits)
+    assert any(e["kind"] == "dynamic-import" for e in hits)
+    assert any(e["kind"] == "indirect-call" and e["selector"] == "cell:b" for e in hits)
+    print("PASS indirect Python, notebook and R dispatch, wrappers and unsupported code")

@@ -41,6 +41,15 @@ def python_events(raw):
     for node, (_, _, label) in zip(ast.parse(raw).body, source_units.python_ranges(raw)):
         counts[label] += 1
         unit = label if counts[label] == 1 else f"{label}#{counts[label]}"
+        # Identify a callback invoked through a function parameter. A normal
+        # helper taking data as an argument does not dispatch through it.
+        callbacks = set()
+        for owner in ast.walk(node):
+            if isinstance(owner, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda)):
+                args = owner.args
+                params = {a.arg for a in args.posonlyargs + args.args + args.kwonlyargs}
+                callbacks.update(c for c in ast.walk(owner) if isinstance(c, ast.Call)
+                                 and isinstance(c.func, ast.Name) and c.func.id in params)
         for call in ast.walk(node):
             def event(kind, name=None, producer=None):
                 return unit, call.lineno, kind, name, producer, ast.dump(call)
@@ -51,13 +60,27 @@ def python_events(raw):
                 for alias in call.names:
                     aliases[alias.asname or alias.name] = alias.name
                     yield event("import", "." * call.level + (call.module or alias.name))
+            elif isinstance(call, (ast.Assign, ast.AnnAssign, ast.NamedExpr)):
+                value = call.value
+                if aliases.get(func(value), func(value)) in READ | WRITE | {
+                        "open", "data_path", "__import__", "import_module"}:
+                    yield event("indirect-call", "reassigned dependency function")
             elif isinstance(call, ast.Call):
+                if call in callbacks:
+                    yield event("indirect-call", "callback parameter")
+                elif isinstance(call.func, (ast.Subscript, ast.Call, ast.IfExp, ast.Lambda)):
+                    yield event("indirect-call", "computed callable")
                 fn = func(call.func)
                 if isinstance(call.func, ast.Name):
                     fn = aliases.get(fn, fn)
                 path = argument(call, 0, "file", "path", "filepath_or_buffer", "path_or_buf",
                                 "fname", "filename", "io", "path_or_handle")
+                if fn in ("getattr", "globals", "locals", "vars"):
+                    if fn != "getattr" or literal(argument(call, 1)) is None or (
+                            literal(argument(call, 1)) in READ | WRITE | {"open", "data_path"}):
+                        yield event("indirect-call", "reflective lookup")
                 if fn in ("import_module", "__import__"):
+                    yield event("dynamic-import", fn)
                     yield event("import", literal(path))
                     continue
                 if fn == "run" and func(getattr(call.func, "value", None)) == "subprocess":
@@ -115,11 +138,17 @@ walk <- function(a) {
     if(length(a)>n) return(a[[n+1]])
     NULL
   }
+  if(f %in% c("get","get0","match.fun","do.call","eval","evalq") ||
+     (is.call(h) && as.character(h[[1]])[1] %in% c("[[","[","get","match.fun")))
+    emit("indirect-call","computed R dispatch")
+  if(f %in% c("<-","=") && is.symbol(a[[3]]) &&
+     grepl("^(read[._]|write[._]|readRDS$|saveRDS$|source$|data_path$)",as.character(a[[3]])))
+    emit("indirect-call","reassigned dependency function")
   if(f %in% c("::",":::","library","require","requireNamespace")) {
     p <- arg(1,"package")
     emit("package",if(is.symbol(p) && !("character.only" %in% names(a))) as.character(p) else val(p))
   } else if(f %in% c("source","sys.source")) emit("source",val(arg(1,"file")))
-  else if(f %in% c("eval","system","system2","do.call")) emit("dynamic-code")
+  else if(f %in% c("system","system2")) emit("dynamic-code")
   else if(grepl("^(read[._]|write[._]|save[._])",f) ||
           f %in% c("readRDS","readLines","load","fread","fwrite","save","saveRDS","writeLines","list.files","file","scan")) {
     w <- grepl("^(write|save|fwrite)",f)
@@ -159,7 +188,13 @@ def r_events(raw):
             yield seen[index], int(line), kind, name or None, producer or None, tuple(lines[int(line)-1:int(last)])
 
 
+SUPPORTED = {".py", ".r", ".ipynb"}
+
+
 def events(path, raw):
+    if path.suffix.lower() not in SUPPORTED:
+        yield "file", 1, "unsupported-source", path.suffix.lower(), None, hashlib.sha256(raw).hexdigest()
+        return
     if path.suffix.lower() != ".ipynb":
         yield from (r_events if path.suffix.lower() == ".r" else python_events)(raw)
         return
@@ -220,6 +255,12 @@ def previous(ws, pin, name, raw, current):
 
 def reconcile(ws, name, row, op, ops, files, register, sources):
     _, _, kind, target, producer, _ = row
+    if kind == "unsupported-source":
+        return "source language requires independent dependency review"
+    if kind in ("indirect-call", "dynamic-import"):
+        return "replace indirect dispatch with explicit imports or direct named calls"
+    if kind.startswith("direct-") and target is None:
+        return "trace wrapper or computed path and use a registered ID at the access site"
     if kind == "environment-change":
         return "package installation in research code"
     if not target:
@@ -306,7 +347,7 @@ def audit(ws, spec=None):
                         for key in selectors:
                             owners[name, key].add(op)
         sources = {str(p.relative_to(ws.research)):p for p in operations.files(ws.research)
-                   if p.suffix.lower() in {".py", ".r", ".ipynb"}}
+                   if p.suffix.lower() in operations.CODE}
         for name, path in sorted(sources.items()):
             raw = path.read_bytes()
             hashes[name] = hashlib.sha256(raw).hexdigest()

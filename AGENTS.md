@@ -96,6 +96,14 @@ schema and dependency gaps and require resolution for final verification.
 Apply production standards to new code and migrate affected legacy components
 incrementally. Never relax access, approval or data protection requirements.
 
+Prefer direct named calls and explicit imports in production research.
+Keep registered data reads and writes visible at the operation boundary.
+Pass data to calculation helpers. Avoid hidden I/O inside generic wrappers,
+runtime function lookup, dynamically assembled imports and dispatch by
+string. Flag fragile indirection even when it runs successfully. Investigate
+before refactoring and preserve the researcher's choice of specification.
+Follow the production programming guidance in WORKFLOW.md.
+
 Run the static dependency audit described in WORKFLOW.md before proposing
 production code changes and before final verification. Investigate new
 findings, including indirect paths and imports. Report unresolved legacy

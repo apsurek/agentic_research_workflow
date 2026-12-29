@@ -152,7 +152,9 @@ The workflow defines twelve coverage rules.
 
 [Static dependency review](../WORKFLOW.md#static-dependency-review) compares
 Python, R and notebook access with registered operations and separates
-existing findings from additions. Rules 8–11 require agent review. The tools do not automatically observe all
+existing findings from additions. It flags common indirect calls and
+unsupported source extensions for [programming review](../WORKFLOW.md#production-programming-guidance).
+Rules 8–11 require agent review. The tools do not automatically observe all
 runtime access or enforce a filesystem boundary. See [Production dependencies](../WORKFLOW.md#production-dependencies).
 
 [File classification](../workflow_tools/file_roles.py) distinguishes code,
