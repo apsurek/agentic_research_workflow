@@ -126,6 +126,13 @@ and receipt in `memory/plans/installations/<sha256>/`. Changes require a
 new review. See the [installation and upgrade commands](workflow_tools/manage-workspace/SKILL.md).
 Installation grants no authority to edit or approve research.
 
+The local installer leaves `.codex/` alone, including when the sandbox blocks
+access. Do not expand permissions. New private files and research clones use
+a restrictive creation mask. If workflow main advances during an interrupted
+installation, keep the old draft and receipt and follow
+[interrupted installation recovery](WORKFLOW.md#recover-an-interrupted-installation).
+The replacement needs its own chat approval and SHA-256.
+
 For a fresh installation, open the workspace root and give the agent this prompt. Replace the bracketed values. You may supply the SSH or HTTPS workflow URL above or a read-only local checkout.
 
 > Install the workflow from [workflow source] in this workspace. My canonical research checkout is [local path]. My additional read-only input folders are [paths or none]. I will review using [local Git / both]. Read the pinned workflow release’s fresh-install procedure. Inspect the workspace, research clone and memory repository. Show the destination of each file and ask about ambiguous project settings. After approval, install workspace instructions, private profiles and checkpoint. Verify the unchanged research checkout and report the installation receipt.

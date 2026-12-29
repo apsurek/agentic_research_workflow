@@ -45,8 +45,33 @@ python3 "$installer" apply "$workspace" "$draft" --sha256 "$approved_hash"
 python3 "$installer" verify "$workspace" --sha256 "$approved_hash"
 ```
 
-The fresh-3 installer commits installation.md, installation.json and verification.json under memory/plans/installations/<sha256>/ with the private checkpoint. Preserve the draft until archival succeeds. Retry with the same approved bytes. Use the original release for interrupted fresh-2 plans. No research handoff is required.
+The fresh-4 installer commits installation.md, installation.json and verification.json under memory/plans/installations/<sha256>/ with the private checkpoint. Preserve the draft until archival succeeds. Retry with the same approved bytes. Use the original release for interrupted fresh-2 plans. No research handoff is required.
 
 For upgrade, migration and recovery proposals, fill only the named fields in the corresponding pinned UPGRADE.template.md, MIGRATION.template.md or RECOVERY.template.md. Present the completed template and exact diff in chat and obtain approval before execution.
 
 For TeX installations include registration_scope in the choices, e.g. {"manuscript":["tab:allocation"],"online":[]}. Use the actual exhibit acceptance scope agreed with the researcher. During legacy adoption, a blocked reference starts the exhibit registration procedure in WORKFLOW.md. Surface the identified code and exhibits for review, preserve the failed status, and replan after private exhibit approval against the accepted revision. For nonempty scope, prepare the independent memory repository on checkpoints and commit its private approval evidence before planning. Follow the provenance skill.
+
+## Replace an interrupted installation plan
+
+Use the new canonical installer only for a fast-forward of workflow main
+during an incomplete fresh-3 or fresh-4 installation. Keep .codex/ untouched.
+Do not request elevation. Use the same reviewed choices and checkout paths.
+Read old_hash from the prior approval and compare with .workflow-install.
+Choose a new, unused external replacement path. If the original JSON was
+not archived, append --previous-plan "$draft" to the plan command.
+
+    installer=workflow_tools/manage-workspace/scripts/install.py
+    python3 "$installer" plan "$workspace" "$replacement" --human "$human" --choices "$choices" --supersede "$old_hash"
+
+Stop and show the complete replacement proposal, private diffs, previous and
+new pins and the new SHA-256. Wait for explicit chat approval of the replacement
+and that digest. Never reuse the earlier approval or infer approval from a file.
+Only then carry the new approved digest as replacement_hash.
+
+    python3 "$installer" apply "$workspace" "$replacement" --sha256 "$replacement_hash"
+    python3 "$installer" verify "$workspace" --sha256 "$replacement_hash"
+
+Retain all prior plans and receipts. If the same replacement is interrupted,
+retry its exact bytes after checking drift. Preserve conflicts for review.
+Use upgrade for a completed installation. Never reset a repository, discard
+staged work or delete a marker to force a retry.

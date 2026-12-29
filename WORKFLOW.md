@@ -36,10 +36,54 @@ schema_version 2, research.path set to research, external aliases, TeX targets
 and three record paths relative to memory/. Check the installed workspace
 validator and consult workflow_tools/PROJECT.v2.schema.json in the pinned source. The pipeline and
 provenance schema.json files govern their respective private registers.
-The portable TeX profile has its own version 1. The fresh-3 plan format
-identifies installation proposals independently of both profile versions.
+The portable TeX profile has its own version 1. New installation plans use
+fresh-4. The installer recognizes fresh-3 for existing installations and
+explicit recovery. The workspace schema remains version 2.
 Finish an interrupted fresh-2 installation with its original release before
 upgrading. Preserve historical records and never activate an unknown schema.
+
+### Installation permissions
+
+The installer uses umask 077 for the preview and installed clones regardless
+of the invoking shell. New regular files normally have mode 0600 and new
+directories and executable research files 0700. Existing research permissions
+are never rewritten. Verification still checks exact checkout modes, bytes,
+symlinks, index and refs. A later chmod is drift. Keep the private archive,
+receipt and managed private profiles owner-only. Do not loosen a sandbox,
+change the caller's umask or chmod a research checkout to make verification pass.
+The installer needs no access to .codex/ and neither creates nor modifies it.
+
+### Recover an interrupted installation
+
+1. Keep the active .workflow-install receipt, private repositories, original
+   approved digest and plan. Use memory/plans/installations/<old SHA-256>/
+   installation.json if archived. Never delete the marker to restart.
+2. For unchanged baselines, retry the exact approved apply and verify commands.
+   For an already committed installation use the upgrade procedure below.
+3. If workflow main advanced before completion, run the
+   [replacement planning procedure](workflow_tools/manage-workspace/SKILL.md#replace-an-interrupted-installation-plan)
+   from the new release. Keep the same workspace, source checkouts, accepted
+   research baseline and reviewed choices. The old SHA-256 identifies the
+   interrupted run only. Show the new revision, full proposal, remaining
+   changes and new SHA-256 in chat. Require explicit fresh approval of the
+   replacement plan and its digest before apply. Repeat if main advances again.
+4. A replacement checks the prior marker, original approved bytes, existing
+   archive, managed files, research and repository state. Conflicts stop
+   recovery. Preserve local edits and reconcile them separately with the
+   researcher. Changed research baselines, unrelated workflow history and
+   retired tools still present require separate review.
+5. The replacement archives superseded.sha256 beside its own plan before
+   switching the active receipt. Prior archived bytes stay in place. When
+   interruption preceded archival, the replacement plan embeds the original
+   draft. Keep the original until the replacement verifies and the private
+   commit is confirmed. A verification file left by a failed private commit
+   alone does not establish a completed installation.
+
+For an interrupted fresh-3 **new** clone only, a uniform 022 versus 077
+creation difference can explain a mismatch with its original preview.
+The recovery check reconstructs the prior mode pattern in memory, checks
+the old digest, then binds the replacement to the actual exact modes.
+Prepared repositories and private files never use this compatibility rule.
 
 ## Upgrade an existing installation
 
