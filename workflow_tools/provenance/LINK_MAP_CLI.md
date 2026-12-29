@@ -48,3 +48,10 @@ Use a version defined for the exhibit in EXHIBIT_REFERENCES.json. Success prints
     python3 "$tool" gui
 
 Open **Help** for the GUI control guide. Use `gui --no-open` to print the local address without launching a browser. Keep that terminal open; Ctrl-C stops the server. For a registered processing graph, provenance.py trace exports the JSON used by **Explore an exported trace JSON**.
+
+The browser editor listens only on 127.0.0.1 using a temporary port.
+If local listening is denied, inspect stderr and use assign and chain
+without a browser. The --no-open option still starts a listener.
+Run python3 tests/link-map.py --mode cli for offline diagnostics and
+python3 tests/link-map.py --mode browser for the local integration test
+from the workflow source checkout. The default runs both.

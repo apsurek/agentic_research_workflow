@@ -293,7 +293,15 @@ def serve(mapping, open_browser):
             except (ValueError, KeyError, OSError, TypeError) as error:
                 self.reply(400, json.dumps(dict(error=str(error))).encode())
 
-    with ThreadingHTTPServer(("127.0.0.1", 0), Handler) as server:
+    try:
+        server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    except PermissionError as exc:
+        raise ValueError(f"Link-map browser permission denied on 127.0.0.1 ({exc}). "
+                         "Allow local loopback listening or use the assign and chain CLI commands.") from exc
+    except OSError as exc:
+        raise ValueError(f"Link-map browser could not listen on 127.0.0.1 ({exc}). "
+                         "Use the assign and chain CLI commands or retry.") from exc
+    with server:
         origin = f"http://127.0.0.1:{server.server_port}"
         url = origin + "/" + token
         print(url, flush=True)

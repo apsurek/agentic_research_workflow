@@ -1,6 +1,11 @@
 """Exercise both public interfaces against the same temporary research checkout."""
 
+import argparse
 import hashlib
+import re
+import selectors
+import time
+from unittest.mock import patch
 import json
 from pathlib import Path
 import shutil
@@ -13,6 +18,57 @@ import urllib.request
 
 root = Path(__file__).resolve().parents[1]
 tool = root / "workflow_tools/provenance/scripts/link_map.py"
+parser = argparse.ArgumentParser()
+parser.add_argument("--mode", choices=("cli", "browser", "all"), default="all")
+mode = parser.parse_args().mode
+
+
+def startup(server, timeout=10):
+    deadline = time.monotonic() + timeout
+    data = bytearray()
+    with selectors.DefaultSelector() as poll:
+        poll.register(server.stdout, selectors.EVENT_READ)
+        while len(data) < 1024 and poll.select(max(0, deadline-time.monotonic())):
+            char = server.stdout.read(1)
+            if not char or char == b"\n":
+                break
+            data.extend(char)
+            if time.monotonic() >= deadline:
+                break
+    url = data.decode(errors="replace")
+    if re.fullmatch(r"http://127\.0\.0\.1:[0-9]+/[\w-]+", url):
+        return url
+    reason = "startup timeout" if time.monotonic() >= deadline else "missing or invalid startup URL"
+    if server.poll() is None:
+        server.kill()
+    _, err = server.communicate(timeout=5)
+    raise RuntimeError(f"Link-map {reason}, exit {server.returncode}: {err.decode(errors='replace')}")
+
+
+if mode != "browser":
+    sys.path.insert(0, str(tool.parent))
+    import link_map
+    for error, message in [(PermissionError("denied"), "permission denied"),
+                           (OSError("unavailable"), "could not listen")]:
+        with patch.object(link_map, "ThreadingHTTPServer", side_effect=error):
+            try:
+                link_map.serve(None, False)
+            except ValueError as exc:
+                assert message in str(exc) and "127.0.0.1" in str(exc)
+            else:
+                raise AssertionError("Missing bind diagnostics")
+    for code, marker, limit in [("import sys; sys.exit('bind failed')", "bind failed", 5),
+                                ("import time; time.sleep(20)", "startup timeout", 0.2)]:
+        child = subprocess.Popen([sys.executable, "-c", code], stdout=subprocess.PIPE,
+                                 stderr=subprocess.PIPE, bufsize=0)
+        try:
+            startup(child, limit)
+        except RuntimeError as exc:
+            assert marker in str(exc) and child.poll() is not None
+        else:
+            raise AssertionError("Startup error ignored")
+
+
 with tempfile.TemporaryDirectory() as tmp:
     repo = Path(tmp) / "research"
     shutil.copytree(root / "tests/fixtures/provenance", repo)
@@ -54,25 +110,35 @@ with tempfile.TemporaryDirectory() as tmp:
         assert (proc.returncode == 0) == success, (proc.stdout, proc.stderr)
         return proc.stdout
 
-    cli("assign", *args, "--input", "values.csv", "--output", "table.tex")
-    cli("chain", *args, "--version", "first", success=False)
+    if mode != "browser":
+        cli("assign", *args, "--input", "values.csv", "--output", "table.tex")
+        cli("chain", *args, "--version", "first", success=False)
+        assert register.read_text() == original
+        print("PASS CLI draft isolation, bind errors, stderr and timeout", flush=True)
+    if mode == "cli":
+        sys.exit(0)
     server = subprocess.Popen(
         cmd + ["gui", "--no-open"],
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
-        text=True,
+        bufsize=0,
     )
     try:
-        url = server.stdout.readline().strip()
+        url = startup(server)
         origin = url.rsplit("/", 1)[0]
 
-        def api(data, request_origin=origin):
+        def api(data, request_origin=origin, expected=None):
             req = urllib.request.Request(
                 url,
                 data=json.dumps(data).encode(),
                 headers={"Content-Type": "application/json", "Origin": request_origin},
             )
-            return json.load(urllib.request.urlopen(req, timeout=5))
+            try:
+                return json.load(urllib.request.urlopen(req, timeout=5))
+            except urllib.error.HTTPError as exc:
+                if exc.code == expected:
+                    raise
+                raise RuntimeError(f"Link-map HTTP {exc.code}: {exc.read().decode()}") from exc
 
         # Browsers may preconnect without sending an HTTP request on that socket.
         with socket.create_connection(("127.0.0.1", int(origin.rsplit(":", 1)[1]))) as idle:
@@ -104,7 +170,7 @@ with tempfile.TemporaryDirectory() as tmp:
             confirmation="I rendered this export.",
         )
         try:
-            api(update, "http://invalid.test")
+            api(update, "http://invalid.test", expected=403)
             raise AssertionError("Accepted cross-origin write")
         except urllib.error.HTTPError as e:
             assert e.code == 403
@@ -150,7 +216,7 @@ with tempfile.TemporaryDirectory() as tmp:
         verified = json.loads(cli("chain", *args, "--version", "first"))
         assert verified[0]["additional_inputs"] == [artifact(extra)]
         try:
-            api(dict(update, receipt=record))
+            api(dict(update, receipt=record), expected=400)
             raise AssertionError("Accepted evidence for a different input set")
         except urllib.error.HTTPError as error:
             assert error.code == 400
@@ -161,8 +227,13 @@ with tempfile.TemporaryDirectory() as tmp:
         cli("chain", *args, "--version", "first", success=False)
         assert register.read_text() == original
     finally:
-        server.terminate()
-        server.wait(timeout=5)
+        if server.poll() is None:
+            server.terminate()
+            try:
+                server.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                server.kill()
+                server.wait()
 print(
     "CLI, browser service, draft persistence, graph loading and evidence checks passed"
 )
