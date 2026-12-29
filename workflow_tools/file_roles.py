@@ -8,6 +8,7 @@ from pathlib import Path
 import re
 import subprocess
 import sys
+import tempfile
 
 import workspace
 
@@ -87,18 +88,77 @@ def infer(path, name, targets, texts):
     return "unresolved", "Inspect references, origin and producer before assigning a role"
 
 
-def classify(ws, discovered, code, outputs, components):
+def decisions(ws):
+    path = ws.record("inventory", "file-roles.json")
+    return json.loads(path.read_bytes(), object_pairs_hook=workspace.unique) if path.exists() else {}
+
+
+def source_pdfs(ws, reviewed=None):
+    """Protect even stale designations from overwrites until explicitly resolved."""
+    if reviewed is None:
+        reviewed = decisions(ws)
+    result = set()
+    for name, item in reviewed.items():
+        if item.get("role") == "source-pdf":
+            if (":" in name or str(Path(name)) != name or Path(name).suffix.lower() != ".pdf"):
+                raise ValueError(f"Expected a research-relative PDF: {name}")
+            ws.source(name)
+            result.add(name)
+    return result
+
+
+def designate(ws, spec, args):
+    from operations import fingerprint
+    from scientific_records import Records
+    name = args.path
+    if not all(value and value.strip() for value in
+               (name, args.sha256, args.investigation, args.reviewer, args.reference)):
+        raise ValueError("Supply --path, --sha256, --investigation, --reviewer and --reference")
+    reviewed = decisions(ws)
+    decision = dict(role="source-pdf", sha256=args.sha256, investigation=args.investigation,
+                    reviewer=args.reviewer, reference=args.reference)
+    reviewed[name] = decision
+    source_pdfs(ws, reviewed)
+    path = ws.source(name)
+    if not path.is_file() or fingerprint(path) != args.sha256:
+        raise ValueError("Missing PDF or changed hash, review the current bytes")
+    pipeline = Records(ws.research).path("pipeline", ws.config)
+    if pipeline.exists():
+        flow = json.loads(pipeline.read_bytes(), object_pairs_hook=workspace.unique)
+        if any(a["role"] == "generated" and a["path"] == name for a in flow["artifacts"].values()):
+            raise ValueError("Resolve the pipeline output registration first")
+    if name in spec["outputs"] or any(name in op["outputs"] for op in spec["operations"].values()):
+        raise ValueError("Resolve the scientific output registration first")
+    target = ws.record("inventory", "file-roles.json")
+    target.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.NamedTemporaryFile(mode="w", dir=target.parent, delete=False) as tmp:
+        json.dump(reviewed, tmp, indent=2, sort_keys=True)
+        tmp.write("\n")
+    os.replace(tmp.name, target)
+    print(f"Recorded source PDF {name} in {target}")
+
+
+def classify(ws, discovered, code, outputs, components, reviewed, protected):
     from build_profiles import output_keys
     keys = output_keys(ws.config)
     targets = {(keys[n] if k=="pdf" else v[k]): role for n,v in ws.config["tex"]["targets"].items()
                for k, role in (("source", "manuscript"), ("pdf", "deliverable"))}
     texts = {n: ws.source(n).read_text(errors="replace") for n in discovered
              if Path(n).suffix.lower() in {".tex", ".md", ".py", ".r", ".rmd", ".sh"}}
-    decisions = ws.record("inventory", "file-roles.json")
-    reviewed = json.loads(decisions.read_bytes(), object_pairs_hook=workspace.unique) if decisions.exists() else {}
     result = {}
     for name in sorted(discovered):
         path = ws.source(name)
+        if name in protected and name not in code:
+            from operations import fingerprint
+            decision = reviewed[name]
+            sha = fingerprint(path)
+            valid = (decision.get("sha256") == sha and all(
+                isinstance(decision.get(k), str) and decision[k].strip()
+                for k in ("investigation", "reviewer", "reference")))
+            result[name] = dict(role="source-pdf" if valid else "unresolved", sha256=sha,
+                                evidence=decision["investigation"] if valid else "Stale or incomplete source PDF review",
+                                review=decision)
+            continue
         if name in code:
             role, why = "code", "Research code inventory"
         elif name in outputs:
@@ -164,7 +224,9 @@ def cleanup(ws, roles):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=["report", "cleanup"])
+    parser.add_argument("action", choices=["report", "cleanup", "source-pdf"])
+    for field in ("path", "sha256", "investigation", "reviewer", "reference"):
+        parser.add_argument("--" + field)
     parser.add_argument("--workspace", type=Path)
     args = parser.parse_args()
     ws = workspace.Workspace.open(args.workspace)
@@ -172,6 +234,8 @@ def main():
     path = ws.record("inventory", "operations/register.json")
     spec = json.loads(path.read_bytes(), object_pairs_hook=workspace.unique) if path.exists() else dict(
         version=2, outputs=[], final_outputs=[], units={}, operations={}, other={})
+    if args.action == "source-pdf":
+        return designate(ws, spec, args)
     roles = inventory(ws, spec)["roles"]
     if args.action == "cleanup":
         print(json.dumps(cleanup(ws, roles), indent=2))

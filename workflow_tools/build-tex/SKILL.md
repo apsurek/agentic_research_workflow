@@ -51,3 +51,5 @@ reads, especially custom macros. Review static-only references for conditions or
 unused material. A recorder identifies files opened in one build configuration.
 It cannot identify every possible branch or establish which claim a file supports.
 Do not infer that a missing recorder, dynamic path or unknown origin is resolved.
+
+A source-pdf designation in private inventory protects the original even if its hash changes. Check comparison_only in --plan. The runner retains the rebuilt copy privately and excludes it from published outputs. A source-only build writes traces without a deliverable report.

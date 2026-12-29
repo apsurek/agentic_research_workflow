@@ -160,7 +160,7 @@ Register externally versioned data as input aliases. Register dependency
 implementations or version evidence as dependency units used by the run.
 Inspect how the environment loads the declared dependency before rerunning.
 
-Declare every registered PDF in both outputs and final_outputs with exactly
+Declare every registered scientific PDF in both outputs and final_outputs with exactly
 one producer. For an external destination use its alias and relative path,
 for example delivery:paper.pdf. Missing coverage blocks project verification.
 Keep scoped reviews and provisional builds available.
@@ -197,10 +197,28 @@ inclusions, source notes and Git history. Present each ambiguous file or
 identical group with the evidence, proposed role, confidence and consequences.
 Ask the researcher to verify or improve it. Do not assume silence means consent.
 
+For a research-owned PDF that provides source material, such as participant
+instructions, inspect its origin and show the researcher its path and SHA-256.
+After explicit confirmation use the following command from the workspace root.
+Use the hash that was reviewed. Replace the example values and tool directory.
+
+~~~sh
+python3 workflow_tools/file_roles.py source-pdf --path materials/instructions.pdf \
+  --sha256 "$reviewed_hash" --investigation "Original instructions supplied to participants" \
+  --reviewer "$researcher" --reference "$decision_reference"
+~~~
+
+This records the source in private inventory/file-roles.json. Commit the
+reviewed change in memory. Preserve source PDFs and list them as inputs to
+operations that consume them. Resolve conflicting generated output entries
+before designation. Review changed bytes again. To reverse an approved
+designation remove its entry after explicit review and restore applicable
+producer registrations. Never use this role to bypass scientific review.
+
 After confirmation, record the research-relative path in the private
 inventory/file-roles.json mapping. Each value needs the report sha256, role,
 investigation, reviewer and reference to the explicit decision. A changed hash
-requires fresh investigation. Allowed decisions are documentation, bibliography,
+requires fresh investigation. Allowed decisions are source-pdf, documentation, bibliography,
 manuscript, presentation, presentation-asset, input, output, code and
 retirement-candidate. Register inputs with their consumers and outputs with
 their producers. Keep active code and registered evidence under their checks.

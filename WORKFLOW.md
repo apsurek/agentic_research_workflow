@@ -551,6 +551,15 @@ presentation screenshots separately from computed figures. Preserve the
 original sources of participant instruments. Keep research inputs, active
 references and scientific results out of artifact cleanup.
 
+A PDF of original source material, including a compilation of participant
+instructions, may have the researcher-confirmed source-pdf role. This is a
+decision about the file's purpose, independent of whether TeX can rebuild it.
+Keep its origin, reviewer, decision reference and exact SHA-256 privately.
+It requires no scientific producer or final-output entry. List it as an input
+where used. Missing or changed bytes block full verification. A registered
+TeX target with that role builds a private comparison without replacing the
+original. All other registered PDFs retain the producer requirement.
+
 Use file_roles.py as described in the pipeline skill. An unresolved file blocks
 complete verification. Investigate before asking the researcher to confirm or
 correct the proposed role. Flag historical files for retirement from active

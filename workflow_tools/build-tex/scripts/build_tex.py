@@ -277,9 +277,16 @@ def main():
     if not selected or set(selected) - targets.keys() or len(set(selected)) != len(selected):
         raise ValueError(f"Select distinct registered targets. Available: {', '.join(targets)}")
     ws = Workspace.open(root.parent)
-    from build_profiles import plan, require_supported
+    from build_profiles import plan, require_supported, output_keys
+    from file_roles import source_pdfs
+    keys = output_keys(ws.config)
+    protected = source_pdfs(ws)
     request = plan(ws.research, ws.config, selected)
     if args.plan:
+        if protected:
+            request["comparison_only"] = [n for n in request["targets"] if keys[n] in protected]
+            del request["sha256"]
+            request["sha256"] = hashlib.sha256(json.dumps(request, sort_keys=True).encode()).hexdigest()
         print(json.dumps(request, indent=2))
         return 0
     selected = list(request["targets"])
@@ -301,10 +308,19 @@ def main():
             if plan(current.research, current.config, request["requested"]) != request:
                 raise ValueError("Build configuration or declared input changed during compilation")
             from verification import report_for
-            from build_profiles import output_keys
-            keys = output_keys(ws.config)
-            with publish(candidates):
-                report_for(current, args.mode, [keys[n] for n in selected], traces)
+            if source_pdfs(current) != protected:
+                raise ValueError("Source PDF roles changed during compilation")
+            publishable = []
+            paths = []
+            for name, pair in zip(selected, candidates):
+                if keys[name] in protected:
+                    print(f"{name}: preserved source PDF, private comparison only: {pair[0]}")
+                else:
+                    publishable.append(pair)
+                    paths.append(keys[name])
+            if paths:
+                with publish(publishable):
+                    report_for(current, args.mode, paths, traces)
         else:
             print("Publication withheld for this selection. See build transcripts.")
         return status

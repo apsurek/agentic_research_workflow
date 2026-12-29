@@ -86,7 +86,7 @@ def packet(ws, requested, notes=None):
     issues = audit["issues"]
     blockers = {}
     for kind in ("missing_files", "source_errors", "multiple_producers",
-                 "undeclared_outputs", "unproduced_outputs"):
+                 "undeclared_outputs", "unproduced_outputs", "source_pdf_conflicts", "unclassified"):
         affected = files.intersection(issues[kind])
         if affected:
             blockers[kind] = sorted(affected)

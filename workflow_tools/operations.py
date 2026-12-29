@@ -84,13 +84,16 @@ def inventory(ws, spec):
         if Path(name).suffix.lower() not in CODE and file_roles.artifact(ws.source(name)):
             code.discard(name)
             required.discard(name)
+    reviewed = file_roles.decisions(ws)
+    protected = file_roles.source_pdfs(ws, reviewed)
+    required -= protected  # A broad output directory may also contain reviewed sources.
     pipeline = Records(ws.research).path("pipeline", ws.config)
     if pipeline.exists():
         flow = json.loads(pipeline.read_bytes(), object_pairs_hook=workspace.unique)
         required.update(a["path"] for a in flow["artifacts"].values() if a["role"] == "generated")
         code.update(step["script"] for step in flow["steps"].values())
     from build_profiles import output_keys
-    deliverables = set(output_keys(ws.config).values())
+    deliverables = set(output_keys(ws.config).values()) - protected
     required.update(deliverables)
     declared = names(spec["outputs"])
     finals = names(spec["final_outputs"])
@@ -139,10 +142,10 @@ def inventory(ws, spec):
             live.update(graph[op])
     owners = {path: sorted(ids) for path, ids in owners.items()}
     roles = file_roles.classify(ws, discovered, code, declared | required | producers.keys(),
-                                set(hashes) | {p for mapping in units.values() for p in mapping})
+                                set(hashes) | {p for mapping in units.values() for p in mapping}, reviewed, protected)
     required.update(n for n, info in roles.items() if info["role"] == "output")
     code.update(n for n, info in roles.items() if info["role"] == "code")
-    for name in declared | required:
+    for name in declared | required | protected:
         record(name)
     sources, errors = {}, {}
     for name in sorted(code | {p for mapping in units.values() for p in mapping}):
@@ -159,6 +162,7 @@ def inventory(ws, spec):
         if roles[name]["role"] == "unresolved" and name not in hashes:
             roles[name]["legacy_note"] = other[name]
     issues = {
+        "source_pdf_conflicts": sorted(protected & (declared | required | producers.keys() | code)),
         "missing_final_outputs": sorted(deliverables - finals),
         "unreachable_operations": sorted(operations.keys() - live),
         "source_errors": errors,

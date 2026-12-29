@@ -229,6 +229,11 @@ def replace_outputs(paths):
 
 
 def execute(flow, selected, mounts, run_dir):
+    if flow.records.ws:
+        from file_roles import source_pdfs
+        protected = {flow.records.ws.source(name) for name in source_pdfs(flow.records.ws)}
+        if any(flow.path(i, mounts) in protected for k in selected for i in flow.steps[k]["outputs"]):
+            raise ValueError("Pipeline output would overwrite a reviewed source PDF")
     signatures = {}
     project = read(project_path(flow.root))
     if Records(flow.root).path("units", project).is_file():
